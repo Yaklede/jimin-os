@@ -3350,6 +3350,7 @@ async fn persist_agent_action(
     {
         crate::completion_reviews::ensure_no_pending(transaction, user_id, *id).await?;
     }
+    let mut first_assignment = false;
     let (entity_type, entity_id, version) = match action {
         AgentActionCommand::CreateTask {
             id,
@@ -3425,12 +3426,18 @@ async fn persist_agent_action(
                 TaskStatus::Completed => "completed",
                 TaskStatus::Cancelled => "cancelled",
             };
-            let version = sqlx::query_scalar::<_, i64>(
+            let (version, assigned) = sqlx::query_as::<_, (i64, bool)>(
                 "\
+                WITH previous_task AS (
+                    SELECT assignee_name AS previous_assignee FROM tasks
+                    WHERE id = $1 AND user_id = $2 AND status = $11 AND version = $12
+                    FOR UPDATE
+                )
                 UPDATE tasks
                 SET project_id = $3, parent_task_id = $4, title = $5, notes = $6,
                     assignee_name = $7, priority = $8, due_at = $9, status = $10,
                     completed_at = CASE WHEN $10 = 'completed' THEN completed_at ELSE NULL END
+                FROM previous_task
                 WHERE id = $1 AND user_id = $2 AND status = $11 AND version = $12
                   AND ($3::uuid IS NULL OR EXISTS (
                       SELECT 1 FROM projects WHERE id = $3 AND user_id = $2
@@ -3448,7 +3455,8 @@ async fn persist_agent_action(
                             AND (parent.due_at IS NULL OR $9::timestamptz IS NULL OR $9 <= parent.due_at)
                       )
                   )
-                RETURNING version",
+                RETURNING version, ($10 = 'open' AND $11 = 'open'
+                    AND $7::text IS NOT NULL AND previous_assignee IS NULL)",
             )
             .bind(id)
             .bind(user_id)
@@ -3466,6 +3474,7 @@ async fn persist_agent_action(
             .await
             .map_err(|error| classify(&error))?
             .ok_or(StorageError::IdentityConflict)?;
+            first_assignment = assigned;
             ("task", *id, version)
         }
         AgentActionCommand::SetTaskStatus {
@@ -3758,7 +3767,7 @@ async fn persist_agent_action(
             id,
             expected_version,
         } => {
-            queue_agent_action_webhook(transaction, user_id, action).await?;
+            queue_agent_action_webhook(transaction, user_id, action, false).await?;
             let detached_tasks = sqlx::query_as::<_, (Uuid, i64)>(
                 "\
                 UPDATE tasks
@@ -3913,7 +3922,7 @@ async fn persist_agent_action(
             };
         }
     };
-    queue_agent_action_webhook(transaction, user_id, action).await?;
+    queue_agent_action_webhook(transaction, user_id, action, first_assignment).await?;
     append_change(transaction, user_id, entity_type, entity_id, version).await
 }
 
@@ -3921,6 +3930,7 @@ async fn queue_agent_action_webhook(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: Uuid,
     action: &AgentActionCommand,
+    first_assignment: bool,
 ) -> Result<(), StorageError> {
     let task_event = match action {
         AgentActionCommand::CreateTask { id, .. } => Some((*id, "task.created")),
@@ -3947,6 +3957,7 @@ async fn queue_agent_action_webhook(
             user_id,
             task_id,
             event_type,
+            first_assignment,
         )
         .await;
     }

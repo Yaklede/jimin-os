@@ -1648,8 +1648,8 @@ impl Database {
         }
         let status = task_status_name(update.status);
         let mut transaction = self.pool().begin().await.map_err(classify)?;
-        let previous_status = sqlx::query_scalar::<_, String>(
-            "SELECT status FROM tasks WHERE id = $1 AND user_id = $2 FOR UPDATE",
+        let previous_task = sqlx::query_as::<_, (String, Option<String>)>(
+            "SELECT status, assignee_name FROM tasks WHERE id = $1 AND user_id = $2 FOR UPDATE",
         )
         .bind(update.id)
         .bind(update.user_id)
@@ -1739,9 +1739,20 @@ impl Database {
             task.version,
         )
         .await?;
-        let previous_status = previous_status.as_deref();
-        queue_task_update_side_effects(&mut transaction, update.user_id, previous_status, &task)
-            .await?;
+        let previous_status = previous_task.as_ref().map(|(status, _)| status.as_str());
+        let first_assignment = task.status == TaskStatus::Open
+            && task.assignee_name.is_some()
+            && previous_task
+                .as_ref()
+                .is_some_and(|(status, assignee)| status == "open" && assignee.is_none());
+        queue_task_update_side_effects(
+            &mut transaction,
+            update.user_id,
+            previous_status,
+            &task,
+            first_assignment,
+        )
+        .await?;
         transaction.commit().await.map_err(classify)?;
         Ok(Some(task))
     }
@@ -1819,7 +1830,8 @@ impl Database {
             deleted.version,
         )
         .await?;
-        crate::itsm_sync::queue_task_itsm_sync(&mut transaction, user_id, deleted.id).await?;
+        crate::itsm_sync::queue_task_itsm_sync(&mut transaction, user_id, deleted.id, false)
+            .await?;
         if let Some(project_id) = deleted.project_id {
             let payload = project_event_payload("task.deleted", project_id, deleted.id)?;
             queue_project_event_in_transaction(
@@ -1943,6 +1955,7 @@ pub(crate) async fn complete_task_with_feedback_in_transaction(
         &task,
         "task.completed",
         feedback_source,
+        false,
     )
     .await?;
     queue_google_chat_task_completion_in_transaction(transaction, user_id, task.id, task.version)
@@ -2192,7 +2205,18 @@ pub(crate) async fn queue_task_webhook_in_transaction(
     task: &Task,
     event_type: &str,
 ) -> Result<(), StorageError> {
-    queue_task_webhook_with_feedback(transaction, user_id, task, event_type, None).await
+    let first_assignment = event_type == "task.created"
+        && task.status == TaskStatus::Open
+        && task.assignee_name.is_some();
+    queue_task_webhook_with_feedback(
+        transaction,
+        user_id,
+        task,
+        event_type,
+        None,
+        first_assignment,
+    )
+    .await
 }
 
 async fn queue_task_webhook_with_feedback(
@@ -2201,8 +2225,9 @@ async fn queue_task_webhook_with_feedback(
     task: &Task,
     event_type: &str,
     feedback_source: Option<crate::task_chat::CompletionFeedback>,
+    first_assignment: bool,
 ) -> Result<(), StorageError> {
-    crate::itsm_sync::queue_task_itsm_sync(transaction, user_id, task.id).await?;
+    crate::itsm_sync::queue_task_itsm_sync(transaction, user_id, task.id, first_assignment).await?;
     let Some(project_id) = task.project_id else {
         return Ok(());
     };
@@ -2350,6 +2375,7 @@ pub(crate) async fn queue_owned_task_webhook_by_id_in_transaction(
     user_id: Uuid,
     task_id: Uuid,
     event_type: &str,
+    first_assignment: bool,
 ) -> Result<(), StorageError> {
     let row = sqlx::query_as::<_, TaskRow>(
         "\
@@ -2365,7 +2391,11 @@ pub(crate) async fn queue_owned_task_webhook_by_id_in_transaction(
     .map_err(classify)?
     .ok_or(StorageError::IdentityConflict)?;
     let task = Task::try_from(row)?;
-    queue_task_webhook_in_transaction(transaction, user_id, &task, event_type).await
+    if first_assignment {
+        queue_task_webhook_with_feedback(transaction, user_id, &task, event_type, None, true).await
+    } else {
+        queue_task_webhook_in_transaction(transaction, user_id, &task, event_type).await
+    }
 }
 
 fn task_event_message(
@@ -2710,9 +2740,18 @@ async fn queue_task_update_side_effects(
     user_id: Uuid,
     previous_status: Option<&str>,
     task: &Task,
+    first_assignment: bool,
 ) -> Result<(), StorageError> {
     let event_type = task_update_event_type(previous_status, task.status);
-    queue_task_webhook_in_transaction(transaction, user_id, task, event_type).await?;
+    queue_task_webhook_with_feedback(
+        transaction,
+        user_id,
+        task,
+        event_type,
+        None,
+        first_assignment,
+    )
+    .await?;
     reconcile_google_chat_task_completion(transaction, user_id, previous_status, task).await
 }
 

@@ -405,3 +405,25 @@ schema-62 restore with post-backup-write reconciliation. Never drop links/jobs
 or change metadata to bypass guards. A database restore does not undo Redmine
 updates: reconcile those separately against the upstream issue history. Do not
 blindly replay succeeded jobs or reinterpret completion as ticket reopening.
+
+## 0067 — Redmine start date on first assignment
+
+`0067_itsm_assignment_start_date.sql` adds a nullable assignment date and a
+verified-write flag to the existing ITSM sync lane. Existing lanes are not
+requeued or backfilled. Creating a linked task with an assignee, or assigning an
+open unassigned linked task, records the first assignment date in `Asia/Seoul`
+in the same transaction. Multiple tasks for the same ticket reuse the recorded
+date. Edits and reassignment do not move it. Once Redmine confirms the date, later
+syncs do not write it again, including retries for an unrelated assignee error.
+
+The worker sends `start_date` when it can coexist with the effective due date.
+When the due date is earlier it remains unchanged and the start date can be
+retried on a later eligible task update. If Redmine rejects the new field, the
+worker tries the existing deadline/status changes without it and keeps the
+unreflected start date available for recovery. No client or public API schema
+change is required.
+
+For release, rehearse 66→67 against an isolated restored backup, then deploy the
+API/migrator and agent built for schema 67. Restore a verified backup or use a
+schema-67-compatible rollback build; do not downgrade metadata to bypass
+readiness. Database rollback does not undo dates already changed in Redmine.
