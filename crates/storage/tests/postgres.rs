@@ -1896,6 +1896,16 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
         itsm_link,
         ("https://itsm.example.test/issues/3876".to_owned(), 3876)
     );
+    let assigned_on: (Option<time::Date>, time::Date) = sqlx::query_as(
+        "SELECT j.assignment_start_on,(t.created_at AT TIME ZONE 'Asia/Seoul')::date
+         FROM task_itsm_links l JOIN tasks t ON t.id=l.task_id
+         JOIN itsm_issue_sync_jobs j ON j.issue_url=l.issue_url WHERE l.task_id=$1",
+    )
+    .bind(promoted.promoted_task_id)
+    .fetch_one(&assignment_pool)
+    .await
+    .unwrap();
+    assert_eq!(assigned_on.0, Some(assigned_on.1));
     assert_eq!(assignment_payload["actionItems"], serde_json::json!([]));
     assert!(assignment_payload["completionCriteria"].is_null());
     let promoted_task_id = promoted
@@ -12303,6 +12313,110 @@ async fn reply_change_approval_is_atomic_revision_guarded_and_does_not_create_ta
 }
 
 #[tokio::test]
+async fn agent_first_assignment_queues_redmine_start_date() {
+    let Ok(url) = std::env::var("JIMIN_TEST_DATABASE_URL") else {
+        return;
+    };
+    let database =
+        Database::connect_lazy(&SecretString::from(url.clone()), 2, Duration::from_secs(2))
+            .unwrap();
+    database.migrate().await.unwrap();
+    let user = database
+        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
+        .await
+        .unwrap()
+        .profile
+        .id;
+    let task = database
+        .create_task(&NewTask {
+            id: Uuid::now_v7(),
+            user_id: user,
+            project_id: None,
+            parent_task_id: None,
+            title: "첫 담당자 배정".into(),
+            notes: None,
+            assignee_name: None,
+            priority: 1,
+            due_at: None,
+        })
+        .await
+        .unwrap();
+    let pool = sqlx::PgPool::connect(&url).await.unwrap();
+    sqlx::query("INSERT INTO task_itsm_links(task_id,user_id,enabled,issue_url,issue_id) VALUES($1,$2,TRUE,'https://itsm.example/issues/42',42)")
+        .bind(task.id).bind(user).execute(&pool).await.unwrap();
+    let conversation_id = Uuid::now_v7();
+    database
+        .create_conversation(&NewConversation {
+            id: conversation_id,
+            user_id: user,
+            title: None,
+            surface: ConversationSurface::Chat,
+        })
+        .await
+        .unwrap();
+    let turn = database
+        .enqueue_agent_turn(&NewAgentTurn {
+            job_id: Uuid::now_v7(),
+            message_id: Uuid::now_v7(),
+            client_message_id: Uuid::now_v7(),
+            user_id: user,
+            conversation_id,
+            content: "담당자 지정".into(),
+        })
+        .await
+        .unwrap();
+    let runner = "redmine-start-assign-test";
+    let lease = Duration::from_secs(30);
+    let job = database
+        .claim_next_agent_job(runner, lease)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(job.id, turn.job_id);
+    assert!(
+        database
+            .start_agent_job(job.id, runner, "thread-redmine-start", lease)
+            .await
+            .unwrap()
+    );
+    assert!(
+        database
+            .complete_agent_job_with_actions(
+                job.id,
+                runner,
+                Uuid::now_v7(),
+                "담당자를 배정했어요.",
+                None,
+                &[AgentActionCommand::UpdateTask {
+                    id: task.id,
+                    project_id: task.project_id,
+                    parent_task_id: task.parent_task_id,
+                    title: task.title,
+                    notes: task.notes,
+                    assignee_name: Some("김경주".into()),
+                    priority: task.priority,
+                    due_at: None,
+                    status: TaskStatus::Open,
+                    expected_status: TaskStatus::Open,
+                    expected_version: task.version,
+                }],
+            )
+            .await
+            .unwrap()
+    );
+    let delivery = database
+        .claim_itsm_sync("itsm-agent-test")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(delivery.assignment_start_on.is_some());
+    assert!(!delivery.sync_deadline);
+    assert_eq!(delivery.assignee_names, ["김경주"]);
+    pool.close().await;
+    database.close().await;
+}
+
+#[tokio::test]
 #[allow(
     clippy::too_many_lines,
     reason = "one ticket lifecycle exercises lease recovery, owner isolation and shared completion together"
@@ -12345,6 +12459,33 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
         sqlx::query("INSERT INTO task_itsm_links(task_id,user_id,enabled,issue_url,issue_id) VALUES($1,$2,TRUE,'https://itsm.example/issues/42',42)")
             .bind(task.id).bind(user).execute(&pool).await.unwrap();
     }
+    // Editing a pre-existing named task is not a new assignment.
+    tasks[1] = database
+        .update_task(&TaskUpdate {
+            id: tasks[1].id,
+            user_id: user,
+            project_id: None,
+            parent_task_id: None,
+            title: "둘째 작업 제목 정정".into(),
+            notes: None,
+            assignee_name: tasks[1].assignee_name.clone(),
+            status: TaskStatus::Open,
+            priority: tasks[1].priority,
+            due_at: tasks[1].due_at,
+            expected_version: tasks[1].version,
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    let worker = "itsm-test";
+    let ordinary_edit = database.claim_itsm_sync(worker).await.unwrap().unwrap();
+    assert_eq!(ordinary_edit.assignment_start_on, None);
+    assert!(
+        database
+            .finish_itsm_sync(&ordinary_edit, worker, None, false, false)
+            .await
+            .unwrap()
+    );
     let first = database
         .update_task(&TaskUpdate {
             id: tasks[0].id,
@@ -12362,10 +12503,10 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
         .await
         .unwrap()
         .unwrap();
-    let worker = "itsm-test";
     let old = database.claim_itsm_sync(worker).await.unwrap().unwrap();
     assert_eq!(old.linked_count, 2);
     assert_eq!(old.due_at, Some(due + TimeDuration::days(2)));
+    assert!(old.assignment_start_on.is_some());
     assert_eq!(
         old.assignee_names
             .iter()
@@ -12401,12 +12542,13 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
     assert!(!database.itsm_sync_is_current(&old, worker).await.unwrap());
     assert!(
         database
-            .finish_itsm_sync(&old, worker, None, false)
+            .finish_itsm_sync(&old, worker, None, false, true)
             .await
             .unwrap()
     );
     let after_first = database.claim_itsm_sync(worker).await.unwrap().unwrap();
     assert!(!after_first.should_complete);
+    assert_eq!(after_first.assignment_start_on, old.assignment_start_on);
     assert_eq!(after_first.attempt_count, 1);
     assert!(
         after_first
@@ -12431,13 +12573,20 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
         .unwrap()
         .unwrap();
     database
-        .finish_itsm_sync(&after_first, worker, None, false)
+        .finish_itsm_sync(&after_first, worker, None, false, false)
         .await
         .unwrap();
     let completed = database.claim_itsm_sync(worker).await.unwrap().unwrap();
     assert!(completed.should_complete);
+    assert_eq!(completed.assignment_start_on, old.assignment_start_on);
     database
-        .finish_itsm_sync(&completed, worker, Some("itsm.workflow_blocked"), false)
+        .finish_itsm_sync(
+            &completed,
+            worker,
+            Some("itsm.workflow_blocked"),
+            false,
+            true,
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -12468,6 +12617,7 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
     );
     assert!(database.retry_itsm_sync(user, completed.id).await.unwrap());
     let expired = database.claim_itsm_sync(worker).await.unwrap().unwrap();
+    assert_eq!(expired.assignment_start_on, None);
     sqlx::query(
         "UPDATE itsm_issue_sync_jobs SET lease_until=NOW()-INTERVAL '1 second' WHERE id=$1",
     )
@@ -12484,13 +12634,13 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
     );
     assert!(
         !database
-            .finish_itsm_sync(&expired, worker, None, false)
+            .finish_itsm_sync(&expired, worker, None, false, false)
             .await
             .unwrap()
     );
     assert!(
         database
-            .finish_itsm_sync(&current, worker, None, false)
+            .finish_itsm_sync(&current, worker, None, false, false)
             .await
             .unwrap()
     );
@@ -12562,7 +12712,7 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
     assert!(cleared.sync_deadline);
     assert_eq!(cleared.due_at, None);
     database
-        .finish_itsm_sync(&cleared, worker, None, false)
+        .finish_itsm_sync(&cleared, worker, None, false, false)
         .await
         .unwrap();
     for original in &tasks[..1] {
@@ -12613,7 +12763,7 @@ async fn itsm_sync_preserves_task_completion_shared_deadlines_and_retry_fences()
             .unwrap()
     );
     database
-        .finish_itsm_sync(&before_deletion, worker, None, false)
+        .finish_itsm_sync(&before_deletion, worker, None, false, false)
         .await
         .unwrap();
     let cancelled = database.claim_itsm_sync(worker).await.unwrap().unwrap();

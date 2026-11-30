@@ -2,7 +2,7 @@
 //! No task notes, upstream descriptions or credentials enter this queue.
 use crate::{Database, StorageError, inflow_analysis::InflowReferenceDocument};
 use sqlx::{Postgres, Transaction, types::Json};
-use time::OffsetDateTime;
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, Default)]
@@ -21,6 +21,7 @@ pub struct ItsmSyncDelivery {
     pub version: i64,
     pub sync_deadline: bool,
     pub due_at: Option<OffsetDateTime>,
+    pub assignment_start_on: Option<Date>,
     pub assignee_names: Vec<String>,
     pub should_complete: bool,
     pub linked_count: i64,
@@ -128,6 +129,7 @@ pub(crate) async fn queue_task_itsm_sync(
     tx: &mut Transaction<'_, Postgres>,
     user: Uuid,
     task: Uuid,
+    record_assignment: bool,
 ) -> Result<(), StorageError> {
     let has_link: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM task_itsm_links WHERE task_id=$1 AND user_id=$2)",
@@ -160,16 +162,18 @@ pub(crate) async fn queue_task_itsm_sync(
         "SELECT MAX(t.due_at) FROM task_itsm_links l JOIN tasks t ON t.id=l.task_id AND t.user_id=l.user_id
          WHERE l.enabled AND l.issue_url=$1 AND t.status<>'cancelled'")
         .bind(&url).fetch_one(&mut **tx).await.map_err(classify)?;
-    sqlx::query("INSERT INTO itsm_issue_sync_jobs(id,issue_url,issue_id,sync_deadline,last_due_at)
-        VALUES($1,$2,$3,$4,$5) ON CONFLICT(issue_url) DO UPDATE SET
+    sqlx::query("INSERT INTO itsm_issue_sync_jobs(id,issue_url,issue_id,sync_deadline,last_due_at,assignment_start_on)
+        VALUES($1,$2,$3,$4,$5,CASE WHEN $6 THEN (NOW() AT TIME ZONE 'Asia/Seoul')::date END)
+        ON CONFLICT(issue_url) DO UPDATE SET
         version=itsm_issue_sync_jobs.version+1,
         sync_deadline=itsm_issue_sync_jobs.sync_deadline OR EXCLUDED.sync_deadline
             OR itsm_issue_sync_jobs.last_due_at IS DISTINCT FROM EXCLUDED.last_due_at,
         last_due_at=EXCLUDED.last_due_at,
+        assignment_start_on=COALESCE(itsm_issue_sync_jobs.assignment_start_on,EXCLUDED.assignment_start_on),
         status=CASE WHEN itsm_issue_sync_jobs.status='sending' THEN 'sending' ELSE 'queued' END,
         attempt_count=CASE WHEN itsm_issue_sync_jobs.status='sending' THEN itsm_issue_sync_jobs.attempt_count ELSE 0 END,
         next_attempt_at=NULL,last_error_code=NULL,updated_at=NOW()")
-        .bind(Uuid::now_v7()).bind(url).bind(id).bind(due_at.is_some()).bind(due_at)
+        .bind(Uuid::now_v7()).bind(url).bind(id).bind(due_at.is_some()).bind(due_at).bind(record_assignment)
         .execute(&mut **tx).await.map_err(classify)?;
     Ok(())
 }
@@ -200,6 +204,7 @@ impl Database {
         };
         let delivery = sqlx::query_as::<_,ItsmSyncDelivery>(
             "SELECT j.id,j.issue_url,j.issue_id,j.leased_version AS version,j.sync_deadline,j.attempt_count,
+                CASE WHEN NOT j.start_date_reflected THEN j.assignment_start_on END AS assignment_start_on,
                 MAX(t.due_at) FILTER(WHERE t.status<>'cancelled') AS due_at,
                 COALESCE(ARRAY_AGG(DISTINCT t.assignee_name)
                   FILTER(WHERE t.status<>'cancelled' AND t.assignee_name IS NOT NULL), ARRAY[]::TEXT[]) AS assignee_names,
@@ -246,6 +251,7 @@ impl Database {
         worker: &str,
         error: Option<&str>,
         retryable: bool,
+        start_date_reflected: bool,
     ) -> Result<bool, StorageError> {
         if error.is_some_and(|code| {
             !code.starts_with("itsm.")
@@ -265,10 +271,11 @@ impl Database {
             attempt_count=CASE WHEN version<>$2 THEN 0 ELSE attempt_count END,
             last_error_code=CASE WHEN version=$2 THEN $4 ELSE NULL END,
             last_synced_at=CASE WHEN version=$2 AND $4::TEXT IS NULL THEN NOW() ELSE last_synced_at END,
+            start_date_reflected=start_date_reflected OR (version=$2 AND assignment_start_on IS NOT NULL AND $7),
             lease_owner=NULL,leased_version=NULL,lease_until=NULL,updated_at=NOW()
             WHERE id=$1 AND leased_version=$2 AND lease_owner=$3 AND attempt_count=$6 AND status='sending' AND lease_until>NOW()")
             .bind(job.id).bind(job.version).bind(worker).bind(error).bind(retryable)
-            .bind(job.attempt_count)
+            .bind(job.attempt_count).bind(start_date_reflected)
             .execute(&mut *tx).await.map_err(classify)?;
         if result.rows_affected() == 1 {
             append_sync_change(&mut tx, job.id).await?;

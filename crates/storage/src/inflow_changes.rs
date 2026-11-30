@@ -100,6 +100,7 @@ impl Database {
             command.user_id,
             command.task_id,
             "task.updated",
+            false,
         )
         .await?;
         tx.commit().await.map_err(classify)?;

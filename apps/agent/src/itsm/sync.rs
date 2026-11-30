@@ -16,19 +16,27 @@ mod assignee_tests;
 struct SyncError {
     code: &'static str,
     retryable: bool,
+    start_date_reflected: bool,
 }
 impl SyncError {
     const fn permanent(code: &'static str) -> Self {
         Self {
             code,
             retryable: false,
+            start_date_reflected: false,
         }
     }
     const fn transient() -> Self {
         Self {
             code: "itsm.unavailable",
             retryable: true,
+            start_date_reflected: false,
         }
+    }
+
+    const fn with_reflected_start(mut self, reflected: bool) -> Self {
+        self.start_date_reflected = reflected;
+        self
     }
 }
 #[derive(Deserialize)]
@@ -41,6 +49,7 @@ struct IssueState {
     project: Option<Reference>,
     assigned_to: Option<Reference>,
     status: Status,
+    start_date: Option<String>,
     due_date: Option<String>,
     allowed_statuses: Option<Vec<Status>>,
 }
@@ -97,12 +106,16 @@ async fn process_once(
                 .map_err(|_| SyncError::transient())
         })
         .await;
-    let (error, retryable) = match result {
-        Ok(()) => (None, false),
-        Err(error) => (Some(error.code), error.retryable),
+    let (error, retryable, reflected_start) = match result {
+        Ok(reflected_start) => (None, false, reflected_start),
+        Err(error) => (
+            Some(error.code),
+            error.retryable,
+            error.start_date_reflected,
+        ),
     };
     database
-        .finish_itsm_sync(&job, worker, error, retryable)
+        .finish_itsm_sync(&job, worker, error, retryable, reflected_start)
         .await?;
     Ok(())
 }
@@ -140,13 +153,13 @@ impl ItsmClient {
         &self,
         job: &ItsmSyncDelivery,
         is_current: F,
-    ) -> Result<(), SyncError>
+    ) -> Result<bool, SyncError>
     where
         F: Fn() -> Fut,
         Fut: std::future::Future<Output = Result<bool, SyncError>>,
     {
         if job.linked_count == 0 {
-            return Ok(());
+            return Ok(false);
         }
         let id = u64::try_from(job.issue_id)
             .map_err(|_| SyncError::permanent("itsm.invalid_reference"))?;
@@ -169,10 +182,25 @@ impl ItsmClient {
                 .date()
                 .to_string()
         });
+        let remote_deadline = current.due_date.as_deref().filter(|date| !date.is_empty());
+        let effective_deadline = if job.sync_deadline {
+            deadline.as_deref()
+        } else {
+            remote_deadline
+        };
+        let assignment_start = job.assignment_start_on.map(|date| date.to_string());
+        let expected_start = assignment_start.as_deref();
+        let current_start_reflected = start_date_matches(&current, expected_start);
         let mut changes = Map::new();
-        if job.sync_deadline
-            && current.due_date.as_deref().filter(|date| !date.is_empty()) != deadline.as_deref()
+        // Do not send a date pair that Redmine rejects, or move the existing deadline
+        // to accommodate an automatic start. A later eligible deadline can retry it.
+        if let Some(start) = expected_start
+            && !current_start_reflected
+            && effective_deadline.is_none_or(|due| start <= due)
         {
+            changes.insert("start_date".into(), json!(start));
+        }
+        if job.sync_deadline && remote_deadline != deadline.as_deref() {
             changes.insert("due_date".into(), json!(deadline));
         }
         let closed_statuses = if job.should_complete {
@@ -192,24 +220,65 @@ impl ItsmClient {
             changes.insert("status_id".into(), json!(target));
         }
         if changes.is_empty() {
-            return assignee_result;
+            return result_with_reflected_start(assignee_result, current_start_reflected);
         }
-        if !is_current().await? {
-            return Err(SyncError::permanent("itsm.superseded"));
-        }
-        self.update_issue(id, &changes).await?;
+        let blocked_start = self
+            .apply_issue_changes(id, &mut changes, &is_current)
+            .await?;
         let verified = self.issue_state(id).await?;
+        let reflected_start = start_date_matches(&verified, expected_start);
+        let verification_failed = || {
+            SyncError::permanent("itsm.verification_failed").with_reflected_start(reflected_start)
+        };
+        if changes.contains_key("start_date") && !reflected_start {
+            return Err(verification_failed());
+        }
         if changes.contains_key("due_date")
             && verified.due_date.as_deref().filter(|date| !date.is_empty()) != deadline.as_deref()
         {
-            return Err(SyncError::permanent("itsm.verification_failed"));
+            return Err(verification_failed());
         }
         if let Some(target) = changes.get("status_id").and_then(Value::as_u64)
             && verified.status.id != target
         {
-            return Err(SyncError::permanent("itsm.verification_failed"));
+            return Err(verification_failed());
         }
-        assignee_result
+        if !reflected_start && let Some(error) = blocked_start {
+            return Err(error);
+        }
+        result_with_reflected_start(assignee_result, reflected_start)
+    }
+
+    async fn apply_issue_changes<F, Fut>(
+        &self,
+        id: u64,
+        changes: &mut Map<String, Value>,
+        is_current: &F,
+    ) -> Result<Option<SyncError>, SyncError>
+    where
+        F: Fn() -> Fut,
+        Fut: std::future::Future<Output = Result<bool, SyncError>>,
+    {
+        if !is_current().await? {
+            return Err(SyncError::permanent("itsm.superseded"));
+        }
+        match self.update_issue(id, changes).await {
+            Ok(()) => Ok(None),
+            // Some trackers disallow adjusting the start date. Preserve the existing
+            // deadline/completion writes when the provider rejects the new field.
+            Err(error)
+                if error.code == "itsm.workflow_blocked"
+                    && changes.remove("start_date").is_some()
+                    && !changes.is_empty() =>
+            {
+                if !is_current().await? {
+                    return Err(SyncError::permanent("itsm.superseded"));
+                }
+                self.update_issue(id, changes).await?;
+                Ok(Some(error))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     async fn update_issue<T: serde::Serialize + Sync>(
@@ -229,6 +298,19 @@ impl ItsmClient {
             .map_err(|_| SyncError::transient())?;
         validate_response(&response)
     }
+}
+
+fn start_date_matches(issue: &IssueState, expected: Option<&str>) -> bool {
+    expected.is_some_and(|date| issue.start_date.as_deref() == Some(date))
+}
+
+fn result_with_reflected_start(
+    result: Result<(), SyncError>,
+    reflected: bool,
+) -> Result<bool, SyncError> {
+    result
+        .map(|()| reflected)
+        .map_err(|error| error.with_reflected_start(reflected))
 }
 
 fn select_completion_status(
@@ -325,6 +407,7 @@ mod tests {
             issue_id: 42,
             version: 1,
             sync_deadline: true,
+            assignment_start_on: None,
             due_at: Some(
                 time::OffsetDateTime::parse(
                     "2026-10-20T15:30:00Z",
@@ -401,10 +484,152 @@ mod tests {
         (client, handle)
     }
     fn issue(date: Option<&str>, status: u64) -> String {
-        json!({"issue":{"id":42,"status":{"id":status},"due_date":date,"allowed_statuses":[{"id":7,"name":"완료"}]}}).to_string()
+        issue_with_start(None, date, status)
+    }
+    fn issue_with_start(start: Option<&str>, date: Option<&str>, status: u64) -> String {
+        json!({"issue":{"id":42,"status":{"id":status},"start_date":start,"due_date":date,"allowed_statuses":[{"id":7,"name":"완료"}]}}).to_string()
+    }
+    fn assignment_day() -> time::Date {
+        time::macros::date!(2026 - 10 - 20)
+    }
+    fn request_fields(request: &str) -> Value {
+        assert!(request.starts_with("PUT /issues/42.json "));
+        serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap()
     }
     pub(super) fn catalog() -> String {
         json!({"issue_statuses":[{"id":1,"name":"신규","is_closed":false},{"id":7,"name":"완료","is_closed":true}]}).to_string()
+    }
+
+    #[tokio::test]
+    async fn assignment_start_and_deadline_are_written_and_verified_together() {
+        let (client, server) = server(vec![
+            (200, issue_with_start(Some("2026-10-19"), None, 1)),
+            (204, String::new()),
+            (
+                200,
+                issue_with_start(Some("2026-10-20"), Some("2026-10-21"), 1),
+            ),
+            (
+                200,
+                issue_with_start(Some("2026-10-20"), Some("2026-10-21"), 1),
+            ),
+        ])
+        .await;
+        let mut job = delivery(&client, false);
+        job.assignment_start_on = Some(assignment_day());
+        assert!(
+            client
+                .sync_ticket(&job, || async { Ok(true) })
+                .await
+                .unwrap()
+        );
+        assert!(
+            client
+                .sync_ticket(&job, || async { Ok(true) })
+                .await
+                .unwrap()
+        );
+        let requests = server.await.unwrap();
+        assert_eq!(
+            request_fields(&requests[1]),
+            json!({"issue":{"start_date":"2026-10-20","due_date":"2026-10-21"}})
+        );
+        assert!(requests[2].starts_with("GET ") && requests[3].starts_with("GET "));
+    }
+
+    #[tokio::test]
+    async fn no_local_deadline_never_moves_a_remote_deadline_to_fit_the_start() {
+        let (client, server) = server(vec![
+            (200, issue(Some("2026-10-19"), 1)),
+            (200, issue(Some("2026-10-20"), 1)),
+            (204, String::new()),
+            (
+                200,
+                issue_with_start(Some("2026-10-20"), Some("2026-10-20"), 1),
+            ),
+        ])
+        .await;
+        let mut job = delivery(&client, false);
+        job.assignment_start_on = Some(assignment_day());
+        job.due_at = None;
+        job.sync_deadline = false;
+        assert!(
+            !client
+                .sync_ticket(&job, || async { Ok(true) })
+                .await
+                .unwrap()
+        );
+        assert!(
+            client
+                .sync_ticket(&job, || async { Ok(true) })
+                .await
+                .unwrap()
+        );
+        let requests = server.await.unwrap();
+        assert!(requests[0].starts_with("GET ") && requests[1].starts_with("GET "));
+        assert_eq!(
+            request_fields(&requests[2]),
+            json!({"issue":{"start_date":"2026-10-20"}})
+        );
+    }
+
+    #[tokio::test]
+    async fn rejected_start_does_not_block_the_existing_deadline_and_completion() {
+        let (client, server) = server(vec![
+            (200, issue(None, 1)),
+            (200, catalog()),
+            (422, "{}".into()),
+            (204, String::new()),
+            (200, issue(Some("2026-10-21"), 7)),
+        ])
+        .await;
+        let mut job = delivery(&client, true);
+        job.assignment_start_on = Some(assignment_day());
+        let error = client
+            .sync_ticket(&job, || async { Ok(true) })
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "itsm.workflow_blocked");
+        assert!(!error.start_date_reflected);
+        let requests = server.await.unwrap();
+        assert_eq!(
+            request_fields(&requests[2])["issue"]["start_date"],
+            "2026-10-20"
+        );
+        assert_eq!(
+            request_fields(&requests[3]),
+            json!({"issue":{"due_date":"2026-10-21","status_id":7}})
+        );
+    }
+
+    #[tokio::test]
+    async fn start_date_is_acknowledged_only_when_redmine_readback_confirms_it() {
+        let (client, server) = server(vec![
+            (200, issue(None, 1)),
+            (204, String::new()),
+            (200, issue(Some("2026-10-21"), 1)),
+            (
+                200,
+                issue_with_start(Some("2026-10-20"), Some("2026-10-21"), 1),
+            ),
+        ])
+        .await;
+        let mut job = delivery(&client, false);
+        job.assignment_start_on = Some(assignment_day());
+        let ignored = client
+            .sync_ticket(&job, || async { Ok(true) })
+            .await
+            .unwrap_err();
+        assert_eq!(ignored.code, "itsm.verification_failed");
+        assert!(!ignored.start_date_reflected);
+        job.assignee_names = vec!["첫 담당자".into(), "다른 담당자".into()];
+        let assignee_error = client
+            .sync_ticket(&job, || async { Ok(true) })
+            .await
+            .unwrap_err();
+        assert_eq!(assignee_error.code, "itsm.assignee_conflict");
+        assert!(assignee_error.start_date_reflected);
+        assert!(server.await.unwrap()[3].starts_with("GET "));
     }
 
     #[tokio::test]
