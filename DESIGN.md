@@ -28,29 +28,36 @@ Jimin OS의 제품 화면은 개인 데이터와 연결 서비스를 바탕으�
 
 ## Color roles
 
-- Canvas: #f7f7f8
+The owner picks the primary color in the appearance panel: yellow, mint, blue,
+purple or pink, each with a light and a dark value. Light starts on blue, dark
+starts on yellow. Neutral and status roles do not change with that choice.
+
+Light (blue):
+
+- Canvas: #f4f5f7
 - Surface: #ffffff
-- Surface subtle: #f0f0f2
-- Text strong: #171719
-- Text primary: #2e2f33
-- Text muted: #70737c
-- Text faint: #878a93
-- Border: #eaebec
-- Border strong: #e1e2e4
-- Accent: #087f65
+- Surface subtle: #f2f4f6
+- Surface hover: #e8ebed
+- Text strong: #191f28
+- Text primary: #333d4b
+- Text muted: #626d7b
+- Border: #c8d0db
+- Border strong: #7d8796
+- Accent (fills): #4594fb
 - On accent: #ffffff
-- Accent hover: #06664f
-- Accent tint: #f0f0f2
-- Focus: #087f65
-- Success: #278a53
-- Warning: #a5702c
-- Warning tint: #faf1e5
-- Destructive: #b25058
-- Destructive hover: #963f47
-- Destructive tint: #fbedee
-- Disabled surface: #e9eaf1
-- Disabled text: #858895
-- Overlay text: #f7f7ff
+- Accent hover: #3287ee
+- Accent text (accent used as text, links, focus): #1f5fbf
+- Success: #14734b
+- Warning: #946000
+- Warning tint: #fff4df
+- Destructive: #b3233b
+- Destructive tint: #fff0f2
+
+Accent text is its own token so blue text keeps 4.5:1 on white and on the
+canvas. White text on the #4594fb fill measures 3.05:1. The owner chose this
+brighter button blue on purpose; it is the one approved contrast exception
+and is recorded in `appearance-preferences.test.ts`. The other palettes keep
+4.5:1 for both fill text and accent text.
 
 ## System appearance
 
@@ -64,35 +71,35 @@ Jimin OS의 제품 화면은 개인 데이터와 연결 서비스를 바탕으�
 
 ### Dark color roles
 
-- Canvas: #0f0f10
-- Surface: #1b1c1e
-- Surface subtle: #212225
+Dark (yellow):
+
+- Canvas: #222222
+- Surface: #2a2a2a
+- Surface subtle: #333333
+- Surface hover: #414141
 - Text strong: #f7f7f8
-- Text primary: #c2c4c8
-- Text muted: #aeb0b6
-- Text faint: #878a93
-- Border: #333438
-- Border strong: #37383c
-- Accent: #68e0bd
-- On accent: #0f0f10
-- Accent hover: #8cebcf
-- Accent tint: #212225
-- Focus: #a2f2da
+- Text primary: #d2d5dc
+- Text muted: #b8bdc7
+- Border: #3b3b3b
+- Border strong: #474747
+- Accent: #ffdf93
+- On accent: #222222
+- Accent hover: #ffe8b2
+- Accent text and focus: #ffdf93
 - Success: #68c98e
-- Warning: #e2bb7d
-- Warning tint: #453826
+- Warning: #f4a261
+- Warning tint: #4a3222
 - Destructive: #e69ba1
-- Destructive hover: #efafb4
 - Destructive tint: #4b2b32
-- Disabled surface: #32333f
-- Disabled text: #9899a7
-- Overlay text: #0f0f10
 
-The dark scheme preserves the same role hierarchy and mint accent family. It
-does not introduce a second decorative accent, pure black canvas, or a
-light-only status treatment.
+Dark warning is orange, not amber, so a warning chip can never be mistaken for
+the yellow accent on a selected tab or primary button.
 
-The canvas uses a neutral charcoal and gray. White is reserved for bounded surfaces. The accent appears only on the primary action, focus treatment, selected navigation, and the single current-state marker. Normal detail rows remain neutral; warning and destructive colors encode real exceptions only.
+The canvas uses a neutral charcoal and gray. The accent appears only on the
+primary action, focus treatment, selected navigation or tab, text links, and
+the single current-state marker. Dates, names, small labels, calendar entries,
+priority pills and icon tiles stay neutral. Warning and destructive colors
+encode real exceptions only.
 
 ## Contrast plan
 
@@ -128,6 +135,8 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Primary panels may sit one quiet elevation above the canvas; lists and normal detail rows stay flat.
 - Menus and dialogs use the same elevation family instead of a second floating treatment.
 - Focus elevation comes from the focus outline, not a colored glow.
+- No bar down one side of a rounded box (border, inset shadow or pseudo-element), in any color or state. Mark state with a full border, a tint, or a leading icon or label.
+- No card inside a card. A group inside a panel is divided rows, not a second bounded surface.
 
 ## Motion
 
@@ -188,6 +197,8 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 
 - Do not use a KPI-card dashboard for basic connection status or fabricated personal assistant context.
 - Do not add gradients, glass effects, decorative blobs, or emoji icons.
+- Do not put a small label (eyebrow) above a heading; the heading carries its own weight.
+- Do not color dates, names or decorative icons with the accent.
 - Do not use generic pale icon chips on every row.
 - Do not invent schedules, memories, account state, AI activity, tool use, or approval state.
 - Do not expose tokens, internal routes, stack traces, or database terminology.
@@ -195,7 +206,7 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 
 ## Local design revision — 2026-09-30
 
-- User approved mint as the only primary accent and Wanted Sans across all product text.
+- User approved mint as the only primary accent and Wanted Sans across all product text. (Accent superseded: see "Color roles" and the 2026-12-03 revision.)
 - Font is bundled locally with its OFL license; no CDN request is needed.
 - Buttons, badges, panels and text stacks use Flex/Grid automatic layout. SVG is artwork inside a layout container. Inline prose and native inputs retain semantic text flow.
 - Authored layout dimensions, line heights, spacing, radii and icon dimensions use integer pixels. Grid ratios use integer fr weights, opacity uses integer percentages, motion durations use integer milliseconds, and spatial animation does not scale component geometry.
@@ -503,3 +514,19 @@ mode switch, palette and overflow. Date, quick actions and refresh remain in
 overflow. Show the four destinations as action sentences with actual counts,
 not dashboard cards. Keep the draft, single send control and voice dock reachable
 when the keyboard opens; a short window can use two columns of shortcuts.
+
+## Palette and surface revision — 2026-12-03
+
+- "Color roles" and "Dark color roles" now record the shipped tokens: a
+  five-color picker, light starting on blue and dark on yellow, replacing the
+  earlier mint base values.
+- Light blue gains a separate accent-text shade (#1f5fbf) for text, links and
+  focus. The bright #4594fb fill with white text stays as the owner's approved
+  exception.
+- Dark warning moves from #e2bb7d to orange #f4a261 (tint #4a3222).
+- The urgent home card is one danger tint with a full border, without a
+  gradient or side bar.
+- The classic request inbox, settings rows and the Gmail workspace are divided
+  rows inside one panel, not nested cards.
+- Open: some components still use weights 650 and 700 against the 600 ceiling;
+  they are to be brought down to 600.
