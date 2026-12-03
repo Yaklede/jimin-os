@@ -6,6 +6,7 @@ use thiserror::Error;
 
 pub mod agent;
 pub mod assignment_receipt;
+pub mod assistant_evidence;
 pub mod auth;
 pub mod calendar;
 pub mod calendar_mutation;

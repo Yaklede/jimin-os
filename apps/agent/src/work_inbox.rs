@@ -26,6 +26,7 @@ pub(crate) struct WorkInbox {
 
 #[derive(Serialize)]
 struct Incoming {
+    id: Uuid,
     project_id: Uuid,
     project: String,
     source: String,
@@ -33,6 +34,10 @@ struct Incoming {
     summary: Option<String>,
     state: &'static str,
     priority: Option<i16>,
+    #[serde(skip_serializing)]
+    assignment_evidence: Option<jimin_storage::inflow_analysis::InflowAssignmentEvidence>,
+    #[serde(skip_serializing)]
+    urgent_bug_evidence: Option<jimin_storage::inflow_analysis::InflowUrgentBugEvidence>,
     suggested_assignee: Option<String>,
     due_at: Option<i64>,
     received_at: i64,
@@ -40,6 +45,77 @@ struct Incoming {
 }
 
 impl WorkInbox {
+    /// Only offer confirmed, unregistered requests inside the requested scope.
+    /// The attention API is bounded; its visible count is not a history metric.
+    pub(crate) fn add_brief_evidence(
+        &self,
+        evidence: &mut serde_json::Value,
+        query: &jimin_storage::assistant_evidence::EvidenceQuery,
+        projects: &[Project],
+    ) {
+        use jimin_storage::gmail_inflow::{GmailInflowAnalysisState, GmailInflowClassification};
+        use serde_json::json;
+        let skip = ((u64::from(query.page) - 1) * 10)
+            .try_into()
+            .unwrap_or(usize::MAX);
+        let section = |rows: Option<Vec<serde_json::Value>>| match rows {
+            Some(rows) => json!({"available":true,"visibleCount":rows.len(),"historyTotal":null,
+                "hasMore":rows.len()>skip.saturating_add(10), "window":"current queue; not filtered by receipt date",
+                "items":rows.into_iter().skip(skip).take(10).collect::<Vec<_>>() }),
+            None => json!({"available":false}),
+        };
+        let needle = query
+            .search
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
+        let matches = |terms: &[Option<&str>]| {
+            needle.is_empty()
+                || terms
+                    .iter()
+                    .flatten()
+                    .any(|s| s.to_lowercase().contains(&needle))
+        };
+        evidence["sections"]["requests"] = section(self.chat.as_ref().map(|rows| {
+            rows.iter()
+                .filter(|r| {
+                    r.state == "new_unassigned"
+                        && matches(&[
+                            Some(&r.title),
+                            r.summary.as_deref(),
+                            r.suggested_assignee.as_deref(),
+                        ])
+                        && query.project_id.is_none_or(|id| id == r.project_id)
+                        && query.workspace_id.is_none_or(|w| {
+                            projects
+                                .iter()
+                                .any(|p| p.id == r.project_id && p.workspace_id == w)
+                        })
+                })
+                .map(|r| {
+                    let mut value = json!(r);
+                    value["assignmentEvidence"] = json!(r.assignment_evidence);
+                    value["urgentBugEvidence"] = json!(r.urgent_bug_evidence);
+                    value
+                })
+                .collect()
+        }));
+        evidence["sections"]["mailRequests"] = section(self.mail.as_ref().map(|rows| {
+            rows.iter().filter(|r| {
+                query.project_id.is_none() && query.workspace_id.is_none_or(|w|w==r.workspace_id)
+                    && r.promoted_task_id.is_none() && r.status=="pending"
+                    && r.analysis_state==GmailInflowAnalysisState::Ready
+                    && r.classification==Some(GmailInflowClassification::NewTask)
+                    && matches(&[r.suggested_task_title.as_deref(),r.subject.as_deref(),r.summary.as_deref(),r.suggested_assignee_name.as_deref()])
+            }).map(|r| json!({"id":r.id,"workspace":r.workspace_name,
+                "title":r.suggested_task_title.as_deref().or(r.subject.as_deref()),
+                "summary":r.summary.as_deref().map(|s|one_line(s,400)),"suggestedAssignee":r.suggested_assignee_name,
+                "proposedDue":r.suggested_due_at.map(OffsetDateTime::unix_timestamp),"priority":r.suggested_priority}))
+                .collect()
+        }));
+    }
+
     pub(crate) async fn load(database: &Database, user_id: Uuid) -> Self {
         let (chat, mail, completion) = tokio::join!(
             database.project_inflow_queue_for_user(user_id),
@@ -284,6 +360,7 @@ impl From<&ProjectInflowCandidate> for Incoming {
             "needs_review"
         };
         Self {
+            id: item.id,
             project_id: item.project_id,
             project: one_line(&item.project_name, 100),
             source: one_line(&item.source_name, 100),
@@ -303,6 +380,8 @@ impl From<&ProjectInflowCandidate> for Incoming {
                 .map(|value| one_line(value, 500)),
             state,
             priority: row.suggested_priority(),
+            assignment_evidence: analysis.and_then(|a| a.assignment_evidence.clone()),
+            urgent_bug_evidence: analysis.and_then(|a| a.urgent_bug_evidence.clone()),
             suggested_assignee: analysis
                 .and_then(|value| value.suggested_assignee_name.as_deref())
                 .map(|value| one_line(value, 80)),
@@ -370,6 +449,15 @@ fn ranks_new_requests(text: &str) -> bool {
 
 fn has_extra_scope_or_change(text: &str) -> bool {
     [
+        "근거",
+        "이력",
+        "회의",
+        "약속",
+        "업무량",
+        "누구",
+        "지난",
+        "추천",
+        "제안",
         "배정해",
         "배정하라",
         "배정해줘",
@@ -465,6 +553,7 @@ mod tests {
 
     fn row(project: &Project, title: &str, priority: Option<i16>, state: &'static str) -> Incoming {
         Incoming {
+            id: Uuid::now_v7(),
             project_id: project.id,
             project: project.title.clone(),
             source: "Google Chat".into(),
@@ -474,6 +563,8 @@ mod tests {
             priority,
             // A suggested name is not a recorded assignment.
             suggested_assignee: Some("예시 담당자".into()),
+            assignment_evidence: None,
+            urgent_bug_evidence: None,
             due_at: None,
             received_at: 1,
             task_id: (state == "existing_task_update").then(Uuid::now_v7),
