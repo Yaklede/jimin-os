@@ -1252,10 +1252,31 @@ test("late-company-directory-does-not-overwrite-personal", async (page) => {
   assert.equal(await page.locator(".project-list > li").count(), 0);
 }, { review: "project-parity" });
 
-// Panels placed in a side rail on wide windows must lay out for the rail's width, in every view they offer.
+// The must-not-miss notice can be folded for today, stays folded after a reload, and opens again.
+test("home-attention-hides-for-today-and-reopens", async (page) => {
+  const notice = page.getByRole("region", { name: "놓치면 안 되는 일" });
+  await notice.getByRole("button", { name: /반영 실패 \d+건 확인하기/ }).waitFor();
+  const rows = await notice.locator(".home-attention__row").count();
+  await notice.getByRole("button", { name: "오늘은 숨기기" }).click();
+  const reopen = notice.getByRole("button", { name: `숨긴 알림 ${rows}개 다시 보기` });
+  await reopen.waitFor();
+  assert(await reopen.evaluate(el => el === document.activeElement), "focus lands on the reopen button");
+  assert.equal(await notice.locator(".home-attention__row").count(), 0);
+  await page.reload();
+  await reopen.waitFor();
+  await reopen.click();
+  await notice.getByRole("button", { name: "오늘은 숨기기" }).waitFor();
+  assert.equal(await notice.locator(".home-attention__row").count(), rows);
+  assert(await notice.locator(".home-attention__row").first().evaluate(el => el === document.activeElement), "focus returns to the first item");
+}, { review: "receipt" });
+
+// On a wide window the to-do list sits below the requests, not beside them, and every view stays readable.
 test("wide-rails-keep-every-view-readable", async (page) => {
   const tasks = page.locator(".home-board__rail .home-direct-tasks");
   await tasks.waitFor();
+  const [inbox, list] = await Promise.all([page.locator(".home-board__main").boundingBox(), tasks.boundingBox()]);
+  assert(list.y >= inbox.y + inbox.height - 1, "the to-do list starts below the requests");
+  assert(list.width >= inbox.width - 1, "the to-do list takes the full width");
   for (const view of ["담당자별", "일자별"]) {
     await tasks.getByRole("button", { name: view, exact: true }).click();
     const widths = await tasks.locator(".mobile-task-group").evaluateAll(groups => groups.map(g => g.getBoundingClientRect().width));

@@ -208,7 +208,8 @@ body {
   }
 }
 
-/* ── Home board: the inbox leads, everything that only informs sits in a rail beside it. ── */
+/* ── Home board: one column at every width. Requests lead, the to-do list sits right below them,
+   then the composer and the rest. A side rail went unread, so nothing is placed beside the inbox. ── */
 .home-page--classic .home-board {
   display: grid;
   grid-column: 1 / -1;
@@ -225,41 +226,7 @@ body {
   align-content: start;
   min-width: 0;
 }
-@media (min-width: 1200px) {
-  .home-page--classic .home-board {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-    grid-template-rows: auto auto 1fr auto;
-    gap: 16px 24px;
-  }
-  .home-page--classic .home-board__main { grid-column: 1; grid-row: 1; }
-  .home-page--classic .home-board__composer { grid-column: 1; grid-row: 2; }
-  /* Spanning into the flexible row lets a long task list grow without stretching the inbox rows. */
-  .home-page--classic .home-board__rail:not(.home-board__rail--more) { grid-column: 2; grid-row: 1 / span 3; }
-  .home-page--classic .home-board__rail--more { grid-column: 2; grid-row: 4; }
-}
-/* Reading one request needs the width: the rail steps below until the request is closed. */
-@media (min-width: 1200px) and (max-width: 1599px) {
-  .home-page--classic .home-board:has(.home-inflow-review__selection[data-has-selection="true"]) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-  }
-  .home-page--classic .home-board:has(.home-inflow-review__selection[data-has-selection="true"]) > * {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
 
-/* ── Home rail details ── */
-@media (min-width: 1200px) {
-  .home-board__rail .home-direct-tasks__tools button {
-    padding-inline: 10px;
-    font-size: 13px;
-  }
-  /* The two-column grouping was drawn for a full-width pane; in the rail each person or day gets the whole width. */
-  .home-page--classic .home-board__rail .home-direct-tasks__groups {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .home-board__rail .home-delivery-attention {
   width: 100%;
   min-height: 48px;
@@ -458,6 +425,53 @@ body {
 }
 .assistant-feed > .home-attention {
   margin-block: 4px 8px;
+}
+/* Folding the notice for today, and opening it again: quiet text buttons, never a second alarm. */
+.home-attention:not([data-hidden]) {
+  display: grid;
+  gap: 4px;
+}
+.home-attention__hide,
+.home-attention__reopen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-attention__reopen {
+  justify-self: start;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.home-attention__hide:hover,
+.home-attention__reopen:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+.home-attention__hide svg,
+.home-attention__reopen svg {
+  width: 16px;
+  height: 16px;
+}
+/* In the AI briefing the hide button joins the pill row instead of taking a line of its own. */
+.home-attention[data-compact]:not([data-hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.home-attention[data-compact] .home-attention__reopen {
+  border-radius: 999px;
 }
 /* Under the AI briefing the sentence already explains each item, so the rows shrink to one line of pills. */
 .home-attention[data-compact] ul {
