@@ -62,8 +62,8 @@
     --accent-tint: #333333;
     --focus: #fff0cd;
     --success: #68c98e;
-    --warning: #e2bb7d;
-    --warning-tint: #453826;
+    --warning: #f4a261; /* orange, so a warning never reads as the yellow accent */
+    --warning-tint: #4a3222;
     --danger: #e69ba1;
     --danger-tint: #4b2b32;
     --shadow-panel: 0 4px 16px rgb(0 0 0 / 18%);
@@ -89,8 +89,8 @@
   --accent-tint: #333333;
   --focus: #fff0cd;
   --success: #68c98e;
-  --warning: #e2bb7d;
-  --warning-tint: #453826;
+  --warning: #f4a261; /* orange, so a warning never reads as the yellow accent */
+  --warning-tint: #4a3222;
   --danger: #e69ba1;
   --danger-tint: #4b2b32;
   --shadow-panel: 0 4px 16px rgb(0 0 0 / 18%);

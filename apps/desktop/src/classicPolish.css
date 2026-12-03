@@ -158,18 +158,11 @@ body {
 @media all {
   .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message {
     position: relative;
-    padding: 18px 20px 16px 22px;
+    padding: 18px 20px 16px;
     border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border));
     border-radius: var(--radius-panel);
-    background: linear-gradient(100deg, color-mix(in srgb, var(--danger-tint) 80%, var(--surface)) 0%, var(--surface) 70%);
-  }
-  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message::before {
-    content: "";
-    position: absolute;
-    inset: 16px auto 16px 0;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--danger);
+    /* One flat danger tint with a full border; the "긴급 수정 필요" label carries the signal. */
+    background: color-mix(in srgb, var(--danger-tint) 60%, var(--surface));
   }
   .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message :is(h1, .home-appearance-heading > h2) {
     font-size: 24px;
@@ -555,4 +548,88 @@ body {
   :root .assistant-feed .assistant-feed__link,
   :root .home-page.home-page--focused[data-mobile-assistant] .home-focus-bar__more > summary,
   .home-focus-bar__control { min-height: 44px; }
+}
+
+/* Accent marks only the primary action, focus, the selected place and the one current item.
+   Dates, names, labels, icons and calendar entries go neutral so the accent still means "here". */
+:root :is(
+  .page-heading > p,
+  .projects-heading p,
+  .project-detail__heading > div > p,
+  .project-weekly-report > header p,
+  .meeting-action-card__content > small,
+  .home-inflow-review__detail > header span,
+  .home-inflow__heading span,
+  .meetings-page__heading > div > span,
+  .meeting-composer > header > div > span,
+  .meeting-review__summary > span
+) { color: var(--muted); }
+:root .home-inflow__heading > strong { color: var(--text-strong); }
+:root :is(
+  .planning-timeline time strong,
+  .home-inflow-review__queue-meta strong,
+  .project-inflow-item__meta span:first-child,
+  .project-task-list__assignee[data-assigned="true"]
+) { color: var(--text-strong); }
+:root .planning-calendar__entry:is([data-kind="task"], [data-kind="schedule"]) {
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+:root :is(
+  .meeting-list-item__icon,
+  .meeting-action-card__icon,
+  .settings-row__icon,
+  .settings-list > .settings-row > .settings-row__icon,
+  .settings-gmail__heading > .settings-row__icon,
+  .home-briefing__symbol,
+  .home-voice-callout__icon,
+  .schedule-highlight__icon,
+  .projects-zero-state__icon,
+  .project-weekly-overview__icon,
+  .project-inflow__heading-icon,
+  .project-itsm__icon
+) { background: var(--surface-subtle); color: var(--muted); }
+:root :is(.projects-section-heading svg, .home-inflow-review__queue-heading svg) { color: var(--muted); }
+:root .os-shell .home-inflow-review__priority[data-priority="2"],
+:root[data-workspace-look] .os-shell .home-inflow-review__priority[data-priority="2"] {
+  background: var(--control-contrast);
+  color: var(--text-strong);
+}
+/* The selected request keeps its tint, without a bar down one side. */
+:root .home-inflow-review__queue-item[data-active="true"]::before { background: transparent; }
+
+/* Classic request inbox: one panel with a tab row, a toolbar and divided rows,
+   instead of a grey tab band and a grey list box nested inside the card. */
+:root .home-page--classic .inflow-review-queues .home-inflow-tabs {
+  background: transparent;
+  box-shadow: inset 0 -1px var(--border);
+}
+:root .home-page--classic .inflow-review-queues .home-inflow-review__queue,
+:root .home-page--classic .inflow-review-queues .home-inflow-review__queue > ol {
+  background: transparent;
+  border-radius: 0;
+}
+:root .home-page--classic .inflow-review-queues .home-inflow-review__queue > ol > li + li {
+  border-top: 1px solid var(--border);
+}
+:root .home-page--classic .inflow-review-queues .home-inflow-review__queue-item { padding-inline: 4px; }
+
+/* Settings: grouped rows split by dividers inside the one panel, not a card per row
+   with a second card (the Gmail workspace) inside it. */
+:root .settings-list > :is(.settings-row, .settings-gmail) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root .settings-list > :is(.settings-row, .settings-gmail) + :is(.settings-row, .settings-gmail) {
+  border-top: 1px solid var(--border);
+}
+:root .settings-gmail .settings-gmail__workspace {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
 }
