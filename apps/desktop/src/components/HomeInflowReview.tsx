@@ -759,7 +759,8 @@ function HomeInflowGroup({
     if (!detail?.getClientRects().length) return;
     detail.scrollTop = 0;
     if (!mobile && !changedView) {
-      detail.firstElementChild?.scrollIntoView({
+      // Bring the whole panel into view, so the plan's approve button is on screen with it.
+      detail.scrollIntoView({
         block: "nearest",
         inline: "nearest",
         behavior: "instant",

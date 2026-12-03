@@ -214,3 +214,28 @@
     background: var(--surface-subtle);
   }
 }
+
+/* On a narrow screen the page scrolls instead of the detail, and the approve button sat a full
+   screen below the plan. Keep it pinned to the bottom of the scrolling area, above the nav. */
+@media (width <= 1000px) {
+  /* "hidden" made these boxes the sticky container; "clip" still clips without scrolling. */
+  :is(.home-inflow, .inflow-review-queues):has(.project-inflow-item__promote[data-inline="true"]) {
+    overflow: clip;
+  }
+
+  .project-inflow-item__promote[data-inline="true"]
+    .project-inflow-item__register-actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin-inline: -16px;
+    border-block-start: 1px solid var(--border);
+    padding: 8px 16px;
+    background: var(--surface-subtle);
+  }
+}
+
+/* The top bar stays over the scrolling page; leave room for it when the panel is brought into view. */
+.home-inflow-review__detail {
+  scroll-margin-block: 96px 16px;
+}

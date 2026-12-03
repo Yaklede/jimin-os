@@ -1252,6 +1252,23 @@ test("late-company-directory-does-not-overwrite-personal", async (page) => {
   assert.equal(await page.locator(".project-list > li").count(), 0);
 }, { review: "project-parity" });
 
+// Opening a plan shows its approve button without scrolling, on a desktop and on a phone.
+for (const [width, height] of [[1280, 800], [390, 844]]) {
+  test(`plan-approve-is-on-screen-${width}`, async (page) => {
+    const open = page.getByRole("button", { name: "배정안 보기" }).first();
+    if (width < 500) await open.tap(); else await open.click();
+    const form = page.getByRole("form", { name: "AI 배정안" });
+    await form.waitFor();
+    const approve = form.locator("button[type=submit]").last();
+    await approve.waitFor();
+    await page.waitForTimeout(200);
+    const box = await approve.boundingBox();
+    const nav = await page.locator(".os-mobile-nav").boundingBox().catch(() => null);
+    const bottom = nav && nav.height ? nav.y : height;
+    assert(box && box.y >= 0 && box.y + box.height <= bottom, `approve is on screen (${box && Math.round(box.y)}–${box && Math.round(box.y + box.height)} of ${bottom})`);
+  }, { review: "receipt" }, { viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+}
+
 // An approval waits on screen before anything is written: it can be taken back, or sent right away.
 test("approval-waits-and-can-be-undone", async (page) => {
   const card = page.locator(".assistant-card").first();
