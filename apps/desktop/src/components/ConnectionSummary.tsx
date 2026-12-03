@@ -43,7 +43,6 @@ export function ConnectionSummary({ mode }: ConnectionSummaryProps) {
         <Icon className={mode === "checking" ? "spin" : undefined} />
       </div>
       <div>
-        <p className="eyebrow">{copy.scope}</p>
         <h1 id="status-title">{title}</h1>
         <p className="connection-summary__body">{body}</p>
       </div>

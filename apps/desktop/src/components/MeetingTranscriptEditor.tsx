@@ -439,7 +439,6 @@ export function MeetingTranscriptEditor({
     >
       <header className="meeting-transcript-editor__header">
         <div>
-          <span>{copy.meetings.transcriptEditorEyebrow}</span>
           <h3 id={`meeting-transcript-editor-${meetingId}`}>
             {copy.meetings.transcriptEditorTitle}
           </h3>

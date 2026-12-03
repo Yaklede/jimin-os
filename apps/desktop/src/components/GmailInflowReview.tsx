@@ -198,7 +198,6 @@ export function GmailInflowReview({
     >
       <header className="gmail-inflow__heading">
         <div>
-          <span>{copy.gmailInflow.eyebrow}</span>
           <h2 id="gmail-inflow-title">{copy.gmailInflow.title}</h2>
           <p>{copy.gmailInflow.description}</p>
           <small>{copy.gmailInflow.initialScope}</small>

@@ -547,7 +547,8 @@ body {
   :root .assistant-feed[data-mode] .assistant-card__actions .text-button,
   :root .assistant-feed .assistant-feed__link,
   :root .home-page.home-page--focused[data-mobile-assistant] .home-focus-bar__more > summary,
-  .home-focus-bar__control { min-height: 44px; }
+  .home-focus-bar__control,
+  :root .meetings-page :is(.meetings-list__mobile-toggle, .destructive-quiet-button) { min-height: 44px; }
 }
 
 /* Accent marks only the primary action, focus, the selected place and the one current item.
@@ -648,4 +649,26 @@ body {
   .os-shell:not([data-platform="desktop"]) .os-command-launcher__full { display: none; }
   .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact { display: inline; }
   .os-shell:not([data-platform="desktop"]) .os-topbar__date { display: none; }
+}
+
+/* The weight ceiling is 600. Browsers default strong, b, headings and th to bold (700);
+   :where() keeps this at zero specificity so any weight a component sets still wins. */
+:where(strong, b, h1, h2, h3, h4, h5, h6, th) { font-weight: 600; }
+
+/* Phone AI home report: the report body is the one scroller, so the request list inside
+   it grows to its full height instead of scrolling on its own. */
+:root .mobile-report-body .home-inflow-review__queue ol {
+  max-height: none;
+  overflow-y: visible;
+}
+
+/* Light theme details: the switch knob reads as white on the blue track, and the keyboard
+   hints sit on visible keycaps rather than blending into the canvas. */
+:root .home-appearance-switch[aria-checked="true"] .home-appearance-switch__track > span {
+  background: var(--surface);
+}
+:root .assistant-desk__keys kbd {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border), 0 1px 0 var(--border);
 }

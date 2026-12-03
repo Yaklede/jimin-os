@@ -418,7 +418,6 @@ export function MeetingsWorkspace({
     <section className="meetings-page" aria-labelledby="meetings-title">
       <header className="page-heading meetings-page__heading">
         <div>
-          <span>{copy.meetings.eyebrow}</span>
           <h1 id="meetings-title">{copy.meetings.title}</h1>
           <p>{copy.meetings.description}</p>
         </div>
@@ -987,7 +986,6 @@ function MeetingComposer({
       >
         <header className="work-dialog__header">
           <div>
-            <span>{copy.meetings.composerEyebrow}</span>
             <h2 id="meeting-composer-title">
               {recordingActive
                 ? copy.meetings.recordingTitle

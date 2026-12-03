@@ -40,7 +40,7 @@ Light (blue):
 - Surface hover: #e8ebed
 - Text strong: #191f28
 - Text primary: #333d4b
-- Text muted: #626d7b
+- Text muted: #5c6674 (4.5:1 on hover and control surfaces as well as white)
 - Border: #c8d0db
 - Border strong: #7d8796
 - Accent (fills): #4594fb
@@ -387,7 +387,7 @@ Schedule and home period navigation group the two44px arrows and current label i
 User approved Toss Business as a reference for neutral hierarchy and compact badges.
 This section supersedes earlier light palette and connection-badge revisions.
 Canvas #f4f5f7, white surfaces, fields/subtle #f2f4f6, hover #e8ebed, control #e9edf1,
-strong text #191f28, body #333d4b and supporting #626d7b. Light cards are flat,
+strong text #191f28, body #333d4b and supporting #5c6674. Light cards are flat,
 borderless; menus retain quiet elevation and focus stays visible.
 Primary actions, selected navigation, request highlights and calendar entries follow
 the selected accent. New light preferences default blue; saved choices and dark defaults remain.
@@ -528,5 +528,9 @@ when the keyboard opens; a short window can use two columns of shortcuts.
   gradient or side bar.
 - The classic request inbox, settings rows and the Gmail workspace are divided
   rows inside one panel, not nested cards.
-- Open: some components still use weights 650 and 700 against the 600 ceiling;
-  they are to be brought down to 600.
+- Weights above 600 are gone: component rules use 600, and strong, b, headings
+  and th default to 600 through a zero-specificity rule.
+- Eyebrow labels that only repeated their heading are removed. The schedule
+  date and the weekly report's date range stay because they carry information.
+- Light muted text moves from #626d7b to #5c6674 so it keeps 4.5:1 on hover
+  and control surfaces.

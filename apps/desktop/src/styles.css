@@ -18792,8 +18792,8 @@ body {
   --surface-hover: #e8ebed;
   --text-strong: #191f28;
   --text: #333d4b;
-  --muted: #626d7b;
-  --faint: #626d7b;
+  --muted: #5c6674; /* 4.5:1 on hover and control surfaces too */
+  --faint: #5c6674;
   --field-surface: #f2f4f6;
   --control-contrast: #e9edf1;
   --control-contrast-text: #333d4b;

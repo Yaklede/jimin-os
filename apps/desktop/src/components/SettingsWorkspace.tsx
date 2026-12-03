@@ -455,7 +455,6 @@ export function SettingsWorkspace({
   return (
     <section className="settings-page">
       <header className="page-heading">
-        <p>개인 워크스페이스</p>
         <h1>{copy.settings.title}</h1>
         <span>{copy.settings.description}</span>
       </header>

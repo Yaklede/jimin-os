@@ -2174,7 +2174,6 @@ function ProjectWeeklyReportPanel({
     <section className="project-weekly-report">
       <header>
         <div>
-          <p>{copy.projects.weeklyReportEyebrow}</p>
           <h3>{copy.projects.weeklyReportProjectTitle(project.title)}</h3>
           <span>
             {copy.projects.weeklyProjectSummary(

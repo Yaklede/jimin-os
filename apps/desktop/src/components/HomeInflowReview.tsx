@@ -850,13 +850,6 @@ function HomeInflowGroup({
       )}
       <header className="home-inflow__heading">
         <div className="home-inflow__heading-copy">
-          <span>
-            {kind === "new"
-              ? copy.projects.inflowHomeEyebrow
-              : kind === "existing"
-                ? copy.projects.inflowExistingEyebrow
-                : "AI 분류 확인"}
-          </span>
           <h2 id={titleId}>
             {kind === "new"
               ? (planFirst ? studio.unread : copy.projects.inflowNewTitle)

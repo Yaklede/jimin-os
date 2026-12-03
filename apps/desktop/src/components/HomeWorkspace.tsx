@@ -1371,7 +1371,6 @@ function NowBrief({
     >
       <header>
         <div>
-          <span>{nowBriefHeading(period).eyebrow}</span>
           <h2 id="home-now-brief-title">{nowBriefHeading(period).title}</h2>
         </div>
         <strong>{copy.home.nowBriefCount(recommendations.length)}</strong>

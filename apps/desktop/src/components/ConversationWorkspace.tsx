@@ -1309,9 +1309,6 @@ function ActionApprovalPanel({
       className="assistant-action-approval"
       aria-labelledby="assistant-action-approval-title"
     >
-      <p className="assistant-action-approval__eyebrow">
-        {copy.conversations.approvalEyebrow}
-      </p>
       <h2 id="assistant-action-approval-title">
         {copy.conversations.approvalTitle}
       </h2>

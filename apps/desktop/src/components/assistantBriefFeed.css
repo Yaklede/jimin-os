@@ -55,7 +55,7 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.assistant-feed__text strong { font-weight: 650; color: var(--accent-text); }
+.assistant-feed__text strong { font-weight: 600; color: var(--accent-text); }
 .assistant-feed__text:focus { outline: none; }
 
 .assistant-feed__section {
@@ -97,7 +97,7 @@
 .assistant-card[data-kind="owner"] .assistant-card__dot,
 .assistant-card[data-kind="judgment"] .assistant-card__dot { background: var(--warning); }
 .assistant-card[data-kind="completion"] .assistant-card__dot { background: var(--success); }
-.assistant-card__title { font-size: 17px; font-weight: 650; line-height: 24px; color: var(--text-strong); overflow-wrap: anywhere; }
+.assistant-card__title { font-size: 17px; font-weight: 600; line-height: 24px; color: var(--text-strong); overflow-wrap: anywhere; }
 .assistant-card__say { font-size: 14px; line-height: 21px; color: var(--text); word-break: keep-all; }
 .assistant-card__say::before { content: "✦ "; color: var(--accent-text); }
 
@@ -171,7 +171,7 @@
   border-radius: 50%;
   background: var(--surface-hover);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-strong);
 }
 .assistant-card__pick button[aria-pressed="true"] {
@@ -440,7 +440,7 @@
     font-size: 13px;
     line-height: 18px;
   }
-  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut__symbol { order: 2; height: auto; color: var(--accent-text); font-weight: 700; }
+  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut__symbol { order: 2; height: auto; color: var(--accent-text); font-weight: 600; }
   :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut__symbol svg { display: none; }
   :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut__count { color: var(--accent-text); font-size: 13px; }
   :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut[aria-pressed="true"] {

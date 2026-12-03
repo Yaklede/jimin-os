@@ -345,7 +345,6 @@ export function AssistantInteractiveCanvas({
     >
       <header className="assistant-canvas__header">
         <div>
-          <p>{copy.home.resultEyebrow}</p>
           <h3 id="assistant-canvas-title">{presentation.title}</h3>
         </div>
       </header>

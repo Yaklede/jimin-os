@@ -206,7 +206,6 @@ export function DecisionInboxWorkspace({
       {mode !== "home" && (
         <header className="page-heading decision-page__heading">
           <div>
-            <span>{copy.decisions.eyebrow}</span>
             <h1>
               {mode === "history"
                 ? copy.home.openDecisionInbox
