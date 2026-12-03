@@ -2383,6 +2383,54 @@ export function savedHomeAssignmentDecision(item: ProjectInflowItem) {
   });
 }
 
+/**
+ * The submission the assignment form would send with its current values, for one-step approval
+ * from the AI home. Returns undefined whenever the form itself would still ask for something.
+ */
+export function quickPromotionInput(
+  item: ProjectInflowItem,
+  override: { assigneeName?: string } = {},
+): PromoteInflowInput | undefined {
+  const decision = homeAssignmentDecision(item);
+  if (!decision) return undefined;
+  const draft = readInflowDraft(inflowConversationKey(item));
+  const dirty = new Set(draft?.dirtyFields ?? []);
+  const options = item.assigneeOptions ?? [];
+  const suggested = item.suggestedAssigneeName && options.includes(item.suggestedAssigneeName) ? item.suggestedAssigneeName : "";
+  const assigneeName = override.assigneeName ?? (draft && dirty.has("assigneeName") ? draft.assigneeName : suggested);
+  if (!assigneeName || !options.includes(assigneeName)) return undefined;
+  const title = (draft && dirty.has("title") ? draft.title : item.suggestedTaskTitle ?? "").trim();
+  if (!title) return undefined;
+  const priority = draft && dirty.has("priority") ? draft.priority : isAssignmentPriority(item.suggestedPriority) ? String(item.suggestedPriority) : "";
+  if (priority === "" || !isAssignmentPriority(Number(priority))) return undefined;
+  if (draft && (item.sourceRevision ?? 0) > draft.baseRevision) return undefined;
+  const candidates = itsmSyncCandidates(item.referenceDocuments ?? []);
+  const itsmIssueUrl = draft?.itsmIssueUrl ?? (candidates.length === 1 ? candidates[0] : "");
+  const skipItsmSync = draft?.skipItsmSync ?? false;
+  if (candidates.length && !skipItsmSync && !candidates.includes(itsmIssueUrl)) return undefined;
+  const withoutDeadline = Boolean(draft && dirty.has("withoutDeadline") && draft.withoutDeadline);
+  const deadline = resolvePromotionDeadline(
+    draft && dirty.has("dueAt") ? draft.dueAt : isoToSeoulLocalDateTime(item.suggestedDueAt),
+    withoutDeadline,
+  );
+  if (!deadline) return undefined;
+  const notes = (draft && dirty.has("notes") ? draft.notes : item.suggestedTaskNotes ?? "").trim();
+  return {
+    title,
+    notes,
+    assignmentContent: notes,
+    ...(candidates.length ? { skipItsmSync, itsmIssueUrl: skipItsmSync ? undefined : itsmIssueUrl } : {}),
+    assigneeName,
+    priority: Number(priority),
+    ...deadline,
+  };
+}
+
+/** Forget an unsent form draft once the same request was approved from the AI home. */
+export function clearSavedInflowDraft(item: ProjectInflowItem) {
+  clearInflowDraft(inflowConversationKey(item));
+}
+
 function readInflowDraft(
   conversationId: string,
 ): PersistedInflowDraft | undefined {

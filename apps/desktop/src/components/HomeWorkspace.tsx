@@ -72,7 +72,10 @@ import { LinkifiedText } from "./ExternalTextLink";
 import { AssistantLoadingMeter } from "./AssistantActivity";
 import { HomeChatEntry, type HomeChatDraft } from "./HomeChatEntry";
 import { HomeInflowReview, isNewHomeInflow, type HomeAssignmentFeedback, type HomeBriefReviewRequest, type MarkInflowsSeen } from "./HomeInflowReview";
-import { MobileAssistantGreeting, MobileAssistantHeader, MobileAssistantShortcuts, type AssistantShortcut, type AssistantNudge } from "./MobileAssistantStart";
+import { AssistantBriefFeed } from "./AssistantBriefFeed";
+import { buildAssistantBrief } from "../assistantBrief";
+import { assistantBriefCopy as briefText } from "../copy/assistantBrief";
+import { MobileAssistantHeader, MobileAssistantShortcuts, type AssistantShortcut, } from "./MobileAssistantStart";
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
 import {
   GmailInflowReview,
@@ -85,7 +88,6 @@ import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import "./homeWorkBrief.css";
 import "./homeFocusWorkspace.css";
 import "./mobileAssistantHome.css";
-import { RepresentativeImage } from "./RepresentativeImage";
 
 type HomeWorkView = "requests" | "today" | "schedule" | "mail" | "reports" | "decisions";
 
@@ -303,6 +305,7 @@ export function HomeWorkspace({
     if (!todayOpenRequest || handledTodayOpen.current === todayOpenRequest) return;
     handledTodayOpen.current = todayOpenRequest;
     setPhoneReport("today");
+    setDeskCanvas(true);
     activatedToday.current = true;
     setWorkView("today");
     setTodayRequest((previous) => previous + 1);
@@ -320,12 +323,14 @@ export function HomeWorkspace({
   const moreSummaryRef = useRef<HTMLElement>(null);
   const [briefReviewRequest, setBriefReviewRequest] = useState<HomeBriefReviewRequest>();
   const [reviewing, setReviewing] = useState(false);
+  const [deskCanvas, setDeskCanvas] = useState(false);
   useLayoutEffect(() => {
     if (requestOpenRequest || highlightedCompletionReviewId) {
       setPhoneListOpen(true);
       setPhoneTabRequest(undefined);
       setWorkView("requests");
       setPhoneReport(highlightedCompletionReviewId ? "completion" : "new");
+      setDeskCanvas(true);
     }
   }, [requestOpenRequest, highlightedCompletionReviewId]);
   useEffect(() => {
@@ -373,6 +378,28 @@ export function HomeWorkspace({
     phoneReturnId.current = returnId;
     setBriefReviewRequest({ itemId });
   }
+  const deskReturnId = useRef<string | undefined>(undefined);
+  function openDeskItem(item: ProjectInflowItem) {
+    clearLinkedTask();
+    deskReturnId.current = item.id;
+    setDeskCanvas(true);
+    setWorkView("requests");
+    setBriefReviewRequest({ itemId: item.id });
+  }
+  function openDeskTab(tab: "new" | "completion") {
+    clearLinkedTask();
+    deskReturnId.current = undefined;
+    setDeskCanvas(true);
+    setWorkView("requests");
+    setBriefReviewRequest(undefined);
+    setPhoneTabRequest(last => ({ tab, sequence: (last?.sequence ?? 0) + 1 }));
+  }
+  function closeDeskCanvas() {
+    setDeskCanvas(false);
+    setBriefReviewRequest(undefined);
+    const card = deskReturnId.current && document.getElementById(`assistant-card-${deskReturnId.current}`)?.closest<HTMLElement>(".assistant-card");
+    (card || document.getElementById("home-assistant-command"))?.focus({ preventScroll: true });
+  }
   const initialLoading = loading && snapshot === undefined;
   const skeletonVisible = useDelayedSkeleton(initialLoading);
   const showingSkeleton = initialLoading || skeletonVisible;
@@ -408,14 +435,12 @@ export function HomeWorkspace({
   const offerRequestBrief = mobileAssistant && phoneReport === "new" && phoneGroup.kind === "new"
     && Boolean(phonePlanBrief) && !reviewing && !assignmentFeedback && !linked;
   const phoneBriefOnly = offerRequestBrief && !phoneListOpen;
-  const phoneNudge = useMemo<AssistantNudge | undefined>(() => {
-    if (!mobileStart || !newPhoneRequests || error) return;
-    if (verifiedIncident && newPhoneRequests.some(item => item.id === verifiedIncident.id)) {
-      return { kind: "urgent", id: verifiedIncident.id, title: verifiedIncident.suggestedTaskTitle };
-    }
-    const blocked = newPhoneRequests.find(item => item.suggestedTaskTitle.trim() && savedHomeAssignmentDecision(item)?.missing.includes("assignee"));
-    return blocked && { kind: "owner", id: blocked.id, title: blocked.suggestedTaskTitle };
-  }, [mobileStart, newPhoneRequests, verifiedIncident, error]);
+  const assistantBrief = useMemo(() => {
+    if (!focused || !snapshot || error) return undefined;
+    return buildAssistantBrief(snapshot.inflow.filter(isNewHomeInflow), verifiedIncident, savedHomeAssignmentDecision);
+    // Reread saved drafts whenever a review closes or the canvas changes what is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, snapshot, error, verifiedIncident, reviewing, deskCanvas, phoneReport]);
   const hour = scheduleNow.getHours();
   const greeting = hour < 12 ? copy.home.morningGreeting
     : hour < 18 ? copy.home.afternoonGreeting : copy.home.eveningGreeting;
@@ -698,6 +723,7 @@ export function HomeWorkspace({
             onInlineGroupChange={mobileAssistant ? changePhoneGroup : undefined}
             inlineReport={mobileAssistant ? phoneReport === "completion" ? "completion" : "new" : undefined}
             planFirst={focused}
+            singlePane={focused && !mobile}
             onReviewingChange={setReviewing}
             hasRequestSnapshot={Boolean(snapshot) && !error}
             briefReviewRequest={briefReviewRequest}
@@ -1042,8 +1068,7 @@ export function HomeWorkspace({
       >
         <div className="home-work-brief__message">
           <div className="home-appearance-heading">
-          {focused && !mobileAssistant && <span className="request-home-avatar" aria-hidden="true"><RepresentativeImage /></span>}
-          <h1 id="home-overview-title" className={mobileAssistant ? "sr-only" : undefined} tabIndex={-1}>
+          <h1 id="home-overview-title" className={focused ? "sr-only" : undefined} tabIndex={-1}>
             {focused ? copy.navigation.home : urgentBug?.suggestedTaskTitle ?? greeting}
           </h1>
           {modeSwitch}
@@ -1083,8 +1108,14 @@ export function HomeWorkspace({
       </p>
 
       {mobileAssistant ? <>
-        {destinations}
-        {mobileStart && <MobileAssistantGreeting nudge={phoneNudge} onReview={itemId => openPhoneItem(itemId, "mobile-assistant-nudge")} />}
+        {mobileStart && <div className="mobile-assistant-feed">
+          <AssistantBriefFeed mode="phone" brief={assistantBrief} loading={loading && !snapshot} now={scheduleNow}
+            completionCount={completionReviewCountLabel}
+            onPromote={onPromoteInflow}
+            onOpen={item => openPhoneItem(item.id, "mobile-assistant-new")}
+            onOpenAll={() => { openPhoneWork("new"); setPhoneListOpen(true); }}
+            onOpenCompletion={() => openPhoneWork("completion")} />
+        </div>}
         <section id="mobile-assistant-report" aria-label={mobileText.reportLabel} hidden={mobileStart}>
           <div className="mobile-report-body" ref={reportBody}>
             {phoneReport && <div key={`intro-${phoneReport}`} className="mobile-report-intro">
@@ -1129,14 +1160,56 @@ export function HomeWorkspace({
             <div hidden={!phoneReport || ["new", "today", "completion", "scheduled", "chat"].includes(phoneReport)}>{secondaryPanes}</div>
           </div>
         </section>
+        {destinations}
         {mobileStart && deliveryAttention}
         {composer}
       </>
-        : focused ? [composer, destinations, !mobileAssistant && urgentBug && <aside key="incident" className="home-inline-incident" data-home-brief="urgent-bug">
-            <div><strong>{urgentBug.suggestedTaskTitle}</strong><p>{urgentBug.urgentBugEvidence?.productionImpact.quote}</p></div>
-            {incidentActions}
-          </aside>, requestPane, taskPane, secondaryPanes, deliveryAttention]
-        : [requestPane, taskPane, composer, deliveryAttention, secondaryPanes]}
+        // One tree for both desktop homes, so switching keeps open proposals and unsaved forms mounted.
+        : <div className={focused ? "assistant-desk" : "home-classic-flow"} data-canvas={focused ? deskCanvas ? "open" : "closed" : undefined}>
+          {focused && <div className="assistant-desk__column">
+            <AssistantBriefFeed mode="desk" brief={assistantBrief} loading={loading && !snapshot} now={scheduleNow}
+              completionCount={completionReviewCountLabel}
+              openItemId={deskCanvas && workView === "requests" ? briefReviewRequest?.itemId : undefined}
+              onPromote={onPromoteInflow}
+              onOpen={openDeskItem}
+              onOpenAll={() => openDeskTab("new")}
+              onOpenCompletion={() => openDeskTab("completion")}
+              footer={deliveryAttention} />
+            <div className="assistant-desk__composer">
+              <div className="assistant-desk__chips" role="group" aria-label={briefText.chipsLabel}>
+                <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "today"} onClick={() => {
+                  setDeskCanvas(true); setWorkView("today"); setBriefReviewRequest(undefined); setTodayRequest(n => n + 1);
+                }}><ListTodo aria-hidden="true" />{briefText.chips.today(todayTasks.length)}</button>
+                <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "schedule"} onClick={() => {
+                  setDeskCanvas(true); setWorkView("schedule"); setBriefReviewRequest(undefined);
+                }}><CalendarDays aria-hidden="true" />{briefText.chips.schedule}</button>
+                <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "requests" && !briefReviewRequest} onClick={() => openDeskTab("new")}>
+                  <MessageSquare aria-hidden="true" />{modeText.requests}</button>
+              </div>
+              {composer}
+              <p className="assistant-desk__keys" aria-hidden="true">
+                <span><kbd>J</kbd> <kbd>K</kbd> {briefText.keys.move}</span>
+                <span><kbd>Enter</kbd> {briefText.keys.approve}</span>
+                <span><kbd>⌘K</kbd> {briefText.keys.input}</span>
+              </p>
+            </div>
+          </div>}
+          <section className={focused ? "assistant-desk__canvas" : "home-classic-flow"} aria-label={focused ? briefText.canvasLabel : undefined} hidden={focused && !deskCanvas}
+            onKeyDown={(event) => {
+              if (!focused || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+              if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true], details[open]")) return;
+              event.preventDefault();
+              closeDeskCanvas();
+            }}>
+            {focused && <div className="assistant-desk__canvas-head">
+              {destinations}
+              <button type="button" className="assistant-desk__close focus-visible-control" aria-label={briefText.canvasClose} title={briefText.canvasClose} onClick={closeDeskCanvas}>
+                <X aria-hidden="true" />
+              </button>
+            </div>}
+            {requestPane}{taskPane}{!focused && composer}{!focused && deliveryAttention}{secondaryPanes}
+          </section>
+        </div>}
     </section>
   );
 }

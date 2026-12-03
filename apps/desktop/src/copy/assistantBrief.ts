@@ -1,0 +1,80 @@
+import type { AssistantCardKind } from "../assistantBrief";
+
+const priority = ["낮음", "보통", "높음", "긴급"];
+
+export const assistantBriefCopy = {
+  label: "지민의 업무 브리핑",
+  who: "지민",
+  briefAt: (time: string) => `${time} 브리핑`,
+  greeting: (hour: number) => hour < 12 ? "좋은 아침이에요." : hour < 18 ? "좋은 오후예요." : "오늘도 수고했어요.",
+  /** Returned as segments so counts can be emphasized without HTML strings. */
+  summary(counts: Record<AssistantCardKind, number>, newCount: number, completion: number): { text: string; strong?: boolean }[] {
+    const parts: { text: string; strong?: boolean }[] = [];
+    const ready: [number, string][] = [
+      [counts.urgent, `급한 버그 ${counts.urgent}건`],
+      [counts.ready, `바로 승인할 배정안 ${counts.ready}건`],
+      [counts.owner, `담당자만 정하면 되는 요청 ${counts.owner}건`],
+    ];
+    const chosen = ready.filter(([n]) => n > 0);
+    if (newCount) parts.push({ text: `새 요청 ${newCount}건 중 ` });
+    chosen.forEach(([, label], i) => {
+      parts.push({ text: label, strong: true });
+      parts.push({ text: i === chosen.length - 1 ? "을 준비해뒀어요." : ", " });
+    });
+    if (counts.judgment) {
+      parts.push({ text: chosen.length ? " " : "" });
+      parts.push({ text: `${counts.judgment}건`, strong: true });
+      parts.push({ text: "은 원문을 함께 보고 정해야 해요." });
+    } else if (newCount && !chosen.length) {
+      parts.push({ text: "지금 급한 건 없어요." });
+    }
+    if (completion) {
+      if (parts.length) parts.push({ text: " " });
+      parts.push({ text: `완료 보고 ${completion}건`, strong: true });
+      parts.push({ text: "은 확인만 하면 끝나요." });
+    }
+    if (!parts.length) parts.push({ text: "지금 처리할 일은 없어요. 새 요청이 오면 먼저 알려드릴게요." });
+    return parts;
+  },
+  section: "지금 처리할 것",
+  kind: {
+    urgent: "급한 버그",
+    ready: "바로 승인 가능",
+    owner: "담당자 선택 필요",
+    judgment: "직접 확인 필요",
+  } satisfies Record<AssistantCardKind, string>,
+  say: {
+    urgent: (ready: boolean) => ready ? "운영 영향이 확인된 요청이에요. 배정안 그대로 바로 넘길 수 있어요." : "운영 영향이 확인된 요청이에요. 담당자만 정하면 바로 배정할게요.",
+    ready: "원문에 담당자·우선순위·마감 근거가 모두 있어요. 그대로 배정안을 만들었어요.",
+    owner: "원문에 담당자가 없어요. 누구에게 맡길지만 골라 주세요.",
+    judgment: (fields: string) => `${fields} 근거를 원문에서 찾지 못했어요. 열어서 함께 정해요.`,
+  },
+  field: { assignee: "담당자", priority: "우선순위", deadline: "마감" },
+  choose: "선택 필요",
+  noDeadline: "마감 없음",
+  ai: "AI",
+  aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값",
+  priority: (value: number | null | undefined) => typeof value === "number" ? priority[value] ?? "보통" : "선택 필요",
+  pick: "담당자 선택",
+  approve: "승인하고 배정",
+  assignTo: (name: string) => `${name}님에게 배정`,
+  chooseFirst: "담당자를 골라 주세요",
+  review: "열어서 정하기",
+  evidence: "원문·근거 보기",
+  working: (name?: string) => name ? `${name}님에게 배정하고 알리는 중` : "배정하고 알리는 중",
+  failed: "배정하지 못했어요. 원문에서 다시 확인해 주세요.",
+  receipt: (title: string, name?: string) => name ? `${title} → ${name}` : title,
+  receiptDone: "배정 완료",
+  completionTitle: (count: string) => `완료 보고 ${count}건이 기다리고 있어요`,
+  completionSay: "담당자가 결과를 남겼어요. 확인하면 CS·Redmine에 완료 처리할게요.",
+  completionOpen: "보고 확인하기",
+  quiet: (count: number) => `나머지 요청 ${count}건은 전체 요청에서 볼 수 있어요.`,
+  allDone: "지금 처리할 건 모두 끝났어요.",
+  openAll: "전체 요청 보기",
+  sender: (name: string | null, time?: string) => [name, time].filter(Boolean).join(" · "),
+  keys: { move: "카드 이동", approve: "승인", open: "상세", input: "입력" },
+  chips: { today: (n: number) => `오늘 할 일 ${n}`, schedule: "일정", scheduled: "예약 업무", completion: "완료 보고" },
+  canvasClose: "업무 패널 닫기",
+  chipsLabel: "바로 열기",
+  canvasLabel: "업무 상세",
+};

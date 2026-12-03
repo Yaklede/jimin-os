@@ -123,6 +123,8 @@ type HomeInflowReviewProps = {
   inlineListDisclosure?: { open: boolean; toggle(): void };
   onInlineGroupChange?(kind: "new" | "existing" | "uncertain", count: number): void;
   planFirst?: boolean;
+  /** Show the list or one request at a time, as in a side canvas. */
+  singlePane?: boolean;
   onReviewingChange?(reviewing: boolean): void;
   hasRequestSnapshot?: boolean;
   assignmentFeedback?: HomeAssignmentFeedback;
@@ -468,6 +470,7 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
 function HomeInflowGroup({
   items,
   planFirst,
+  singlePane,
   deskListRequest,
   onReviewingChange,
   assignmentFeedback,
@@ -490,7 +493,7 @@ function HomeInflowGroup({
   nowMs: number;
   workOverview?: HomeInflowWorkOverview;
 }) {
-  const narrow = useSinglePaneInflow();
+  const narrow = useSinglePaneInflow() || Boolean(singlePane);
   const mobile = narrow || Boolean(planFirst);
   const decisionInbox = Boolean(planFirst && kind === "new");
   const [, setDraftVersion] = useState(0);

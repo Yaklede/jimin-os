@@ -87,6 +87,13 @@ for (const width of [1280, 390, 320]) {
       await page.locator("#mobile-assistant-new").tap();
       const list = page.getByRole("button", {name:"전체 목록 보기",exact:true});
       if (await list.isVisible()) await list.tap();
+    } else {
+      // The AI home leads with the briefing; the full list opens beside it.
+      const card = page.locator(".assistant-card").first();
+      await card.waitFor();
+      const cardBounds = await card.boundingBox();
+      assert(cardBounds && cardBounds.y + cardBounds.height <= (await page.viewportSize()).height, "first briefing card is on screen before any interaction");
+      await page.getByRole("group",{name:"바로 열기"}).getByRole("button",{name:"요청함"}).press("Enter");
     }
     await firstTitle.waitFor();
     const nav = page.getByRole("group", {name:width < 560 ? "비서 바로가기" : "홈에서 할 작업"});
@@ -115,7 +122,7 @@ for (const width of [1280, 390, 320]) {
     } else assert(await command.isVisible(),"inline work keeps the original input");
     const originalRow = page.locator(".home-inflow-review__queue-item:visible").first();
     await originalRow.press("Enter");
-    await page.getByRole("button",{name:width===1280?"상세 닫기":"요청 목록으로",exact:true}).press("Enter");
+    await page.getByRole("button",{name:"요청 목록으로",exact:true}).press("Enter");
     assert(await originalRow.evaluate(el => el === document.activeElement));
     await firstTitle.click();
     assert.equal(page.url(), homeAddress);
@@ -157,7 +164,7 @@ for (const width of [1280, 390, 320]) {
 for (const width of [1280, 390]) {
   test("inline-home-fresh-chat-" + width, async page => {
     const input = page.getByRole("textbox", {name:"새 대화 입력"});
-    const first = width < 500 ? page.locator("#mobile-assistant-new") : page.locator(".home-inflow-review__queue-title:visible").first();
+    const first = width < 500 ? page.locator("#mobile-assistant-new") : page.locator(".assistant-card").first();
     await first.waitFor();
     assert(await input.isVisible() && await input.evaluate(el => el !== document.activeElement));
     const shortcut = await page.locator(".os-command-launcher").getAttribute("aria-keyshortcuts");
@@ -233,8 +240,9 @@ test("inline-home-send-recovery", async page => {
 }, {"preview-home":"assistant","home-urgency":"ordinary"});
 
 test("request-studio-incident-question-recovery", async page => {
-  const incident = page.locator('[data-home-brief="urgent-bug"]');
-  await incident.getByRole("button", {name:"이 건에 질문"}).press("Enter");
+  const incident = page.locator('.assistant-card[data-kind="urgent"]');
+  await incident.getByRole("button", {name:"원문·근거 보기"}).press("Enter");
+  await page.locator(".home-inflow-review__detail:visible").getByRole("button", {name:"이 건에 질문"}).press("Enter");
   const input = page.getByRole("textbox",{name:"이 요청에 질문"});
   await input.waitFor();
   assert.equal(await input.evaluate(el => el === document.activeElement),true);
@@ -261,14 +269,14 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
   await question.fill("아직 보내지 않은 질문");
   await mode.press("Space");
   const views = page.getByRole("group", { name: "홈에서 할 작업" });
-  await views.waitFor();
-  await page.locator(".home-inflow-review__queue-item:visible").first().waitFor();
+  await page.locator(".assistant-card").first().waitFor();
   assert(await question.isVisible());
   await page.keyboard.press(await page.locator(".os-command-launcher").getAttribute("aria-keyshortcuts"));
   assert(await question.evaluate(el => el === document.activeElement));
   assert.equal(await question.inputValue(), "아직 보내지 않은 질문");
   assert(!(await page.locator("#home-focus-today").isVisible()));
-  await views.getByRole("button", {name:"요청함"}).press("Enter");
+  await page.getByRole("group", { name: "바로 열기" }).getByRole("button", {name:"요청함"}).press("Enter");
+  await views.waitFor();
   const row = page.locator(".home-inflow-review__queue-item:visible").first();
   const nextTitle = await row.locator(".home-inflow-review__queue-title").innerText();
   await row.press("Enter");
@@ -279,9 +287,9 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
     return pane.scrollHeight <= pane.clientHeight + 1;
   };
   assert(await form.evaluate(naturalScroll), "the full review must occupy space in the page scroller");
-  const queueAndDecision = page.locator("#home-inflow-panel-new [data-decision-split] .home-inflow-review__queue");
-  assert(await queueAndDecision.isVisible(), "desktop retains the selectable queue beside the proposal");
-  assert((await queueAndDecision.boundingBox()).x < (await form.boundingBox()).x);
+  // The side canvas shows one proposal at a time beside the briefing, with a way back to the list.
+  assert(await page.locator(".assistant-desk__canvas").getByRole("button", { name: "요청 목록으로", exact: true }).isVisible());
+  assert((await page.locator(".assistant-desk__column").boundingBox()).x < (await form.boundingBox()).x, "the briefing stays beside the proposal");
   await page.locator(".request-studio-source:visible summary").first().press("Enter");
   assert(await page.locator(".request-studio-source:visible > details").evaluate(el => el.open));
   await form.getByRole("button",{name:"배정안 수정"}).press("Enter");
@@ -314,7 +322,7 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
 test("direct-assistant-preview-keeps-device-preference", async (page) => {
   const mode = page.getByRole("switch", { name: "AI 비서 홈" });
   assert.equal(await mode.getAttribute("aria-checked"), "true");
-  await page.locator(".home-inflow-review__queue-item:visible").first().waitFor();
+  await page.locator(".assistant-card").first().waitFor();
   await mode.click();
   await mode.click();
   const base = new URL(page.url());
