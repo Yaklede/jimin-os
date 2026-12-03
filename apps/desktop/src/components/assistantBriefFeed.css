@@ -348,6 +348,8 @@
 .assistant-feed[data-mode="phone"] .assistant-card { padding: 16px; }
 .assistant-feed[data-mode="phone"] .assistant-card__fields > div { padding: 8px 10px; }
 .assistant-feed[data-mode="phone"] .assistant-card__fields dd { font-size: 13px; }
+/* "내일 오후 3:00" must read whole on a narrow phone: wrap between words rather than cut it off. */
+.assistant-feed[data-mode="phone"] .assistant-card__fields dd { white-space: normal; word-break: keep-all; }
 .assistant-feed[data-mode="phone"] .assistant-card__actions > :is(.primary-button, .secondary-button) { flex: 1; min-height: 44px; }
 .assistant-feed[data-mode="phone"] .assistant-card__actions .text-button { flex-basis: 100%; justify-content: flex-start; order: 2; min-height: 36px; }
 .assistant-feed[data-mode="phone"] .assistant-feed__section { display: none; }

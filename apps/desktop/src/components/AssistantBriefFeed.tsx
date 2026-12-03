@@ -168,7 +168,8 @@ function dueLabel(iso: string | null | undefined, now: Date) {
   if (!iso) return undefined;
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return undefined;
-  const time = date.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  // One pattern with the plan screen: a near day by name, then "오후 3:00".
+  const time = date.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true });
   const sameDay = date.toDateString() === now.toDateString();
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
   if (sameDay) return `오늘 ${time}`;

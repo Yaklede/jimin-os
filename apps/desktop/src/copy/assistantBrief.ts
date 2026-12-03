@@ -1,6 +1,7 @@
 import type { AssistantCardKind } from "../assistantBrief";
 
-const priority = ["낮음", "보통", "높음", "긴급"];
+// Same scale and words as the request plan and the task list.
+const priority = ["낮음", "보통", "중요", "가장 먼저"];
 
 export const assistantBriefCopy = {
   label: "지민의 업무 브리핑",
@@ -16,6 +17,10 @@ export const assistantBriefCopy = {
       [counts.owner, `담당자만 정하면 되는 요청 ${counts.owner}건`],
     ];
     const chosen = ready.filter(([n]) => n > 0);
+    // "새 요청 21건 중 21건은…" reads oddly when every request needs a look.
+    if (newCount && !chosen.length && counts.judgment === newCount) {
+      parts.push({ text: "새 요청 " }, { text: `${newCount}건`, strong: true }, { text: " 모두 원문을 함께 보고 정해야 해요." });
+    } else {
     if (newCount) parts.push({ text: `새 요청 ${newCount}건 중 ` });
     chosen.forEach(([, label], i) => {
       parts.push({ text: label, strong: true });
@@ -27,6 +32,7 @@ export const assistantBriefCopy = {
       parts.push({ text: "은 원문을 함께 보고 정해야 해요." });
     } else if (newCount && !chosen.length) {
       parts.push({ text: "지금 급한 건 없어요." });
+    }
     }
     if (completion) {
       if (parts.length) parts.push({ text: " " });
@@ -69,8 +75,8 @@ export const assistantBriefCopy = {
   aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값",
   priority: (value: number | null | undefined) => typeof value === "number" ? priority[value] ?? "보통" : "선택 필요",
   pick: "담당자 선택",
-  approve: "승인하고 배정",
-  assignTo: (name: string) => `${name}님에게 배정`,
+  approve: "승인하고 배정하기",
+  assignTo: (name: string) => `${name}님에게 배정하기`,
   chooseFirst: "담당자를 골라 주세요",
   review: "열어서 정하기",
   evidence: "원문·근거 보기",

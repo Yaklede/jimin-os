@@ -667,8 +667,8 @@ export const copy = {
     priorityOptions: {
       low: "낮음",
       normal: "보통",
-      high: "높음",
-      urgent: "긴급",
+      high: "중요",
+      urgent: "가장 먼저",
     },
     dueAtLabel: "마감",
     startsAtLabel: "시작",

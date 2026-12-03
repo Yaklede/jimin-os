@@ -237,7 +237,8 @@ export const projectCopy = {
   workItemAssigneeEmpty: "아직 정하지 않았어요",
   workItemDueEmpty: "기한을 정하지 않았어요",
   workItemPriorityLabel: "우선순위",
-  taskPriorities: ["낮음", "보통", "높음", "가장 먼저"],
+  // One priority scale everywhere: requests, plans, tasks and AI cards write and read the same value.
+  taskPriorities: ["낮음", "보통", "중요", "가장 먼저"],
   stopEditingWorkItem: "수정 그만두기",
   saveWorkItem: "일 내용 저장하기",
   removeWorkItem: "목록에서 지우기",
