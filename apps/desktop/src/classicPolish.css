@@ -385,3 +385,124 @@ body {
     grid-area: auto / 1 / auto / -1;
   }
 }
+
+/* ── Home attention: what must not slip sits above everything else, on both homes and the phone. ──
+   A tinted, fully bordered row per kind (no side stripe); danger for lost writes and broken connections, warning for overdue work. */
+.home-attention {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.home-attention ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-attention__row {
+  --attention-hue: var(--danger);
+  --attention-surface: var(--danger-tint);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--attention-hue) 36%, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--attention-surface);
+  color: var(--text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.home-attention__row[data-tone="warning"] {
+  --attention-hue: var(--warning);
+  --attention-surface: var(--warning-tint);
+}
+.home-attention__row:hover {
+  border-color: color-mix(in srgb, var(--attention-hue) 60%, var(--border));
+  background: color-mix(in srgb, var(--attention-hue) 10%, var(--attention-surface));
+}
+.home-attention__icon {
+  display: inline-flex;
+  color: var(--attention-hue);
+}
+.home-attention__icon svg {
+  width: 20px;
+  height: 20px;
+}
+.home-attention__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.home-attention__copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.home-attention__copy small {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+}
+.home-attention__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.assistant-feed > .home-attention {
+  margin-block: 4px 8px;
+}
+/* Under the AI briefing the sentence already explains each item, so the rows shrink to one line of pills. */
+.home-attention[data-compact] ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-attention[data-compact] .home-attention__row {
+  display: inline-flex;
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  column-gap: 8px;
+  border-radius: 999px;
+}
+.home-attention[data-compact] .home-attention__icon svg {
+  width: 18px;
+  height: 18px;
+}
+.home-attention[data-compact] .home-attention__copy strong {
+  font-size: 14px;
+}
+.home-attention[data-compact] .home-attention__copy small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.home-attention[data-compact] .home-attention__chevron {
+  width: 14px;
+  height: 14px;
+}
+
+/* Overdue work is named on the row itself, in every grouping, not only behind a filter. */
+.mobile-task-row__overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Calendar: the day's count says how many are due that day and how many have no deadline. */
+.planning-section-heading__note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}

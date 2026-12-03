@@ -83,7 +83,7 @@ import {
 } from "./GmailInflowReview";
 import { savedHomeAssignmentDecision, type PromoteInflowInput } from "./ProjectInflowPanel";
 import { filterMobileTasks } from "../mobileTaskView";
-import { DeliveryAttention } from "./DeliveryAttention";
+import { HomeAttention } from "./HomeAttention";
 import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import "./homeWorkBrief.css";
 import "./homeFocusWorkspace.css";
@@ -97,6 +97,8 @@ type HomeWorkspaceProps = {
   modeShortcut?: Shortcut | null;
   composerRef?: RefObject<HTMLInputElement | null>;
   connectionNotice?: ReactNode;
+  /** Names of connections that stopped syncing (e.g. Google Calendar, Gmail). */
+  connectionIssues?: readonly string[];
   onRequestOpenHandled?(id: number): void;
   requestOpenRequest?: number;
   todayOpenRequest?: number;
@@ -187,6 +189,8 @@ export function HomeWorkspace({
   modeShortcut,
   composerRef,
   connectionNotice,
+  connectionIssues = [],
+  onOpenSettings,
   requestOpenRequest,
   todayOpenRequest,
   onRequestOpenHandled,
@@ -300,6 +304,7 @@ export function HomeWorkspace({
   const activatedToday = useRef(false);
   const [scheduleNow, setScheduleNow] = useState(() => new Date());
   const [todayRequest, setTodayRequest] = useState(0);
+  const [overdueRequest, setOverdueRequest] = useState(0);
   const handledTodayOpen = useRef<number>(0);
   useEffect(() => {
     if (!todayOpenRequest || handledTodayOpen.current === todayOpenRequest) return;
@@ -457,6 +462,15 @@ export function HomeWorkspace({
           ).values(),
         ],
         "today",
+        scheduleNow,
+      ),
+    [snapshot?.tasks, snapshot?.dueTasks, scheduleNow],
+  );
+  const overdueTasks = useMemo(
+    () =>
+      filterMobileTasks(
+        [...new Map([...(snapshot?.tasks ?? []), ...(snapshot?.dueTasks ?? [])].map((task) => [task.id, task] as const)).values()],
+        "overdue",
         scheduleNow,
       ),
     [snapshot?.tasks, snapshot?.dueTasks, scheduleNow],
@@ -769,6 +783,7 @@ export function HomeWorkspace({
           inlineReport={mobileAssistant}
           sectionRef={taskSectionRef}
           todayRequest={todayRequest}
+          overdueRequest={overdueRequest}
           onTodayCountChange={mobileAssistant ? setQueueTodayCount : undefined}
           tasks={snapshot?.tasks ?? []}
           registeredTasks={registeredTasks}
@@ -929,9 +944,18 @@ export function HomeWorkspace({
       </div>
   );
 
-  const deliveryAttention = (
-    <DeliveryAttention key="delivery" count={deliveryFailureCount} onOpen={onOpenDeliveryHistory} />
-  );
+  const attentionCounts = { failures: deliveryFailureCount, overdue: overdueTasks.length, connections: connectionIssues.length };
+  const attentionProps = { deliveryFailures: deliveryFailureCount, overdueTasks, connectionIssues,
+    onOpenDelivery: onOpenDeliveryHistory, onOpenSettings,
+    onOpenOverdue: () => {
+        if (mobileAssistant) openPhoneWork("today");
+        else if (focused) { setDeskCanvas(true); setWorkView("today"); setBriefReviewRequest(undefined); }
+        setHighlightedHomeTaskId(undefined);
+        setOverdueRequest((n) => n + 1);
+    },
+  };
+  const deliveryAttention = <HomeAttention key="attention" {...attentionProps} />;
+  const feedAttention = <HomeAttention key="attention" {...attentionProps} compact />;
   const secondaryPanes = (
     <Fragment key="secondary">
       {(focused || mobile) && schedulePane}
@@ -1098,6 +1122,7 @@ export function HomeWorkspace({
             </button>
           )}
         </div>
+        {!focused && deliveryAttention}
       </header>}
 
       {connectionNotice}
@@ -1118,7 +1143,8 @@ export function HomeWorkspace({
             onPromote={onPromoteInflow}
             onOpen={item => openPhoneItem(item.id, "mobile-assistant-new")}
             onOpenAll={() => { openPhoneWork("new"); setPhoneListOpen(true); }}
-            onOpenCompletion={() => openPhoneWork("completion")} />
+            onOpenCompletion={() => openPhoneWork("completion")}
+            attention={feedAttention} attentionCounts={attentionCounts} />
         </div>}
         <section id="mobile-assistant-report" aria-label={mobileText.reportLabel} hidden={mobileStart}>
           <div className="mobile-report-body" ref={reportBody}>
@@ -1165,7 +1191,6 @@ export function HomeWorkspace({
           </div>
         </section>
         {destinations}
-        {mobileStart && deliveryAttention}
         {composer}
       </>
         // One tree for both desktop homes, so switching keeps open proposals and unsaved forms mounted.
@@ -1178,7 +1203,7 @@ export function HomeWorkspace({
               onOpen={openDeskItem}
               onOpenAll={() => openDeskTab("new")}
               onOpenCompletion={() => openDeskTab("completion")}
-              footer={deliveryAttention} />
+              attention={feedAttention} attentionCounts={attentionCounts} />
             <div className="assistant-desk__composer">
               <div className="assistant-desk__chips" role="group" aria-label={briefText.chipsLabel}>
                 <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "today"} onClick={() => {
@@ -1215,7 +1240,7 @@ export function HomeWorkspace({
             <div className="home-board__main">{requestPane}</div>
             <div className="home-board__rail">{taskPane}</div>
             {!focused && <div className="home-board__composer">{composer}</div>}
-            <div className="home-board__rail home-board__rail--more">{!focused && deliveryAttention}{secondaryPanes}</div>
+            <div className="home-board__rail home-board__rail--more">{secondaryPanes}</div>
           </section>
         </div>}
     </section>

@@ -18,6 +18,7 @@ import { type RecommendationDecision } from "../api/intelligence";
 import { type ProjectItsmDecisionCandidate } from "../api/itsm";
 import { copy } from "../copy";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
+import { actionableDeliveryFailureCount } from "../deliveryAttention";
 import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
 import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
 import {
@@ -142,8 +143,10 @@ export function DecisionInboxWorkspace({
   const deliveryFailureCount =
     recovery?.deliveryItems.filter((item) => item.status === "failed").length ??
     0;
-  const actionableRecoveryCount = sourceFailureCount +
-    (recovery?.deliveryItems.filter((item) => item.status === "failed" && item.canRetry).length ?? 0);
+  const actionableRecoveryCount = actionableDeliveryFailureCount(
+    recovery?.deliveryItems ?? [],
+    recovery?.sourceItems ?? [],
+  );
   const attentionCount =
     pending.length +
     retryable.length +

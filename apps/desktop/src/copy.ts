@@ -765,6 +765,9 @@ export const copy = {
   tasks: {
     title: "열린 할 일",
     description: "완료하지 않은 일을 우선순위대로 보여줘요.",
+    // Tasks without a deadline show on every day, so the day's count says how many are actually due.
+    dayBreakdown: (due: number, undated: number) =>
+      `이날 마감 ${due}개 · 기한 없는 할 일 ${undated}개`,
     empty: "열린 할 일이 없어요. 다음에 할 일을 추가해 보세요.",
     completedTitle: "완료한 일",
     completedCollapsed: "완료 기록",
@@ -894,6 +897,7 @@ export const copy = {
     chatgptAwaiting: "ChatGPT에서 연결을 마쳐 주세요",
     chatgptFailed: "연결을 다시 확인해 주세요",
     calendarTitle: "Google Calendar",
+    connectionRetry: "다시 확인하기",
     calendarLoading: "연결 상태를 확인하고 있어요.",
     calendarNotConnected:
       "연결하면 Google Calendar 일정을 함께 확인할 수 있어요.",

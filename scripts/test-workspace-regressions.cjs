@@ -86,6 +86,7 @@ for (const width of [1280, 390, 320]) {
       assert(await page.locator("#mobile-assistant-new").evaluate(el => el === document.activeElement));
       await page.locator("#mobile-assistant-new").tap();
       const list = page.getByRole("button", {name:"전체 목록 보기",exact:true});
+      await list.or(firstTitle).first().waitFor();
       if (await list.isVisible()) await list.tap();
     } else {
       // The AI home leads with the briefing; the full list opens beside it.
@@ -374,8 +375,15 @@ test("assistant-home-mobile-views", async (page) => {
   assert.equal(await page.locator("dialog[open]").count(),0);
   await page.locator("#mobile-assistant-new").tap();
   const list=page.getByRole("button",{name:"전체 목록 보기",exact:true});
-  if(await list.isVisible()) await list.tap();
-  await page.locator(".home-inflow-review__queue-item:visible").first().tap();
+  const queueItem=page.locator(".home-inflow-review__queue-item:visible").first();
+  // The new-request tab can show its list for a moment and then fold it behind the briefing
+  // once the briefing is ready, so keep opening the list until a request can be tapped.
+  for (let attempt = 0; ; attempt++) {
+    await list.or(queueItem).first().waitFor();
+    if (await list.isVisible()) await list.tap();
+    try { await queueItem.tap({ timeout: 1_500 }); break; }
+    catch (error) { if (attempt >= 3) throw error; }
+  }
   const form = page.getByRole("form", { name: "AI 배정안" });
   await form.waitFor();
   assert(await form.evaluate(el => {

@@ -27,6 +27,9 @@ export type AssistantBriefFeedProps = {
   onOpenAll(): void;
   onOpenCompletion(): void;
   footer?: ReactNode;
+  /** What must not slip: shown right under the briefing, before any card. */
+  attention?: ReactNode;
+  attentionCounts?: { failures: number; overdue: number; connections: number };
 };
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -42,12 +45,16 @@ let briefStreamed = false;
 
 export function AssistantBriefFeed({
   mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
+  attention, attentionCounts,
 }: AssistantBriefFeedProps) {
   const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const ready = Boolean(brief) && !loading;
   const completion = Number.parseInt(completionCount ?? "", 10) || 0;
-  const segments = brief ? c.summary(brief.counts, brief.newCount, completion) : [];
+  const segments = brief ? [
+    ...c.summary(brief.counts, brief.newCount, completion),
+    ...(attentionCounts ? c.attention(attentionCounts.failures, attentionCounts.overdue, attentionCounts.connections) : []),
+  ] : [];
   const fullText = segments.map(s => s.text).join("");
   const [shown, setShown] = useState(() => briefStreamed ? Infinity : 0);
   useEffect(() => {
@@ -96,6 +103,8 @@ export function AssistantBriefFeed({
           )}
         </div>
       </section>
+
+      {ready && attention}
 
       {cardsVisible && <>
         {receipts.map(receipt => <p key={receipt.id} className="assistant-receipt" role="status">

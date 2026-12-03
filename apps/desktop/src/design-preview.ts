@@ -1655,9 +1655,10 @@ export function installDesignPreview(snapshot?: Parameters<typeof createProjectP
             overdueTaskCount: 1,
             unassignedTaskCount: 0,
             progressPercent: 0,
-            weeklyCreatedTaskCount: 0,
-            weeklyCompletedTaskCount: 0,
-            backlogDelta: 0,
+            // Match the weekly report fixture so the preview never shows two answers for one week.
+            weeklyCreatedTaskCount: tasks.length,
+            weeklyCompletedTaskCount: tasks.filter((task) => task.status === "completed").length,
+            backlogDelta: tasks.filter((task) => task.status === "open").length,
             staleTaskCount: 0,
             averageCycleTimeHours: 0,
             onTimeCompletionPercent: null,

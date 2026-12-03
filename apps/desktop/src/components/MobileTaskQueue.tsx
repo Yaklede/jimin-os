@@ -29,6 +29,8 @@ type Props = {
   inlineReport?: boolean;
   sectionRef?: Ref<HTMLElement>;
   todayRequest?: number;
+  /** Bumped by the home's "기한 지난 할 일" notice to show only overdue tasks. */
+  overdueRequest?: number;
   onTodayCountChange?(count: number): void;
   tasks: Task[];
   registeredTasks?: Task[];
@@ -45,6 +47,7 @@ export function MobileTaskQueue({
   sectionRef,
   inlineReport = false,
   todayRequest = 0,
+  overdueRequest = 0,
   onTodayCountChange,
   tasks,
   registeredTasks,
@@ -80,6 +83,16 @@ export function MobileTaskQueue({
       setFiltersOpen(false);
     }
   }, [todayRequest]);
+  useLayoutEffect(() => {
+    if (overdueRequest > 0) {
+      setOnlyCheckIns(false);
+      setFilter("overdue");
+      setWorkflowFilter("all");
+      setFiltersOpen(false);
+      // Land on the list the notice promised, after the panel that holds it is shown.
+      requestAnimationFrame(() => heading.current?.focus());
+    }
+  }, [overdueRequest]);
   const generation = useRef(0);
   const mounted = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -152,6 +165,7 @@ export function MobileTaskQueue({
       (task.workflowState ?? "not_started") === workflowFilter,
   );
   const groups = groupMobileTasks(visible, grouping);
+  const sharedVisibleCount = visible.filter((task) => taskAssignees(task.assigneeName).length > 1).length;
   const filterActive = !checking && (filter !== "all" || workflowFilter !== "all");
   useEffect(() => {
     if (
@@ -385,6 +399,11 @@ export function MobileTaskQueue({
           )}
         </p>
       )}
+      {grouping === "assignee" && sharedVisibleCount > 0 && (
+        <p className="home-direct-tasks__active-scope">
+          {text.sharedGroupingNote(sharedVisibleCount)}
+        </p>
+      )}
       <div className="home-direct-tasks__groups" ref={rows}>
         {groups.map(([label, items]) => (
           <section className="mobile-task-group" key={label} aria-label={label || undefined}>
@@ -482,6 +501,9 @@ export function MobileTaskQueue({
                           {grouping === "latest" && " · "}
                           {grouping !== "date" && dueLabel(task.dueAt)}
                           {task.parentTaskId ? " · 하위 일감" : ""}
+                          {task.dueAt && new Date(task.dueAt).getTime() < now.getTime() && (
+                            <span className="mobile-task-row__overdue"> · {text.overdue}</span>
+                          )}
                           {checkIn && <span className="deadline-followup-hint"> · {deadlineFollowupCopy.title}</span>}
                           {shared && (
                             <span className="home-direct-tasks__shared">

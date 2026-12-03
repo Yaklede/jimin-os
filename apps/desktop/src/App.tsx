@@ -293,7 +293,7 @@ import {
   DeliveryFeedback,
   type DeliveryNotice,
 } from "./components/DeliveryAttention";
-import { inflowFailureKey, manualDeliveryFailures } from "./deliveryAttention";
+import { actionableDeliveryFailureCount, inflowFailureKey, manualDeliveryFailures } from "./deliveryAttention";
 import { deliveryAttentionCopy } from "./copy/deliveryAttention";
 import {
   markInflowSeenBatch,
@@ -3040,6 +3040,31 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
     if (destination !== "settings") return;
     void loadGmailAccounts();
   }, [destination, loadGmailAccounts]);
+
+  // A broken calendar or mail connection is something the owner must not miss, so the home checks both once.
+  const homeConnectionsChecked = useRef(false);
+  useEffect(() => {
+    if (destination !== "home" || !tokens || homeConnectionsChecked.current) return;
+    homeConnectionsChecked.current = true;
+    void loadGoogleCalendarConnection();
+    void loadGmailAccounts();
+  }, [destination, tokens, loadGoogleCalendarConnection, loadGmailAccounts]);
+  const homeConnectionIssues = useMemo(() => {
+    const calendarBroken =
+      Boolean(calendarError) ||
+      calendarConnection?.status === "reauth_required" ||
+      calendarConnection?.status === "revoked" ||
+      calendarConnection?.status === "error" ||
+      (calendarConnection?.status === "active" && Boolean(calendarConnection.lastErrorCode));
+    const gmailBroken =
+      gmailAccountsAvailable &&
+      (Boolean(gmailError) ||
+        gmailAccounts.some((account) => account.status === "reauth_required" || account.status === "error"));
+    return [
+      ...(calendarBroken ? [copy.settings.calendarTitle] : []),
+      ...(gmailBroken ? ["Gmail"] : []),
+    ];
+  }, [calendarConnection, calendarError, gmailAccounts, gmailAccountsAvailable, gmailError]);
 
   useEffect(() => {
     if (!tokens || !calendarAuthorizationExpiresAt) return;
@@ -6115,7 +6140,8 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
                       onConnect={beginGoogleChatConnection}
                     />
                   }
-                  deliveryFailureCount={manualFailures.size}
+                  connectionIssues={homeConnectionIssues}
+                  deliveryFailureCount={actionableDeliveryFailureCount(homeSnapshot?.deliveryRecovery ?? [], homeSnapshot?.recentInflow ?? [])}
                   onOpenDeliveryHistory={openDeliveryHistory}
                   completionReviews={(onPendingCountChange, inline) => (
                     <CompletionReviewPanel

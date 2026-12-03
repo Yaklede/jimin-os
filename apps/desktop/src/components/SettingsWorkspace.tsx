@@ -735,8 +735,8 @@ export function SettingsWorkspace({
                 disabled={calendarLoading}
                 onClick={() => void onReloadCalendarConnection()}
               >
-                <span className="settings-connection-dot" aria-hidden="true" />
-                확인 필요
+                <RefreshCw aria-hidden="true" />
+                {copy.settings.connectionRetry}
               </button>
             ) : calendarReady ? (
               <>
@@ -872,8 +872,8 @@ export function SettingsWorkspace({
                 disabled={gmailLoading}
                 onClick={() => void onReloadGmailAccounts()}
               >
-                <span className="settings-connection-dot" aria-hidden="true" />
-                확인 필요
+                <RefreshCw aria-hidden="true" />
+                {copy.settings.connectionRetry}
               </button>
             ) : null}
           </div>

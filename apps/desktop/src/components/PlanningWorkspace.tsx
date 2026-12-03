@@ -132,6 +132,7 @@ export function PlanningWorkspace({
         !task.dueAt ||
         samePlanningDay(new Date(task.dueAt), range.anchor),
     ) ?? [];
+  const undatedTaskCount = visibleTasks.filter((task) => !task.dueAt).length;
   const visibleSchedule =
     snapshot?.schedule.filter(
       (entry) =>
@@ -384,6 +385,11 @@ export function PlanningWorkspace({
         <div className="planning-section-heading">
           <div>
             <h2 id="planning-task-title">{copy.tasks.title}</h2>
+            {calendarVisible && !showingSkeleton && undatedTaskCount > 0 && (
+              <p className="planning-section-heading__note">
+                {copy.tasks.dayBreakdown(visibleTasks.length - undatedTaskCount, undatedTaskCount)}
+              </p>
+            )}
           </div>
           <span>
             {showingSkeleton ? (
