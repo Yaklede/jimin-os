@@ -8,6 +8,37 @@ use utoipa::ToSchema;
 pub const REQUEST_BYTES: usize = 320 * 1024;
 pub const SOCKET_ENV: &str = "JIMIN_TICKET_PROMPT_SOCKET";
 
+/// Transient context from the selected request, never a command or tool input.
+#[derive(Deserialize, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReviewQuestion {
+    pub question: String,
+    pub context: String,
+}
+
+impl ReviewQuestion {
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        !self.question.trim().is_empty()
+            && self.question.chars().count() <= 700
+            && !self.context.trim().is_empty()
+            && self.context.chars().count() <= 12_000
+    }
+}
+
+#[derive(Deserialize, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewAnswer {
+    pub answer: String,
+}
+
+impl ReviewAnswer {
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        !self.answer.trim().is_empty() && self.answer.chars().count() <= 2400
+    }
+}
+
 #[derive(Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DraftRequest {

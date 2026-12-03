@@ -27,6 +27,7 @@ export function InflowPromotionDialog({
   dialogCopy = inflowPromotionDialogCopy,
   className,
   inline = false,
+  initialFocusSelector = "form input, form textarea",
 }: {
   open: boolean;
   busy: boolean;
@@ -36,6 +37,7 @@ export function InflowPromotionDialog({
   dialogCopy?: typeof inflowPromotionDialogCopy;
   className?: string;
   inline?: boolean;
+  initialFocusSelector?: string;
 }) {
   const modalOpen = open && !inline;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -74,7 +76,7 @@ export function InflowPromotionDialog({
     setConfirming(false);
     dialog.showModal();
     const frame = window.requestAnimationFrame(() => {
-      dialog.querySelector<HTMLElement>("form input, form textarea")?.focus();
+      dialog.querySelector<HTMLElement>(initialFocusSelector)?.focus();
     });
     const unregister = registerMobileBackHandler(() => {
       closeRef.current();
@@ -90,7 +92,7 @@ export function InflowPromotionDialog({
         opener.focus({ preventScroll: true });
       }
     };
-  }, [modalOpen]);
+  }, [modalOpen, initialFocusSelector]);
 
   useEffect(() => {
     if (confirming) keepEditingRef.current?.focus();

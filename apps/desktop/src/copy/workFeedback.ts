@@ -1,0 +1,62 @@
+export const workFeedbackCopy = {
+  taskCreate: ["할 일을 등록하고 있어요", "할 일을 등록했어요"],
+  taskSave: ["할 일을 저장하고 있어요", "할 일을 저장했어요"],
+  taskComplete: ["할 일을 완료하고 있어요", "할 일을 완료했어요"],
+  taskRestore: ["할 일을 다시 열고 있어요", "할 일을 다시 열었어요"],
+  taskDelete: ["할 일을 지우고 있어요", "할 일을 지웠어요"],
+  scheduleCreate: ["일정을 추가하고 있어요", "일정을 추가했어요"],
+  scheduleSave: ["일정을 저장하고 있어요", "일정을 저장했어요"],
+  scheduleDelete: ["일정을 지우고 있어요", "일정을 지웠어요"],
+  projectCreate: ["프로젝트를 만들고 있어요", "프로젝트를 만들었어요"],
+  projectSave: ["프로젝트를 저장하고 있어요", "프로젝트를 저장했어요"],
+  projectDelete: ["프로젝트를 지우고 있어요", "프로젝트를 지웠어요"],
+  goalCreate: ["목표를 추가하고 있어요", "목표를 추가했어요"],
+  goalSave: ["목표를 저장하고 있어요", "목표를 저장했어요"],
+  reportCreate: ["보고서 초안을 만들고 있어요", "보고서 초안을 만들었어요"],
+  reportSave: ["보고서를 저장하고 있어요", "보고서를 저장했어요"],
+  reportFinalize: ["보고서를 확정하고 있어요", "보고서를 확정했어요"],
+  scheduledSave: ["예약 업무를 저장하고 있어요", "예약 업무를 저장했어요"],
+  scheduledStart: ["예약 업무를 켜고 있어요", "예약 업무를 켰어요"],
+  scheduledPause: ["예약 업무를 끄고 있어요", "예약 업무를 껐어요"],
+  scheduledSkip: ["다음 실행을 건너뛰고 있어요", "다음 실행을 건너뛰어요"],
+  scheduledDelete: ["예약 업무를 지우고 있어요", "예약 업무를 지웠어요"],
+  scheduledRun: [
+    "예약 업무 실행을 요청하고 있어요",
+    "예약 업무 실행을 요청했어요",
+  ],
+  meetingCreate: ["회의를 저장하고 있어요", "회의를 저장했어요"],
+  meetingDelete: ["회의를 지우고 있어요", "회의를 지웠어요"],
+  meetingTranscript: ["받아쓰기를 저장하고 있어요", "받아쓰기를 저장했어요"],
+  meetingActionSave: [
+    "회의 후속 작업을 저장하고 있어요",
+    "회의 후속 작업을 저장했어요",
+  ],
+  meetingApply: [
+    "회의 후속 작업을 반영하고 있어요",
+    "회의 후속 작업을 반영했어요",
+  ],
+  meetingReject: [
+    "회의 후속 작업을 제외하고 있어요",
+    "회의 후속 작업을 제외했어요",
+  ],
+  reviewApprove: ["완료 보고를 승인하고 있어요", "완료 보고를 승인했어요"],
+  reviewReject: ["완료 보고를 반려하고 있어요", "완료 보고를 반려했어요"],
+  reviewBatch: [
+    "선택한 완료 보고를 승인하고 있어요",
+    "선택한 완료 보고를 승인했어요",
+  ],
+  inflowSeen: ["대화를 확인하고 있어요", "대화를 확인했어요"],
+  inflowDismiss: ["대화를 제외하고 있어요", "대화를 제외했어요"],
+  gmailDismiss: ["메일을 제외하고 있어요", "메일을 제외했어요"],
+  chatDelete: ["대화를 삭제하고 있어요", "대화를 삭제했어요"],
+  chatBatchDelete: [
+    "선택한 대화를 삭제하고 있어요",
+    "선택한 대화를 삭제했어요",
+  ],
+  gmailDefer: [
+    "메일을 나중에 볼 수 있게 옮기고 있어요",
+    "메일을 나중에 보기로 옮겼어요",
+  ],
+} as const;
+
+export type WorkFeedbackAction = keyof typeof workFeedbackCopy;

@@ -45,6 +45,8 @@ export function useMobileViewport() {
         Math.max(fullHeight, window.innerHeight) - height > 140;
       root.dataset.mobileKeyboard = keyboard ? "open" : "closed";
       root.dataset.mobileLayout = media.matches ? "true" : "false";
+      // Android can shrink only visualViewport when its keyboard opens.
+      root.dataset.mobileHeight = media.matches && height <= 620 ? "compact" : "regular";
       root.style.setProperty(
         "--mobile-viewport-height",
         `${viewport?.height ?? window.innerHeight}px`,
@@ -62,6 +64,7 @@ export function useMobileViewport() {
       document.removeEventListener("focusout", update);
       delete root.dataset.mobileKeyboard;
       delete root.dataset.mobileLayout;
+      delete root.dataset.mobileHeight;
       root.style.removeProperty("--mobile-viewport-height");
     };
   }, []);

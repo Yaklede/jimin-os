@@ -19,8 +19,11 @@ import {
   type ScheduleProjectReference,
 } from "./scheduleLinkage";
 
+import type { ScheduleSlot } from "../workspaceNextActions";
+import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
+
 export type PlanningEditTarget =
-  { kind: "task"; item: Task } | { kind: "schedule"; item: ScheduleEntry };
+  { kind: "task"; item: Task } | { kind: "schedule"; item: ScheduleEntry; proposed?: ScheduleSlot };
 
 type TaskEditInput = {
   workflowState?: Task["workflowState"];
@@ -155,10 +158,10 @@ export function PlanningItemEditor({
     setPriority(target.kind === "task" ? target.item.priority : 1);
     setDueAt(target.kind === "task" ? isoToLocalInput(target.item.dueAt) : "");
     setStartsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.item.startsAt) : "",
+      target.kind === "schedule" ? isoToLocalInput(target.proposed?.startsAt ?? target.item.startsAt) : "",
     );
     setEndsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.item.endsAt) : "",
+      target.kind === "schedule" ? isoToLocalInput(target.proposed?.endsAt ?? target.item.endsAt) : "",
     );
     setLinkedTaskId(
       target.kind === "schedule" ? (target.item.taskId ?? "") : "",
@@ -484,6 +487,11 @@ export function PlanningItemEditor({
               </>
             ) : (
               <>
+                {activeTarget.kind === "schedule" && activeTarget.proposed && (
+                  <p className="planning-row-context" role="status">
+                    {assignmentReceiptCopy.scheduleDraftDescription}
+                  </p>
+                )}
                 <div className="planning-editor__field-grid">
                   <DeadlinePicker
                     className="planning-editor__field"

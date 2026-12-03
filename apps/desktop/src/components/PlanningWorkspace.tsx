@@ -1,5 +1,6 @@
 import { TaskSelectionControl } from "./TaskSelectionControl";
 import {
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
@@ -22,6 +23,10 @@ import {
 } from "../api/planning";
 import { type GoogleCalendarConnection } from "../api/calendar";
 import { copy } from "../copy";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
+import { prepareAlternativeScheduleSlot, prepareScheduleConflict, type ScheduleSlot } from "../workspaceNextActions";
+import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
 import {
   planningViewRange,
   samePlanningDay,
@@ -49,6 +54,8 @@ import {
 } from "./PlanningCreateDialog";
 
 type PlanningWorkspaceProps = {
+  keyboardFocusRequest?: number;
+  onKeyboardFocusHandled?(id: number): void;
   onExternalCreateHandled?(id: number): void;
   externalCreateRequest?: { id: number; kind: PlanningCreateKind };
   snapshot: PlanningSnapshot | undefined;
@@ -64,12 +71,14 @@ type PlanningWorkspaceProps = {
   onCreateTask(input: PlanningTaskCreateInput): Promise<void>;
   onCreateSchedule(input: PlanningScheduleCreateInput): Promise<void>;
   onEditTask(task: Task): void;
-  onEditSchedule(entry: ScheduleEntry): void;
+  onEditSchedule(entry: ScheduleEntry, proposed?: ScheduleSlot): void;
   onRangeChange(range: PlanningViewRange): Promise<void>;
   onSyncCalendar?(): Promise<void>;
 };
 
 export function PlanningWorkspace({
+  keyboardFocusRequest,
+  onKeyboardFocusHandled,
   externalCreateRequest,
   onExternalCreateHandled,
   snapshot,
@@ -101,6 +110,13 @@ export function PlanningWorkspace({
     }
   }, [externalCreateRequest?.id, onExternalCreateHandled]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const activeRangeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const target = activeRangeButton.current;
+    if (!keyboardFocusRequest || loading || !target) return;
+    target.focus();
+    if (document.activeElement === target) onKeyboardFocusHandled?.(keyboardFocusRequest);
+  }, [keyboardFocusRequest, loading, onKeyboardFocusHandled]);
   const [completedOpen, setCompletedOpen] = useState(false);
   const highlightedScheduleRef = useRef<HTMLLIElement | null>(null);
   const highlightedTaskRef = useRef<HTMLLIElement | null>(null);
@@ -121,6 +137,11 @@ export function PlanningWorkspace({
       (entry) =>
         !calendarVisible || scheduleOverlapsPlanningDay(entry, range.anchor),
     ) ?? [];
+  const plannerRef = useRef<HTMLElement>(null);
+  const scheduleConflict = prepareScheduleConflict(visibleSchedule, now);
+  const alternativeSlot = scheduleConflict && prepareAlternativeScheduleSlot(
+    visibleSchedule, scheduleConflict.target, now,
+  );
   const upcomingSchedule = visibleSchedule.filter(
     (entry) => new Date(entry.endsAt).getTime() >= now,
   );
@@ -197,6 +218,7 @@ export function PlanningWorkspace({
 
   return (
     <section
+      ref={plannerRef}
       className="planning-page"
       aria-busy={loading}
       data-refreshing={loading && snapshot !== undefined}
@@ -247,6 +269,7 @@ export function PlanningWorkspace({
           {(["day", "week", "month"] as const).map((mode) => (
             <button
               className="focus-visible-control"
+              ref={range.mode === mode ? activeRangeButton : undefined}
               type="button"
               data-active={range.mode === mode}
               aria-pressed={range.mode === mode}
@@ -313,6 +336,26 @@ export function PlanningWorkspace({
           )}
         </div>
       </section>
+
+      {!showingSkeleton && scheduleConflict && (
+        <WorkspaceNextAction
+          kind="schedule"
+          icon={CalendarClock}
+          reason={`${nextActionCopy.conflict} · ${formatTime(new Date(scheduleConflict.startsAt).toISOString())}–${formatTime(new Date(scheduleConflict.endsAt).toISOString())}`}
+          detail={alternativeSlot
+            ? `${scheduleConflict.first.title} / ${scheduleConflict.second.title} · 제안 ${formatTime(alternativeSlot.startsAt)}–${formatTime(alternativeSlot.endsAt)}`
+            : `${scheduleConflict.first.title} / ${scheduleConflict.second.title}`}
+          action={alternativeSlot ? assignmentReceiptCopy.scheduleDraft : nextActionCopy.openConflict}
+          disabled={loading}
+          onOpen={() => {
+            const entry = scheduleConflict.target;
+            if (entry.editable) onEditSchedule(entry, alternativeSlot);
+            else focusWorkspaceActionTarget(plannerRef.current?.querySelector<HTMLElement>(
+              `[data-schedule-id="${CSS.escape(entry.id)}"]`,
+            ));
+          }}
+        />
+      )}
 
       {calendarVisible && (
         <>
@@ -720,9 +763,10 @@ function ScheduleRow({
   return (
     <li
       className="planning-entity-row planning-entity-row--schedule"
+      data-schedule-id={entry.id}
       ref={elementRef}
       data-highlighted={highlighted}
-      tabIndex={highlighted ? -1 : undefined}
+      tabIndex={-1}
     >
       <time dateTime={entry.startsAt}>
         <span>{scheduleDayLabel(entry.startsAt)}</span>

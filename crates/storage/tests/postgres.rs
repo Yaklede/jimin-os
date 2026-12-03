@@ -1554,6 +1554,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: Some(1),
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: vec![InflowReferenceDocument {
                         provider: "itsm".to_owned(),
                         url: "https://itsm.example.test/issues/3876".to_owned(),
@@ -1665,13 +1667,34 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: Some(1),
+                    assignment_evidence: Some(
+                        jimin_storage::inflow_analysis::InflowAssignmentEvidence {
+                            priority: Some(jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "개발 범위".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            }),
+                            ..Default::default()
+                        },
+                    ),
+                    urgent_bug_evidence: Some(
+                        jimin_storage::inflow_analysis::InflowUrgentBugEvidence {
+                            production_impact: jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "운영 결제가 실패해 주문을 접수하지 못합니다.".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            },
+                            immediate_fix: jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "지금 바로 결제 오류를 복구해 주세요.".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            },
+                        },
+                    ),
                     reference_documents: vec![InflowReferenceDocument {
                         provider: "itsm".to_owned(),
                         url: "https://itsm.example.test/issues/3876".to_owned(),
                         external_id: "3876".to_owned(),
                         title: Some("회사 요청 개발 범위 확인".to_owned()),
                         original_content: Some(
-                            "내부 원문과 비공개 저널은 외부 전송 본문에 포함되면 안 된다."
+                            "개발 범위. 내부 원문과 비공개 저널은 외부 전송 본문에 포함되면 안 된다. 운영 결제가 실패해 주문을 접수하지 못합니다. 지금 바로 결제 오류를 복구해 주세요."
                                 .to_owned(),
                         ),
                         error_code: None,
@@ -1691,6 +1714,21 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert_eq!(stored_initial_analysis.state, InflowAnalysisState::Ready);
     assert_eq!(stored_initial_analysis.source_revision, 2);
     assert_eq!(stored_initial_analysis.analyzed_revision, Some(2));
+    assert_eq!(
+        stored_initial_analysis
+            .urgent_bug_evidence
+            .as_ref()
+            .map(|evidence| evidence.immediate_fix.quote.as_str()),
+        Some("지금 바로 결제 오류를 복구해 주세요.")
+    );
+    assert_eq!(
+        stored_initial_analysis
+            .assignment_evidence
+            .as_ref()
+            .and_then(|draft| draft.priority.as_ref())
+            .and_then(|quote| quote.itsm_issue_id.as_deref()),
+        Some("3876"),
+    );
     assert_eq!(
         stored_initial_analysis.classification,
         Some(InflowClassification::NewTask)
@@ -1839,6 +1877,42 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
         .expect("owned inflow should promote")
         .expect("pending inflow should still be available");
     assert_eq!(promoted.status, ProjectInflowStatus::Promoted);
+    let receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .expect("receipt query should succeed")
+        .expect("the selected owner can read the receipt");
+    assert_eq!(receipt.task_id, promoted.promoted_task_id);
+    assert_eq!(receipt.registration, "promoted");
+    assert_eq!(receipt.reaction, "pending");
+    assert_eq!(receipt.reply, "pending");
+    assert_eq!(receipt.deliveries.len(), 2);
+    assert!(
+        receipt
+            .deliveries
+            .iter()
+            .any(|step| step.kind == "itsm" && step.status == "queued")
+    );
+    assert!(
+        receipt
+            .deliveries
+            .iter()
+            .any(|step| step.kind == "webhook" && step.status == "queued")
+    );
+    assert!(
+        database
+            .assignment_receipt(other_owner.profile.id, first_project.id, pending[0].id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        database
+            .assignment_receipt(owner.profile.id, second_project.id, pending[0].id)
+            .await
+            .unwrap()
+            .is_none()
+    );
     let promoted_group = database
         .project_inflow_items(
             owner.profile.id,
@@ -1986,6 +2060,14 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert!(selected_completion.completion_reply_at.is_none());
     assert!(selected_completion.completion_delivery_error_code.is_some());
     assert_eq!(selected_completion.completion_delivery_attempt_count, 1);
+    let partial_receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(partial_receipt.reaction, "done");
+    assert_eq!(partial_receipt.reply, "failed");
+    assert_eq!(partial_receipt.task_id, Some(promoted_task_id));
     assert_eq!(
         database
             .unsettled_project_inflow_for_user(owner.profile.id)
@@ -2023,6 +2105,13 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert!(retried.completion_reaction_at.is_some());
     assert!(retried.completion_reply_at.is_none());
     assert_eq!(retried.completion_delivery_attempt_count, 0);
+    let retried_receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(retried_receipt.reaction, "done");
+    assert_eq!(retried_receipt.reply, "pending");
     let retry_deliveries = database
         .pending_google_chat_completion_deliveries(source.id, Some(retried.id), 20)
         .await
@@ -2317,6 +2406,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: None,
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: Vec::new(),
                 },
             )
@@ -2426,6 +2517,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: None,
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: Vec::new(),
                 },
             )
@@ -5449,6 +5542,13 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .expect("current task should update");
     assert_eq!(reopened.status, TaskStatus::Open);
     assert!(reopened.completed_at.is_none());
+    assert_eq!(completed.created_at, task.created_at);
+    assert_eq!(reopened.created_at, task.created_at);
+    let open = database
+        .open_tasks_for_user(provisioned.profile.id)
+        .await
+        .expect("open tasks should include their original registration times");
+    assert_eq!(open[0].created_at, task.created_at);
     assert!(
         database
             .completed_tasks_for_user(provisioned.profile.id)
@@ -5493,6 +5593,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .expect("soft delete should succeed")
         .expect("current task should cancel");
     assert_eq!(cancelled.status, TaskStatus::Cancelled);
+    assert_eq!(cancelled.created_at, task.created_at);
     database.close().await;
 }
 

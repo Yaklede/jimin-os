@@ -3,6 +3,7 @@ import { shortcutCopy as c } from "../copy/shortcuts";
 import {
   appleKeyboard,
   defaultShortcuts,
+  optionalShortcut,
   reservedShortcut,
   sameShortcut,
   shortcutActions,
@@ -16,9 +17,11 @@ import "./shortcutSettings.css";
 export function ShortcutSettings({
   shortcuts,
   onSave,
+  actions = shortcutActions,
 }: {
   shortcuts: Shortcuts;
   onSave(value: Shortcuts): boolean;
+  actions?: readonly ShortcutAction[];
 }) {
   const apple = appleKeyboard();
   const id = useId();
@@ -72,39 +75,69 @@ export function ShortcutSettings({
         <p>{c.help}</p>
       </div>
       <ul>
-        {shortcutActions.map((action) => {
-          const binding = shortcutLabel(shortcuts[action], apple);
+        {actions.map((action) => {
+          const shortcut = shortcuts[action];
+          const binding = shortcut ? shortcutLabel(shortcut, apple) : c.unset;
           return (
             <li key={action}>
               <span>{c.actions[action]}</span>
-              <button
-                type="button"
-                className="secondary-button focus-visible-control"
-                aria-label={c.edit(c.actions[action], binding)}
-                aria-pressed={recording === action}
-                aria-describedby={
-                  recording === action ? `${id}-feedback` : undefined
-                }
-                data-shortcut-recorder={recording === action || undefined}
-                onClick={(event) => {
-                  // WebKit on macOS can activate a button without focusing it.
-                  if (recording !== action) {
-                    event.currentTarget.focus({ preventScroll: true });
+              <div className="settings-shortcuts__actions">
+                <button
+                  type="button"
+                  className="secondary-button focus-visible-control"
+                  aria-label={c.edit(c.actions[action], binding)}
+                  aria-pressed={recording === action}
+                  aria-describedby={
+                    recording === action ? `${id}-feedback` : undefined
                   }
-                  setError("");
-                  setNote("");
-                  setRecording(recording === action ? undefined : action);
-                }}
-                onBlur={() => {
-                  setRecording((current) =>
-                    current === action ? undefined : current,
-                  );
-                  setError("");
-                }}
-                onKeyDown={(event) => record(action, event)}
-              >
-                {recording === action ? c.record : <kbd>{binding}</kbd>}
-              </button>
+                  data-shortcut-recorder={recording === action || undefined}
+                  onClick={(event) => {
+                    // WebKit on macOS can activate a button without focusing it.
+                    if (recording !== action) {
+                      event.currentTarget.focus({ preventScroll: true });
+                    }
+                    setError("");
+                    setNote("");
+                    setRecording(recording === action ? undefined : action);
+                  }}
+                  onBlur={() => {
+                    setRecording((current) =>
+                      current === action ? undefined : current,
+                    );
+                    setError("");
+                  }}
+                  onKeyDown={(event) => record(action, event)}
+                >
+                  {recording === action ? (
+                    c.record
+                  ) : shortcut ? (
+                    <kbd>{binding}</kbd>
+                  ) : (
+                    c.unset
+                  )}
+                </button>
+                {optionalShortcut(action) && shortcut && (
+                  <button
+                    type="button"
+                    className="secondary-button focus-visible-control"
+                    aria-label={c.clearAction(c.actions[action])}
+                    onClick={(event) => {
+                      if (!onSave({ ...shortcuts, [action]: null })) {
+                        setError(c.saveProblem);
+                        return;
+                      }
+                      event.currentTarget.previousElementSibling instanceof
+                        HTMLElement &&
+                        event.currentTarget.previousElementSibling.focus();
+                      setRecording(undefined);
+                      setError("");
+                      setNote(c.cleared);
+                    }}
+                  >
+                    {c.clear}
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}

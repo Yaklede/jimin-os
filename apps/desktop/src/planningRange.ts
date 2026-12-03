@@ -153,6 +153,48 @@ export function planningCalendarDays(range: PlanningViewRange): Date[] {
   );
 }
 
+export function monthCalendarFocusIndex(
+  index: number,
+  key: string,
+  enabled: readonly boolean[],
+): number | undefined {
+  const weekStart = index - (index % 7);
+  if (key === "ArrowUp" || key === "ArrowDown") {
+    const delta = key === "ArrowUp" ? -7 : 7;
+    const start = weekStart + delta;
+    if (start < 0 || start >= enabled.length) return undefined;
+    const column = index + delta;
+    let nearest: number | undefined;
+    for (let day = start; day < start + 7; day++) {
+      if (
+        enabled[day] &&
+        (nearest === undefined ||
+          Math.abs(day - column) < Math.abs(nearest - column))
+      ) {
+        nearest = day;
+      }
+    }
+    return nearest;
+  }
+  if (key === "Home" || key === "End") {
+    const step = key === "Home" ? 1 : -1;
+    for (
+      let day = key === "Home" ? weekStart : weekStart + 6;
+      day >= weekStart && day < weekStart + 7;
+      day += step
+    ) {
+      if (enabled[day]) return day;
+    }
+  }
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const step = key === "ArrowLeft" ? -1 : 1;
+    for (let day = index + step; day >= 0 && day < enabled.length; day += step) {
+      if (enabled[day]) return day;
+    }
+  }
+  return undefined;
+}
+
 export function samePlanningDay(left: Date, right: Date): boolean {
   return (
     left.getFullYear() === right.getFullYear() &&

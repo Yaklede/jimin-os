@@ -79,6 +79,54 @@
   gap: 8px;
 }
 
+.inflow-ai-assignment__heading > h3 {
+  margin: 0 0 4px;
+  color: var(--text-strong);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.inflow-ai-assignment__heading > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.project-inflow-item__promote .inflow-ai-assignment__basis {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-block: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.inflow-ai-assignment__edited {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.project-inflow-item__promote
+  .project-inflow-item__fields[data-ai-draft="true"]
+  :is(.project-inflow-item__assignee-field, .inflow-ai-assignment__priority) {
+  min-width: 0;
+  align-self: start;
+  padding-block-start: 0;
+}
+
+.project-inflow-item__promote .inflow-ai-assignment__priority select {
+  min-height: 44px;
+}
+
+.inflow-promotion-dialog
+  .project-inflow-item__fields[data-ai-draft="true"]
+  > .project-inflow-item__assignee-field {
+  grid-column: auto;
+}
+
 .home-inflow-review__queue-origin {
   display: flex;
   align-items: center;
@@ -97,18 +145,20 @@
 
 @container (min-width: 560px) {
   .project-inflow-item__promote[data-inline="true"]
-    .project-inflow-item__fields {
+    .project-inflow-item__fields:not([data-ai-draft="true"]) {
     grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr);
     gap: 8px 16px;
   }
 
   .project-inflow-item__promote[data-inline="true"]
+    .project-inflow-item__fields:not([data-ai-draft="true"])
     .project-inflow-item__deadline-field {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
 
   .project-inflow-item__promote[data-inline="true"]
+    .project-inflow-item__fields:not([data-ai-draft="true"])
     .project-inflow-item__assignee-field {
     align-self: start;
     padding-block-start: 28px;
@@ -124,6 +174,18 @@
   .inline-assignment__disclosures {
     grid-column: 1 / -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .project-inflow-item__promote[data-inline="true"]
+    .project-inflow-item__fields[data-ai-draft="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+
+  .project-inflow-item__promote[data-inline="true"]
+    .project-inflow-item__fields[data-ai-draft="true"]
+    .project-inflow-item__deadline-field {
+    grid-column: 1 / -1;
   }
 }
 

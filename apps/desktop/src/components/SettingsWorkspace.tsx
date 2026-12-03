@@ -27,6 +27,8 @@ import { type DeviceSignalState } from "../api/deviceSignals";
 import { type GmailAccount } from "../api/gmail";
 import { type Workspace } from "../api/projects";
 import { copy } from "../copy";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
 import {
   deviceSignalsSupported,
   openCallLogSettings,
@@ -147,6 +149,7 @@ export function SettingsWorkspace({
   onEnableDeviceSignals,
   onRefreshDeviceSignals,
 }: SettingsWorkspaceProps) {
+  const assistantConnectionRow = useRef<HTMLDivElement>(null);
   const savedModelId = modelSettings?.selectedModelId ?? "";
   const savedReasoningEffort = modelSettings?.selectedReasoningEffort ?? "";
   const [draftModelId, setDraftModelId] = useState(savedModelId);
@@ -456,6 +459,25 @@ export function SettingsWorkspace({
         <h1>{copy.settings.title}</h1>
         <span>{copy.settings.description}</span>
       </header>
+      {authentication && !ready && !waiting ? (
+        <WorkspaceNextAction
+          kind="connection"
+          icon={Link2}
+          reason={nextActionCopy.chatgpt}
+          action={nextActionCopy.openChatgpt}
+          disabled={requesting}
+          onOpen={() => focusWorkspaceActionTarget(assistantConnectionRow.current)}
+        />
+      ) : calendarConnection?.available && (calendarNeedsAttention || calendarHasSyncProblem) ? (
+        <WorkspaceNextAction
+          kind="connection"
+          icon={CalendarDays}
+          reason={calendarNeedsAttention ? nextActionCopy.calendarReconnect : nextActionCopy.calendar}
+          action={nextActionCopy.openCalendar}
+          disabled={calendarBusy}
+          onOpen={() => focusWorkspaceActionTarget(calendarConnectionRow.current)}
+        />
+      ) : null}
       <section className="settings-list" aria-label={copy.settings.title}>
         <ShortcutSettings shortcuts={shortcuts} onSave={onSaveShortcuts} />
         <div className="settings-model-field">
@@ -598,7 +620,7 @@ export function SettingsWorkspace({
           <strong>{copy.settings.connectionsTitle}</strong>
           <p>{copy.settings.connectionsDescription}</p>
         </div>
-        <div className="settings-row" data-state={ready ? "active" : undefined}>
+        <div ref={assistantConnectionRow} tabIndex={-1} className="settings-row focus-visible-control" data-state={ready ? "active" : undefined}>
           <span className="settings-row__icon" aria-hidden="true">
             {ready ? (
               <CheckCircle2 />

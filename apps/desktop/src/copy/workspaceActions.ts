@@ -2,6 +2,7 @@ export const workspaceActionCopy = {
   todayTasks: (count: number) => `오늘 할 일 · ${count}개`,
   noTodayTasks: "오늘 마감인 일이 없어요",
   taskFilters: "필터",
+  taskNewestFirst: "등록 최신순",
   taskFilterActive: "필터 적용 중",
   taskFilterLabel: (label: string) => `필터 · ${label}`,
   taskFilterEmpty:

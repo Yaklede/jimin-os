@@ -100,6 +100,15 @@ export interface ProjectInflowItem {
   suggestedAssigneeName: string | null;
   suggestedDueAt: string | null;
   suggestedPriority: number | null;
+  assignmentEvidence?: {
+    assignee: InflowAssignmentQuote | null;
+    priority: InflowAssignmentQuote | null;
+    deadline: InflowAssignmentQuote | null;
+  } | null;
+  urgentBugEvidence?: {
+    productionImpact: InflowAssignmentQuote;
+    immediateFix: InflowAssignmentQuote;
+  };
   analysisStatus: ProjectInflowAnalysisStatus;
   analysisClassification: ProjectInflowAnalysisClassification | null;
   analysisConfidence: number | null;
@@ -111,6 +120,7 @@ export interface ProjectInflowItem {
   messages: ProjectInflowMessage[];
   status: ProjectInflowStatus;
   promotedTaskId: string | null;
+  registeredTask?: import("./planning").Task;
   acknowledged: boolean;
   reviewed?: boolean;
   dismissalReason?: string | null;
@@ -125,6 +135,11 @@ export interface ProjectInflowItem {
   assigneeNotificationAvailable: boolean;
   version: number;
 }
+
+export type InflowAssignmentQuote = {
+  quote: string;
+  itsmIssueId: string | null;
+};
 
 export type ProjectInflowPromotionBlockReason =
   | "analysis_not_ready"

@@ -1,9 +1,11 @@
 import { designPreviewInflow } from "./design-preview-inflow";
+import { addHomeFlowEvidence, createHomeFlowPreview, homeFlowFixtureDate, homeFlowSaveDelay } from "./design-preview-home-flow";
 import { applyDesignPreviewInflowDecision } from "./design-preview-inflow-decision";
 import {
   appendPreviewProjectHistory,
   previewProjectCompletedPage,
 } from "./design-preview-project-history";
+import { createProjectParity, parityProjectId, parityWorkspaceId } from "./design-preview-project-parity";
 import {
   PLANNING_TIME_ZONE,
   type ScheduleEntry,
@@ -22,14 +24,72 @@ import type { ProjectGoogleChatSource } from "./api/googleChat";
 import type { TaskChatRoute } from "./api/chatRouting";
 import type { CompletionReview } from "./api/completionReviews";
 import type { TicketDraftRequest, TicketDraftResponse } from "./ticket-prompt";
+import type { MeetingDetail } from "./api/meetings";
+import type { AssignmentDelivery, AssignmentReceiptData, SourceDeliveryState } from "./api/assignmentReceipt";
 
 // Fixtures for local preview or an explicit design-preview build only.
-export function installDesignPreview(): void {
+export function installDesignPreview(snapshot?: Parameters<typeof createProjectParity>[0]): void {
   const originalFetch = window.fetch.bind(window);
+  const review = new URLSearchParams(window.location?.search).get("review");
+  const keyboardReview = review === "keyboard";
+  const homeFlow = review === "home-flow" ? createHomeFlowPreview() : undefined;
+  const workOverviewPreview = new URLSearchParams(window.location?.search).get("inflow-states") === "1";
+  const decisionReview = review === "assignment-decisions";
+  const ordinaryHomePreview = decisionReview || new URLSearchParams(window.location.search).get("home-urgency") === "ordinary";
+  const receiptReview = decisionReview || review === "receipt" || Boolean(homeFlow);
+  const projectParity = review === "project-parity";
+  const workspaceReview = review === "workspace" || receiptReview;
+  const receiptScenario = new URLSearchParams(window.location?.search).get("scenario");
+  const chatConnectionScenario = new URLSearchParams(window.location?.search).get("chat-connection");
+  const activityReview = review === "activity" || workspaceReview;
   const deliveryPreview = new URLSearchParams(window.location?.search).get(
     "delivery",
   );
   const now = new Date().toISOString();
+  const reviewMeeting: MeetingDetail = {
+    id: "preview-keyboard-meeting",
+    workspaceId: "preview-workspace",
+    projectId: "preview-project",
+    projectTitle: "예시 프로젝트",
+    title: "운영 주간 점검",
+    purpose: "거래 취소 상세와 정산 조회의 확인 범위를 정해요.",
+    participants: ["김경주", "송천안"],
+    transcript: "김경주: 거래 취소 상세부터 확인할게요.\n송천안: 정산 조회 결과를 공유할게요.",
+    startedAt: new Date(Date.now() - 90 * 60_000).toISOString(),
+    durationSeconds: 1500,
+    status: "review_ready",
+    summary: "거래 취소 화면을 먼저 검수하고 정산 조회 결과를 공유하기로 했어요.",
+    topics: ["거래 취소 사유", "정산 조회"],
+    risks: [],
+    followUp: "검수 결과를 다음 운영 점검에서 공유해요.",
+    analyzedAt: now,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+    recording: null,
+    speakers: [],
+    transcriptSegments: [],
+    decisions: [],
+    actionItems: workspaceReview ? [{
+      id: "preview-meeting-follow-up",
+      meetingId: "preview-keyboard-meeting",
+      targetEntityId: "preview-meeting-follow-up-task",
+      projectId: "preview-project",
+      kind: "task",
+      title: "정산 조회 검수 결과 공유",
+      notes: "예시 회의에서 합의한 결과를 운영 점검 전에 정리해요.",
+      assigneeName: "송천안",
+      priority: 2,
+      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      startsAt: null,
+      endsAt: null,
+      timeZone: null,
+      sourceExcerpt: "정산 조회 결과를 공유할게요.",
+      confidence: 0.94,
+      status: "suggested",
+      version: 1,
+    }] : [],
+  };
   const schedules: ScheduleEntry[] = [
     {
       id: "preview-schedule-review",
@@ -44,6 +104,18 @@ export function installDesignPreview(): void {
       version: 1,
     },
   ];
+  if (workspaceReview) {
+    schedules[0].startsAt = new Date(Date.now() - 15 * 60_000).toISOString();
+    schedules[0].endsAt = new Date(Date.now() + 25 * 60_000).toISOString();
+    schedules.push({
+      ...schedules[0],
+      id: "preview-schedule-overlap",
+      title: "예시: 배포 전 확인",
+      notes: "겹친 일정을 확인하는 검수용 일정이에요.",
+      startsAt: new Date(Date.now() + 12 * 60_000).toISOString(),
+      endsAt: new Date(Date.now() + 32 * 60_000).toISOString(),
+    });
+  }
   const chatSources: ProjectGoogleChatSource[] = [
     "operations",
     "developers",
@@ -79,10 +151,11 @@ export function installDesignPreview(): void {
     "거래 확인 결과 공유",
     "정산 요약 검토",
   ];
-  const tasks: Task[] = titles.map((title, index) => ({
+  const keyboardTitles = ["거래 취소 사유 표기 개선", "로그인 안내 문구 개선", "정산 내역 필터 확인"];
+  let tasks: Task[] = titles.map((title, index) => ({
     id: `preview-task-${index}`,
     projectId: "preview-project",
-    title,
+    title: keyboardReview ? keyboardTitles[index] ?? title : title,
     notes:
       "예시 데이터입니다. 요청 내용을 확인하고 원인과 처리 방향을 정리합니다.",
     assigneeName: index < 3 ? "김경주" : "송천안",
@@ -90,6 +163,7 @@ export function installDesignPreview(): void {
     workKind: index % 2 === 0 ? "verification" : "development",
     completionNote: null,
     priority: 2,
+    createdAt: new Date(Date.now() - (index + 1) * 3600000).toISOString(),
     dueAt:
       index === 7
         ? null
@@ -107,7 +181,50 @@ export function installDesignPreview(): void {
     waitingReason: index === 1 ? "요청자에게 수정 문구 회신을 기다려요." : null,
     version: 1,
   }));
-  const inflow = designPreviewInflow();
+  const inflow = designPreviewInflow(homeFlow ? homeFlowFixtureDate : undefined);
+  if (ordinaryHomePreview) {
+    const item = inflow[3];
+    const title = "관리자 검색 필터 개선";
+    const quote = "가장 먼저 검색 필터를 개선해 주세요.";
+    inflow[3] = {
+      ...item,
+      suggestedTaskTitle: title,
+      contentText: quote,
+      suggestedTaskNotes: quote,
+      analysisSummary: quote,
+      messages: [{ ...item.messages[0], contentText: quote }],
+      assignmentEvidence: { assignee: null, deadline: null, priority: { quote, itsmIssueId: null } },
+      suggestedAssigneeName: null,
+      urgentBugEvidence: undefined,
+    };
+  }
+  if (homeFlow) addHomeFlowEvidence(inflow);
+  if (decisionReview) {
+    // One fully sourced ordinary proposal alongside existing missing-field examples.
+    const item = inflow[2];
+    const dueAt = inflow[3].suggestedDueAt;
+    const day = dueAt?.slice(0, 10);
+    const assignee = "김경주";
+    const quote = "기존 기능은 그대로 두고 안내 문구만 보완해 주세요.";
+    const deadline = `${day} 오후 3시까지`;
+    const content = `${assignee}님, ${deadline} 로그인 안내 문구를 개선해 주세요. ${quote}`;
+    Object.assign(item, {
+      suggestedAssigneeName: assignee, suggestedPriority: 1, suggestedDueAt: dueAt,
+      analysisSummary: "로그인 실패 시 다시 시도하는 방법을 안내 문구에 추가하는 요청이에요.",
+      suggestedTaskNotes: "로그인 실패 안내에 다시 시도하는 방법을 추가해 주세요.",
+      contentText: content, messages: [{ ...item.messages[0], contentText: content }],
+      assignmentEvidence: { assignee: {quote: `${assignee}님`, itsmIssueId:null}, priority: {quote, itsmIssueId:null}, deadline:{quote: deadline, itsmIssueId:null} },
+    });
+  }
+  const receiptClocks = new Map<string, { readyAt: number; retryAt?: number; sourceRetryAt?: number }>();
+  if (receiptReview && !homeFlow && !ordinaryHomePreview) {
+    // Keep the urgent example below the first page of the unchanged latest-first list.
+    const item = inflow[3];
+    const receivedAt = new Date(Date.now() - 6 * 86_400_000).toISOString();
+    item.receivedAt = receivedAt;
+    item.firstReceivedAt = receivedAt;
+    item.messages = item.messages.map((message) => ({ ...message, receivedAt }));
+  }
   const completionReviews: CompletionReview[] = tasks.slice(0, 3).map((task, index) => ({
     id: `preview-completion-${index}`,
     taskId: task.id,
@@ -124,6 +241,18 @@ export function installDesignPreview(): void {
     version: 1,
     createdAt: now,
   }));
+  // Dedicated local scenario: eligible assignment plus examples with a scheduled notice,
+  // a pending completion report and a waiting state. No provider URL is contacted.
+  const followupTask = tasks[3];
+  let followupQueued = false;
+  if (review === "followup") {
+    followupTask.workflowState = "in_progress";
+    followupTask.title = "정산 누락 건 확인";
+    followupTask.createdAt = new Date(Date.now() - 5 * 3_600_000).toISOString();
+    // Same Seoul date regardless of the time at which the preview is opened.
+    const date = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul"}).format(new Date());
+    followupTask.dueAt = new Date(date+"T18:00:00+09:00").toISOString();
+  }
   // Synthetic, non-routable evidence demonstrates single/multiple ticket selection.
   for (const index of [0, 2]) {
     inflow[index].referenceDocuments = [42, ...(index === 0 ? [43] : [])].map(
@@ -132,7 +261,13 @@ export function installDesignPreview(): void {
         externalId: String(id),
         url: `https://itsm.example/issues/${id}`,
         title: `예시 ITSM 티켓 ${id}`,
-        originalContent: "예시 데이터입니다. 실제 ITSM에는 요청하지 않아요.",
+        originalContent: [
+          `ITSM #${id}`,
+          inflow[index].assignmentEvidence?.deadline?.quote,
+          "예시 데이터입니다. 실제 ITSM에는 요청하지 않아요.",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         errorCode: null,
       }),
     );
@@ -153,7 +288,27 @@ export function installDesignPreview(): void {
   });
   if (new URLSearchParams(window.location?.search).get("projectHistory") === "1")
     appendPreviewProjectHistory(tasks, Date.parse(now));
-  inflow[24] = {
+  const parity = projectParity ? createProjectParity(snapshot, tasks, now) : undefined;
+  if (parity) {
+    tasks = parity.tasks;
+    completionReviews.length = 0;
+    inflow.splice(4);
+    for (const item of inflow) {
+      item.projectName = parity.projectTitle;
+      item.sourceId = chatSources[0].id;
+      item.sourceName = parity.spaceNames?.[0] ?? chatSources[0].displayName;
+    }
+    for (const [index, source] of chatSources.entries()) {
+      source.displayName = parity.spaceNames?.[index] ?? source.displayName;
+    }
+    chatRoute = {
+      projectId: parityProjectId,
+      sourceId: chatSources[1].id,
+      directoryWebhookId: "preview-people",
+      version: ++chatRouteVersion,
+    };
+  }
+  if (!parity) inflow[24] = {
     ...inflow[24],
     analysisClassification: "follow_up",
     sourceRevision: 2,
@@ -303,6 +458,16 @@ export function installDesignPreview(): void {
     analysisClassification: "question",
     suggestedTaskTitle: "예시: 새 업무인지 확인이 필요한 대화",
   };
+  if (workOverviewPreview && !parity) {
+    inflow[0].analysisStatus = "running";
+    inflow[7].analysisStatus = "queued";
+    inflow[1] = {
+      ...inflow[1],
+      analysisStatus: "failed",
+      analysisClassification: null,
+      suggestedTaskTitle: "보고서 내보내기 요청",
+    };
+  }
   const recommendations: Recommendation[] = [
     {
       id: "preview-approval",
@@ -333,12 +498,13 @@ export function installDesignPreview(): void {
     {
       id: "preview-scheduled",
       definition: {
-        ...scheduledWorkTemplate("preview-workspace"),
+        ...scheduledWorkTemplate(parity ? parityWorkspaceId : "preview-workspace"),
         title: "예시: 평일 마감 안내",
         skipHolidays: true,
+        projectId: parity ? parityProjectId : null,
       },
       enabled: true,
-      nextRunAt: new Date(Date.now() + 86400000).toISOString(),
+      nextRunAt: parity?.nextRunAt ?? new Date(Date.now() + 86400000).toISOString(),
       version: 1,
     },
   ];
@@ -439,9 +605,15 @@ export function installDesignPreview(): void {
     const history = transcriptById.get(id) ?? [];
     const turn = previewTurns.get(id);
     if (!turn) return { messages: history, job: null };
-    const count = Math.min(
-      turn.chunks.length,
-      Math.floor((Date.now() - turn.started) / 450),
+    const elapsed = Date.now() - turn.started;
+    const count = Math.max(
+      0,
+      Math.min(
+        turn.chunks.length,
+        activityReview
+          ? Math.floor((elapsed - 3000) / 900)
+          : Math.floor(elapsed / 450),
+      ),
     );
     const completed = count === turn.chunks.length;
     const reply: ConversationMessage = {
@@ -471,8 +643,63 @@ export function installDesignPreview(): void {
     const method = (
       init?.method ?? (input instanceof Request ? input.method : "GET")
     ).toUpperCase();
+    const projectId = path.startsWith("/v1/projects/") ? decodeURIComponent(path.split("/")[3]) : undefined;
+    const otherParityProject = Boolean(parity && projectId && projectId !== parityProjectId);
     if (!path.startsWith("/v1/") && !path.startsWith("/health/"))
       return originalFetch(input, init);
+    if ((keyboardReview || workspaceReview) && method === "GET") {
+      if (path === "/v1/meetings") {
+        const { transcript: _transcript, ...summary } = reviewMeeting;
+        return json(list([summary]));
+      }
+      if (path === "/v1/meetings/preview-keyboard-meeting") return json(reviewMeeting);
+    }
+    if (
+      workspaceReview &&
+      method === "POST" &&
+      path === "/v1/meetings/preview-keyboard-meeting/action-items/preview-meeting-follow-up/decisions"
+    ) {
+      const item = reviewMeeting.actionItems[0];
+      const { decision } = JSON.parse(String(init?.body ?? "{}"));
+      if (!item || item.status !== "suggested" || !["approve", "reject"].includes(decision))
+        return json({ error: "preview_invalid_review" }, 409);
+      item.status = decision === "approve" ? "applied" : "rejected";
+      item.version++;
+      if (item.status === "applied") {
+        tasks.push({
+          id: item.targetEntityId,
+          title: item.title,
+          notes: item.notes,
+          projectId: item.projectId,
+          assigneeName: item.assigneeName,
+          status: "open",
+          priority: item.priority,
+          dueAt: item.dueAt,
+          completedAt: null,
+          version: 1,
+        });
+      }
+      return json(item);
+    }
+    if (workspaceReview && path === "/v1/calendar/connections/google") {
+      return json({
+        available: true,
+        status: "reauth_required",
+        email: "calendar@example.test",
+        grantedScopes: [],
+        lastSuccessfulSyncAt: null,
+        lastErrorCode: null,
+        reauthRequired: true,
+        version: 1,
+      });
+    }
+    if (path === "/v1/inflow/review-question" && method === "POST") {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const state = JSON.parse(body.context);
+      await new Promise(resolve => setTimeout(resolve, 950));
+      if (receiptScenario === "question-error") return json({ error: "preview_unavailable" }, 503);
+      return json({ answer: `검수용 예시 답변 · ‘${state.plan.title}’\n현재 배정안의 담당자는 ${state.plan.assignee || "미정"}이고 마감은 ${state.plan.due}예요. ${state.evidence?.assignee?.quote ? "담당자 근거로 인용한 원문: " + state.evidence.assignee.quote : "담당자를 명시한 원문 근거는 확인되지 않았어요."}` });
+    }
     if (path === "/v1/ticket-prompt/draft" && method === "POST") {
       const request = JSON.parse(String(init?.body)) as TicketDraftRequest;
       const failure = new URLSearchParams(location.search).get("ticketDraft");
@@ -581,6 +808,12 @@ export function installDesignPreview(): void {
       ]);
       current.title ??= request.slice(0, 40);
       current.lastMessageAt = createdAt;
+      const requestedInflow = workspaceReview && request.includes("새 업무 요청")
+        ? inflow.find((item) => item.suggestedTaskTitle && request.includes(`‘${item.suggestedTaskTitle}’`))
+        : undefined;
+      const requestedTask = workspaceReview && (request.startsWith("할 일 ‘") || request.includes("현재 막힌 이유"))
+        ? tasks.find((item) => item.title && request.includes(`‘${item.title}’`))
+        : undefined;
       previewTurns.set(id, {
         started: Date.now(),
         job: {
@@ -602,7 +835,24 @@ export function installDesignPreview(): void {
           completedAt: null,
           version: 1,
         },
-        chunks: /mermaid|흐름도|플로우차트/u.test(request.toLowerCase())
+        chunks: requestedInflow
+          ? [
+              "## 배정 전에 확인할 내용\n\n",
+              `**${requestedInflow.suggestedTaskTitle}**\n\n`,
+              `${requestedInflow.analysisSummary ?? requestedInflow.suggestedTaskNotes}\n\n`,
+              `- 담당자: ${requestedInflow.suggestedAssigneeName ?? "미정"}\n`,
+              `- ${requestedInflow.assignmentEvidence?.deadline?.quote ?? "마감 근거를 다시 확인해 주세요."}\n\n`,
+              "> 검수용 예시 답변이에요. 배정하거나 알리지 않았어요.",
+            ]
+          : requestedTask
+            ? [
+                "## 진행 상황을 확인했어요\n\n",
+                `**${requestedTask.title}**\n\n`,
+                `- 담당자: ${requestedTask.assigneeName ?? "미정"}\n`,
+                `- ${requestedTask.waitingReason ?? "현재 진행 상태와 새 마감을 담당자에게 확인해 주세요."}\n\n`,
+                "> 검수용 예시 답변이에요. 일감을 바꾸거나 전송하지 않았어요.",
+              ]
+          : /mermaid|흐름도|플로우차트/u.test(request.toLowerCase())
           ? [
               "## 일감이 처리되는 흐름\n\n",
               "| 단계 | 할 일 | 상태 |\n| --- | --- | :---: |\n",
@@ -652,10 +902,10 @@ export function installDesignPreview(): void {
           {
             id: "preview-company-account",
             email: "company@example.test",
-            status: "active",
+            status: chatConnectionScenario === "reauth" ? "reauth_required" : chatConnectionScenario === "network-error" ? "error" : "active",
             lastSuccessfulSyncAt: now,
-            lastErrorCode: null,
-            reauthRequired: false,
+            lastErrorCode: chatConnectionScenario === "reauth" ? "preview_reauth_required" : null,
+            reauthRequired: chatConnectionScenario === "reauth",
             connectedSpaceCount: chatSources.filter(
               (s) => s.accountId === "preview-company-account",
             ).length,
@@ -712,7 +962,7 @@ export function installDesignPreview(): void {
         chatSources.push(item);
         return json(item, 201);
       }
-      return json(list(chatSources));
+      return json(list(otherParityProject ? [] : chatSources));
     }
     if (
       /^\/v1\/projects\/[^/]+\/google-chat-sources\/[^/]+\/purpose$/.test(
@@ -753,11 +1003,11 @@ export function installDesignPreview(): void {
         chatRoute = null;
         return new Response(null, { status: 204 });
       }
-      return json({ item: chatRoute });
+      return json({ item: otherParityProject ? null : chatRoute });
     }
     if (/^\/v1\/projects\/[^/]+\/webhooks$/.test(path))
       return json(
-        list([
+        list(otherParityProject ? [] : [
           {
             id: "preview-people",
             projectId: "preview-project",
@@ -805,7 +1055,7 @@ export function installDesignPreview(): void {
         schedule: schedules,
         tasks: tasks.filter((task) => task.status === "open"),
         dueTasks: tasks,
-        inflow: inflow.filter(
+        inflow: (homeFlow?.present(inflow) ?? inflow).filter(
           (item) =>
             item.status === "pending" &&
             !tasks.some(
@@ -824,6 +1074,22 @@ export function installDesignPreview(): void {
         weeklyReports: [],
         deliveryRecovery,
       });
+    const receiptItsmRetry = /^\/v1\/delivery-recovery\/itsm\/preview-receipt-itsm-(preview-inflow-\d+)\/retry$/u.exec(path);
+    const chatRetry = /^\/v1\/projects\/[^/]+\/webhook-deliveries\/preview-receipt-chat-(preview-inflow-\d+)\/retry$/u.exec(path);
+    if (receiptReview && chatRetry && method === "POST") {
+      const clock = receiptClocks.get(chatRetry[1]);
+      if (!clock || clock.retryAt || receiptScenario !== "chat-failure" || Date.now() < clock.readyAt)
+        return json({ error: "preview_not_retryable" }, 409);
+      clock.retryAt = Date.now() + 1500;
+      return json({queued: true}, 202);
+    }
+    if (receiptReview && receiptItsmRetry && method === "POST") {
+      const clock = receiptClocks.get(receiptItsmRetry[1]);
+      if (!clock || clock.retryAt || receiptScenario !== "failure" || Date.now() < clock.readyAt)
+        return json({ error: "preview_not_retryable" }, 409);
+      clock.retryAt = Date.now() + 1400;
+      return json({ queued: true }, 202);
+    }
     if (
       /^\/v1\/delivery-recovery\/(webhook|push|itsm)\/[^/]+\/retry$/.test(
         path,
@@ -897,7 +1163,13 @@ export function installDesignPreview(): void {
       /^\/v1\/projects\/[^/]+\/itsm-connection$/.test(path) &&
       method === "GET"
     )
-      return json({ available: true, item: null });
+      return json({
+        available: true,
+        item: parity && !otherParityProject ? {
+          id: "preview-parity-itsm", projectId: parityProjectId,
+          enabled: true, confirmationStatus: "confirmed", candidateProjectName: null, version: 1,
+        } : null,
+      });
     if (path === "/v1/scheduled-work") return json(list(scheduled));
     if (path === "/v1/scheduled-work/runs")
       return json({ items: [], nextCursor: null });
@@ -987,7 +1259,39 @@ export function installDesignPreview(): void {
           ) {
             return json({ error: "preview_retry_unavailable" }, 503);
           }
+          if (receiptReview && body?.decision === "promote") {
+            await new Promise<void>((resolve) => setTimeout(resolve, homeFlowSaveDelay));
+            if (receiptScenario === "registration-error")
+              return json({ error: "preview_retry_unavailable" }, 503);
+          }
+          if (workOverviewPreview && body?.decision === "retry_analysis" &&
+            body.expectedVersion === item.version && item.analysisStatus === "failed") {
+            item.analysisStatus = "ready";
+            item.analysisClassification = "new_task";
+            item.analyzedRevision = item.sourceRevision;
+            item.version += 1;
+            return json(item);
+          }
           const result = applyDesignPreviewInflowDecision(item, tasks, body);
+          const receiptClock = receiptClocks.get(item.id);
+          if (receiptReview && receiptScenario === "source-failure" && receiptClock &&
+            result.ok && body?.decision === "retry_completion") {
+            receiptClock.sourceRetryAt = Date.now() + 1400;
+            item.completionStatus = "pending";
+            item.completionReactionCompleted = true;
+            item.completionReplyCompleted = false;
+            return json(item);
+          }
+          if (receiptReview && result.ok && body?.decision === "promote") {
+            item.completionStatus = "pending";
+            item.completionReactionCompleted = false;
+            item.completionReplyCompleted = false;
+            receiptClocks.set(item.id, { readyAt: Date.now() + 2600 });
+            return json({
+              ...item,
+              registeredTask: tasks.find((task) => task.id === item.promotedTaskId),
+            });
+          }
           if (result.ok && deliveryPreview === "fail") {
             if (body?.decision === "promote") {
               item.completionStatus = "failed";
@@ -1008,6 +1312,43 @@ export function installDesignPreview(): void {
       }
       return json({ error: "design_preview_only" }, 400);
     }
+    const receiptRoute = /^\/v1\/projects\/([^/]+)\/inflow\/([^/]+)\/receipt$/u.exec(path);
+    if (receiptRoute && method === "GET") {
+      const item = inflow.find((entry) => entry.projectId === receiptRoute[1] && entry.id === receiptRoute[2]);
+      if (!item) return json({ error: "preview_item_missing" }, 404);
+      const clock = receiptClocks.get(item.id);
+      const task = tasks.find((entry) => entry.id === item.promotedTaskId);
+      const pending = !!clock && Date.now() < clock.readyAt;
+      const sourceBroken = !!clock && !pending && !clock.sourceRetryAt && receiptScenario === "source-failure";
+      const sourceWaiting = !!clock?.sourceRetryAt && Date.now() < clock.sourceRetryAt;
+      if (clock && !pending) {
+        item.completionStatus = sourceBroken ? "failed" : sourceWaiting ? "pending" : "sent";
+        item.completionReactionCompleted = true;
+        item.completionReplyCompleted = !sourceBroken && !sourceWaiting;
+      }
+      const retryPending = !!clock?.retryAt && Date.now() < clock.retryAt;
+      const broken = !!clock && !pending && !clock.retryAt && receiptScenario === "failure";
+      const sourceStatus: SourceDeliveryState = item.completionStatus === "failed"
+        ? "failed" : item.completionStatus === "pending" ? "pending" : "not_requested";
+      const deliveries: AssignmentDelivery[] = clock ? [
+        { id: `preview-receipt-chat-${item.id}`, kind: "webhook", status: pending || retryPending ? "queued" : receiptScenario === "chat-failure" && !clock.retryAt ? "failed" : "delivered" },
+        { id: `preview-receipt-itsm-${item.id}`, kind: "itsm",
+          status: pending || retryPending ? "queued" : broken ? "failed" : "succeeded" },
+      ] : [];
+      const result: AssignmentReceiptData = {
+        version: item.version,
+        registration: item.status,
+        taskId: task?.id ?? null,
+        taskTitle: task?.title ?? null,
+        registeredTask: task,
+        reaction: clock ? pending ? "pending" : "done" : item.completionReactionCompleted ? "done" : sourceStatus,
+        reply: clock
+          ? pending || sourceWaiting ? "pending" : sourceBroken ? "failed" : "done"
+          : item.completionReplyCompleted ? "done" : sourceStatus,
+        deliveries,
+      };
+      return json(result);
+    }
     const projectHistory =
       /^\/v1\/projects\/([^/]+)\/completed-tasks$/u.exec(path);
     if (projectHistory && method === "GET")
@@ -1018,12 +1359,28 @@ export function installDesignPreview(): void {
           url.searchParams,
         ),
       );
+    if (path === "/v1/tasks/deadline-followups") {
+      const eligible = review === "followup" && !followupQueued && followupTask.status === "open" && followupTask.workflowState !== "waiting";
+      return json({items: eligible ? [{taskId:followupTask.id, version:followupTask.version,
+        assignmentId:"preview-followup-assignment",roomName:"예시 개발 대화방",completionHint:"거래 원장과 정산 내역을 대조해 누락 원인을 확인합니다."}] : []});
+    }
+    if (path.endsWith("/deadline-followup") && method === "POST") {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (review !== "followup" || path !== `/v1/tasks/${followupTask.id}/deadline-followup` ||
+          followupQueued || followupTask.status !== "open" || followupTask.workflowState === "waiting" ||
+          body.assignmentId !== "preview-followup-assignment" || body.expectedVersion !== followupTask.version)
+        return json({error:"stale"},409);
+      if (!body.message?.trim() || body.message.length > 1200) return json({error:"invalid"},400);
+      followupQueued = true;
+      return json({deliveryId:"preview-followup-only"},202);
+    }
     if (path === "/v1/tasks" && method === "POST") {
       const body = JSON.parse(String(init?.body ?? "{}"));
       const task: Task = {
         ...body,
         id: `preview-created-${tasks.length}`,
         status: "open",
+        createdAt: new Date().toISOString(),
         completedAt: null,
         completionNote: null,
         version: 1,
@@ -1143,8 +1500,30 @@ export function installDesignPreview(): void {
     if (conversationRoute?.[2] === "messages" &&
         !conversations.some((item) => item.id === conversationRoute[1] && item.status === "active"))
       return json({ error: "preview_item_missing" }, 404);
-    if (conversationRoute?.[2] === "messages")
-      return json(list(previewSnapshot(conversationRoute[1]).messages));
+    if (conversationRoute?.[2] === "messages") {
+      const id = conversationRoute[1];
+      if (
+        activityReview &&
+        !previewTurns.has(id) &&
+        transcriptById.get(id)?.length
+      ) {
+        const signal =
+          init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        await new Promise<void>((resolve, reject) => {
+          function abort() {
+            clearTimeout(timer);
+            reject(signal?.reason);
+          }
+          const timer = setTimeout(() => {
+            signal?.removeEventListener("abort", abort);
+            resolve();
+          }, 2400);
+          if (signal?.aborted) abort();
+          else signal?.addEventListener("abort", abort, { once: true });
+        });
+      }
+      return json(list(previewSnapshot(id).messages));
+    }
     if (
       conversationRoute?.[2] === "jobs/latest" &&
       previewTurns.has(conversationRoute[1])
@@ -1186,11 +1565,14 @@ export function installDesignPreview(): void {
           {
             id: "preview-workspace",
             scope: "personal",
-            name: "내 작업 공간",
+            name: parity ? "개인" : "내 작업 공간",
             version: 1,
           },
+          ...(parity ? [{ id: parityWorkspaceId, scope: "company", name: "회사", version: 1 }] : []),
         ]),
       );
+    if (parity && path === "/v1/reports/weekly")
+      return json(parity.report(url.searchParams.get("workspaceId") ?? "preview-workspace"));
     if (path === "/v1/reports/weekly")
       return json({
         workspaceId: "preview-workspace",
@@ -1237,6 +1619,18 @@ export function installDesignPreview(): void {
           },
         ],
       } satisfies WeeklyReport);
+    if (parity && path === "/v1/projects" && method === "GET") {
+      const workspaceId = url.searchParams.get("workspaceId");
+      return json(list(workspaceId === parityWorkspaceId ? parity.projects.map((project) => {
+        const related = tasks.filter((task) => task.projectId === project.id);
+        return {
+          ...project,
+          openTaskCount: related.filter((task) => task.status === "open").length,
+          completedTaskCount: related.filter((task) => task.status === "completed").length,
+          totalTaskCount: related.length,
+        };
+      }) : []));
+    }
     if (path === "/v1/projects")
       return json(
         list([
@@ -1276,7 +1670,7 @@ export function installDesignPreview(): void {
       const metric = url.searchParams.get("metric");
       return json(
         list(
-          tasks.filter((task) =>
+          tasks.filter((task) => (!parity || task.projectId === projectId) && (
             metric === "completed" || metric === "on_time"
               ? task.status === "completed"
               : metric === "created"
@@ -1291,7 +1685,7 @@ export function installDesignPreview(): void {
                         ? !task.assigneeName
                         : metric === "stale"
                           ? task.id === tasks[1].id
-                          : true),
+                          : true)),
           ),
         ),
       );

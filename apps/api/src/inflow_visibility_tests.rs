@@ -2,7 +2,8 @@ use super::{group_project_inflow_candidates, project_inflow_item_response};
 use jimin_storage::{
     google_chat::{ProjectInflowItem, ProjectInflowStatus},
     inflow_analysis::{
-        InflowAnalysisState, InflowClassification, InflowReferenceDocument, ProjectInflowAnalysis,
+        InflowAnalysisState, InflowAssignmentQuote, InflowClassification, InflowReferenceDocument,
+        InflowUrgentBugEvidence, ProjectInflowAnalysis,
     },
 };
 use time::OffsetDateTime;
@@ -60,12 +61,45 @@ fn owner_request(
         suggested_assignee_name: None,
         suggested_due_at: None,
         suggested_priority: new_task.then_some(1),
+        assignment_evidence: None,
+        urgent_bug_evidence: None,
         reference_documents: Vec::new(),
         linked_task_id: None,
         error_code: None,
         version: 1,
     };
     (item, analysis)
+}
+
+#[test]
+fn urgent_bug_evidence_is_returned_only_for_a_current_new_request() {
+    let (item, mut analysis) = owner_request(InflowClassification::NewTask);
+    analysis.urgent_bug_evidence = Some(InflowUrgentBugEvidence {
+        production_impact: InflowAssignmentQuote {
+            quote: "운영 결제가 실패해 주문을 접수하지 못합니다.".to_owned(),
+            itsm_issue_id: None,
+        },
+        immediate_fix: InflowAssignmentQuote {
+            quote: "지금 바로 결제 오류를 복구해 주세요.".to_owned(),
+            itsm_issue_id: Some("4201".to_owned()),
+        },
+    });
+    let response_for = |analysis| {
+        let mut candidates = group_project_inflow_candidates(vec![item.clone()], vec![analysis]);
+        project_inflow_item_response(candidates.pop().unwrap()).unwrap()
+    };
+    let response = response_for(analysis.clone());
+    assert_eq!(
+        response
+            .urgent_bug_evidence
+            .unwrap()
+            .immediate_fix
+            .itsm_issue_id
+            .as_deref(),
+        Some("4201")
+    );
+    analysis.source_revision = 2;
+    assert!(response_for(analysis).urgent_bug_evidence.is_none());
 }
 
 #[test]

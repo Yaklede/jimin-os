@@ -127,6 +127,7 @@ export function VoiceCommandSheet({
         ? document.activeElement
         : null;
     const previousOverflow = document.body.style.overflow;
+    const sheet = dialogRef.current;
     document.body.style.overflow = "hidden";
     const focusFrame = window.requestAnimationFrame(() => {
       closeButtonRef.current?.focus({ preventScroll: true });
@@ -135,7 +136,12 @@ export function VoiceCommandSheet({
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
-      previousFocusRef.current?.focus({ preventScroll: true });
+      // Dismissal returns to the mic. A deliberate hand-off (e.g. to the
+      // visible home input) already has a focus owner; don't steal it back.
+      const active = document.activeElement;
+      if (!active || active === document.body || sheet?.contains(active)) {
+        previousFocusRef.current?.focus({ preventScroll: true });
+      }
       previousFocusRef.current = null;
     };
   }, [open]);

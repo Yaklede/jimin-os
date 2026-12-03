@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모바일 AI 홈 · 개발 미리보기</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui,sans-serif; background:Canvas; color:CanvasText; }
+  * { box-sizing:border-box; }
+  body { display:grid; justify-items:center; gap:12px; margin:0; padding:16px; }
+  header { width:min(390px,100%); display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  h1 { font-size:16px; margin:0; } a { color:inherit; font-size:14px; padding-block:12px; }
+  a:focus-visible { outline:2px solid Highlight; outline-offset:2px; }
+  .examples { display:flex; gap:8px; width:min(390px,100%); }
+  .examples[hidden] { display:none; }
+  .examples button { min-height:44px; flex:1; font:inherit; border:1px solid GrayText; border-radius:8px; background:Canvas; color:CanvasText; cursor:pointer; }
+  iframe { display:block; width:min(390px,100%); height:min(844px,calc(100dvh - 138px)); border:1px solid GrayText; border-radius:12px; background:Canvas; }
+  @media(max-width:430px){ .examples { display:none; } body { padding:0; gap:0; } header {padding:8px;} iframe { width:100%; height:calc(100dvh - 40px); border:0; border-radius:0; } }
+</style>
+<header><h1>모바일 AI 홈 · 개발용 예시</h1><a hidden>전체 화면 열기</a></header>
+<div class="examples" hidden></div>
+<script type="module">
+  if (import.meta.env.DEV && import.meta.env.VITE_DESIGN_PREVIEW === "1" && ["127.0.0.1","localhost","[::1]"].includes(location.hostname)) {
+    const url = "/?preview=1&review=assignment-decisions&preview-home=assistant&home-urgency=ordinary";
+    const frame = document.createElement("iframe");
+    frame.title = "390px 모바일 AI 홈"; frame.src = url; document.body.append(frame);
+    const examples = document.querySelector(".examples"); examples.hidden = false;
+    for (const [id, label, target] of [["preview-open-requests", "새 요청 펼치기", "#mobile-assistant-new"], ["preview-fold-report", "첫 화면 보기", ".mobile-report-fold"]]) {
+      const button = document.createElement("button"); button.type = "button"; button.id = id; button.textContent = label;
+      button.onclick = () => frame.contentDocument?.querySelector(target)?.click();
+      examples.append(button);
+    }
+    const link = document.querySelector("a"); link.href = url; link.hidden = false;
+  } else {
+    document.body.append("개발용 예시 서버에서만 열 수 있어요.");
+  }
+</script>
+</html>

@@ -134,7 +134,7 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Motion style: silk-snap.
 - Durations: 160ms for color and control feedback, 180ms for content changes, 240ms for sheets and overlays.
 - Product surfaces animate opacity and short spatial transitions only.
-- Loading shimmer and live microphone feedback are the only repeating animations; microphone feedback requires a real recording state.
+- Repeating motion is reserved for active loading and live microphone feedback. Conversation activity may use one small orb after a sustained wait, and chat data loading may use one indeterminate rail in place of skeleton shimmer. Stop the effect when the underlying state ends; microphone feedback requires a real recording state.
 - `prefers-reduced-motion` removes shimmer and shortens transitions to 0ms.
 
 ## Components
@@ -462,6 +462,16 @@ due item and jumps to the today filter instead of rendering a second task list.
 The shortcut and work list share the Seoul business date. The wide unread queue
 can show the list and selection together; a narrow window shows one at a time.
 
+The per-device **AI 비서 홈** switch is opt-in. Off keeps the daily overview.
+On centers a briefing about actual pending work. One preview identifies the
+same request its review action opens; the full queue and completion reports
+are explicit alternatives. The composer follows the active work view.
+The prepared brief's two sheets settle once, staying still with reduced motion.
+Recurring work remains directly accessible. A ready
+request can lead with the editable assignment; its supporting sources remain
+available on demand. Both layouts use the same live items, drafts, approval
+and delivery results. Changing presentation must never send or approve work.
+
 Task registration, planning edits and scheduled work share fixed header and
 footer regions with a single scrolling body. Phone dialogs fill the usable
 viewport above the keyboard. Preserve focus return, distinct draft and activate
@@ -479,3 +489,17 @@ Calendar quick previews belong to the date, not an individual task chip.
 Show the date and full count above a compact list of due tasks. Keep the
 calendar's existing date and edit actions; let longer previews scroll within
 the available space rather than cutting off the list.
+
+## Phone assistant home
+
+On phones, the optional AI home starts with one conversation input above the
+existing voice dock. Four shortcuts open real work on demand, not four preview
+lists. A verified incident or a request that needs an assignee can interrupt
+the greeting with one actionable line. Keep explicit connection and delivery
+recovery reachable. The classic home and the desktop review desk do not change.
+
+On the phone landing, history and assistant identity share one toolbar with the
+mode switch, palette and overflow. Date, quick actions and refresh remain in
+overflow. Show the four destinations as action sentences with actual counts,
+not dashboard cards. Keep the draft, single send control and voice dock reachable
+when the keyboard opens; a short window can use two columns of shortcuts.

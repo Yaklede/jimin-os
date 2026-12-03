@@ -1,5 +1,4 @@
 import { AlertTriangle, ChevronRight, X } from "lucide-react";
-import { createPortal } from "react-dom";
 import { deliveryAttentionCopy as c } from "../copy/deliveryAttention";
 
 export type DeliveryNotice = { message: string; failed: boolean };
@@ -34,15 +33,14 @@ export function DeliveryFeedback({
   onOpen(): void;
   onClose(): void;
 }) {
-  if (!notice || typeof document === "undefined") return null;
+  if (!notice) return null;
   if (!notice.failed)
-    return createPortal(
+    return (
       <div className="home-inflow-review__receipt" role="status">
         <p>{notice.message}</p>
-      </div>,
-      document.body,
+      </div>
     );
-  return createPortal(
+  return (
     <div className="delivery-feedback">
       <p role="alert">{notice.message}</p>
       <button
@@ -60,7 +58,6 @@ export function DeliveryFeedback({
       >
         <X aria-hidden="true" />
       </button>
-    </div>,
-    document.body,
+    </div>
   );
 }

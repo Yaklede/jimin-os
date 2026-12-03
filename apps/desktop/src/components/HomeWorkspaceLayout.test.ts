@@ -28,7 +28,7 @@ function homeProps(): ComponentProps<typeof HomeWorkspace> {
   const done = async () => {};
   const loadTask = async () => task;
   return {
-    scheduledWork: createElement("div", {
+    scheduledWork: () => createElement("div", {
       "data-testid": "scheduled-layout-test",
     }),
     snapshot: {
@@ -105,7 +105,7 @@ function homeProps(): ComponentProps<typeof HomeWorkspace> {
 }
 
 describe("home request-first layout", () => {
-  it("starts with compact filters and counts a shared task once across assignee groups", () => {
+  it("starts in registration order with compact filters and shows shared work only once", () => {
     const props = homeProps();
     props.snapshot!.tasks[0].assigneeName = "김경주, 송천안";
     const markup = renderToStaticMarkup(createElement(HomeWorkspace, props));
@@ -113,7 +113,8 @@ describe("home request-first layout", () => {
       'aria-expanded="false" aria-controls="home-task-filter-controls"',
     );
     expect(markup).toContain('id="home-task-filter-controls" hidden=""');
-    expect(markup.match(/class="home-direct-tasks__shared"/g)).toHaveLength(2);
+    expect(markup).toContain('aria-pressed="true">등록 최신순</button>');
+    expect(markup.match(/class="home-direct-tasks__shared"/g)).toHaveLength(1);
     expect(markup).toContain(
       'id="mobile-task-queue-title">할 일 <small>1개</small>',
     );

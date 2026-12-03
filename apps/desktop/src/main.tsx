@@ -23,9 +23,25 @@ const designPreview =
     new URLSearchParams(location.search).get("preview") === "1");
 initializeAppearance(designPreview);
 
+if (
+  (import.meta.env.DEV || designPreview) &&
+  new URLSearchParams(location.search).get("look") === "os"
+) {
+  await import("./workspace-look.css");
+  document.documentElement.dataset.workspaceLook = "os";
+}
+
 if (designPreview) {
   const { installDesignPreview } = await import("./design-preview");
-  installDesignPreview();
+  const projectParity =
+    import.meta.env.DEV &&
+    new URLSearchParams(location.search).get("review") === "project-parity";
+  const snapshot = projectParity
+    ? await fetch("/__project-parity-snapshot", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : undefined))
+        .catch(() => undefined)
+    : undefined;
+  installDesignPreview(snapshot);
   if (import.meta.env.VITE_DESIGN_PREVIEW === "1") {
     const { saveDeviceSession } = await import("./device-session");
     await saveDeviceSession({
@@ -37,8 +53,9 @@ if (designPreview) {
   }
 }
 
+const previewHome = designPreview ? new URLSearchParams(location.search).get("preview-home") : null;
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App previewHomeAppearance={previewHome === "assistant" || previewHome === "classic" ? previewHome : undefined} />
   </StrictMode>,
 );

@@ -960,12 +960,12 @@ impl Database {
             transaction.rollback().await.map_err(classify)?;
             return Ok(false);
         }
-        let inserted = sqlx::query(
+        let created_at = sqlx::query_scalar::<_, OffsetDateTime>(
             "INSERT INTO tasks (
                 id, user_id, project_id, parent_task_id, title, notes,
                 assignee_name, status, priority, due_at, work_kind
              ) VALUES ($1, $2, $3, NULL, $4, $5, $6, 'open', $7, $8, $9)
-             ON CONFLICT (id) DO NOTHING",
+             ON CONFLICT (id) DO NOTHING RETURNING created_at",
         )
         .bind(task.id)
         .bind(task.user_id)
@@ -976,13 +976,13 @@ impl Database {
         .bind(task.priority)
         .bind(task.due_at)
         .bind(work_kind)
-        .execute(&mut *transaction)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(classify)?;
-        if inserted.rows_affected() != 1 {
+        let Some(created_at) = created_at else {
             transaction.rollback().await.map_err(classify)?;
             return Ok(false);
-        }
+        };
         let persisted = Task {
             id: task.id,
             project_id: task.project_id,
@@ -998,6 +998,7 @@ impl Database {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at,
             version: 1,
         };
         append_change(

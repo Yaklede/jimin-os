@@ -18,6 +18,8 @@ import { type RecommendationDecision } from "../api/intelligence";
 import { type ProjectItsmDecisionCandidate } from "../api/itsm";
 import { copy } from "../copy";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
 import {
   canRetryInflowDelivery,
   inflowRecoveryItems,
@@ -140,6 +142,8 @@ export function DecisionInboxWorkspace({
   const deliveryFailureCount =
     recovery?.deliveryItems.filter((item) => item.status === "failed").length ??
     0;
+  const actionableRecoveryCount = sourceFailureCount +
+    (recovery?.deliveryItems.filter((item) => item.status === "failed" && item.canRetry).length ?? 0);
   const attentionCount =
     pending.length +
     retryable.length +
@@ -217,6 +221,22 @@ export function DecisionInboxWorkspace({
         <p className="inline-alert" role="alert">
           {decisionError ?? error}
         </p>
+      )}
+
+      {mode === "history" && actionableRecoveryCount > 0 && (
+        <WorkspaceNextAction
+          kind="recovery"
+          icon={ShieldAlert}
+          reason={nextActionCopy.recovery(actionableRecoveryCount)}
+          detail={nextActionCopy.recoveryDetail}
+          action={nextActionCopy.openRecovery}
+          onOpen={() => {
+            const section = recoverySection.current;
+            if (!section) return;
+            for (const details of section.querySelectorAll("details")) details.open = true;
+            focusWorkspaceActionTarget(section.querySelector("summary"));
+          }}
+        />
       )}
 
       {mode === "history" && recovery && hasRecovery && (

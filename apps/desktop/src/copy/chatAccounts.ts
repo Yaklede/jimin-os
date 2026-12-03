@@ -18,4 +18,23 @@ export const chatAccountsCopy = {
   usedAfterOpening:
     "이 계정을 쓰는 공간이 생겨 해제하지 않았어요. 창을 닫고 목록을 확인해 주세요.",
   reconnectAccount: (email: string) => `${email} 계정으로 다시 연결해 주세요.`,
+  settingsTitle: "Google Chat 계정 연결",
+  settingsDescription:
+    "업무 대화를 가져오거나 알림을 보낼 Google 계정을 관리해요.",
+  connect: "Google 계정 연결하기",
+  connectAnother: "다른 Google 계정 연결하기",
+  reconnectAction: "다시 연결하기",
+  disconnectedTitle: "Google Chat 계정 연결이 끊겼어요",
+  disconnectedHelp: "같은 Google 계정으로 다시 로그인해 주세요.",
+  launching: "로그인 창을 여는 중",
+  waiting: "로그인 창에서 Google 계정 연결을 마쳐 주세요.",
+  waitingInBrowser:
+    "브라우저에서 연결을 마쳐 주세요. 다시 시도하려면 이전 로그인 창을 닫아 주세요.",
+  cancelWaiting: "연결 대기 취소",
+  expired: "로그인 시간이 지났어요. 다시 연결해 주세요.",
+  launchFailed: "Google 로그인 창을 열지 못했어요. 다시 시도해 주세요.",
+  unavailable: "연결할 수 없어요. 관리자에게 설정 확인을 요청해 주세요.",
+  loading: "연결된 계정을 확인하고 있어요.",
+  loadFailed: "연결된 Google 계정을 불러오지 못했어요. 다시 확인해 주세요.",
+  reload: "다시 확인하기",
 };

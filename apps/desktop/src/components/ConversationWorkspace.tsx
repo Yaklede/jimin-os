@@ -30,10 +30,16 @@ import {
   type Conversation,
   type ConversationMessage,
 } from "../api/agent";
+import type { HomeSnapshot } from "../api/home";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
+import { prepareConversationStarters } from "../workspaceNextActions";
+import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import { copy } from "../copy";
 import { conversationHistoryCopy as historyCopy } from "../copy/conversationHistory";
 import { homeChatEntryCopy } from "../copy/homeChatEntry";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";
+import type { RunWorkFeedback } from "./WorkFeedback";
 import {
   deleteSelectedConversations,
   type ConversationBulkDeleteResult,
@@ -50,6 +56,7 @@ import {
   assistantTurnFeedback,
 } from "./conversationResponse";
 import { AssistantMarkdown } from "./AssistantMarkdown";
+import { AssistantActivity, AssistantLoadingMeter } from "./AssistantActivity";
 import { LinkifiedText } from "./ExternalTextLink";
 import { RepresentativeImage } from "./RepresentativeImage";
 import "./assistantConversation.css";
@@ -57,6 +64,8 @@ import "./assistantConversation.css";
 export { assistantResponseAfterLatestRequest } from "./conversationResponse";
 
 type ConversationWorkspaceProps = {
+  inlineHome?: boolean;
+  workspaceSnapshot?: HomeSnapshot;
   conversations: Conversation[];
   messages: ConversationMessage[];
   selectedConversationId: string | undefined;
@@ -83,6 +92,7 @@ type ConversationWorkspaceProps = {
   onInitialDraftApplied(): void;
   onStartConversation(): Promise<boolean>;
   onDeleteConversation(conversationId: string): Promise<void>;
+  runFeedback: RunWorkFeedback;
   onStartAuthentication(): Promise<void>;
   onSend(text: string, clientMessageId: string): Promise<boolean>;
   onResolveAction(decision: "approve" | "decline"): Promise<void>;
@@ -93,6 +103,8 @@ type ConversationWorkspaceProps = {
 };
 
 export function ConversationWorkspace({
+  inlineHome = false,
+  workspaceSnapshot,
   conversations,
   messages,
   selectedConversationId,
@@ -113,15 +125,16 @@ export function ConversationWorkspace({
   onInitialDraftApplied,
   onStartConversation,
   onDeleteConversation,
+  runFeedback,
   onStartAuthentication,
   onSend,
   onResolveAction,
   renderResult,
 }: ConversationWorkspaceProps) {
   const [draft, setDraft] = useState("");
+  const [preparedDraft, setPreparedDraft] = useState(false);
   const [startingNew, setStartingNew] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Conversation>();
-  const [deleteReceipt, setDeleteReceipt] = useState(false);
   const deleteTrigger = useRef<HTMLButtonElement | null>(null);
   const workspace = useRef<HTMLElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -141,6 +154,9 @@ export function ConversationWorkspace({
       messages.length === 0 &&
       !job);
   const canSend = authentication?.state === "ready";
+  const contextualStarters = isNewConversation && !historyOnly && canSend
+    ? prepareConversationStarters(workspaceSnapshot, new Date())
+    : [];
 
   useEffect(() => {
     if (
@@ -185,6 +201,7 @@ export function ConversationWorkspace({
     }
     appliedInitialDraftId.current = initialDraft.id;
     setDraft(initialDraft.text);
+    setPreparedDraft(!initialDraft.autoSend);
     onInitialDraftApplied();
     const focusFrame = requestAnimationFrame(() => composer.current?.focus());
 
@@ -205,6 +222,7 @@ export function ConversationWorkspace({
     pendingMessageId.current = undefined;
     pendingMessageText.current = undefined;
     setDraft("");
+    setPreparedDraft(false);
     composer.current?.focus({ preventScroll: true });
     try {
       await onStartConversation();
@@ -215,7 +233,8 @@ export function ConversationWorkspace({
 
   function chooseStarter(text: string) {
     setDraft(text);
-    composer.current?.focus({ preventScroll: true });
+    setPreparedDraft(contextualStarters.some(({ prompt }) => prompt === text));
+    focusWorkspaceActionTarget(composer.current);
   }
 
   function requestDelete(
@@ -223,7 +242,6 @@ export function ConversationWorkspace({
     trigger: HTMLButtonElement,
   ) {
     deleteTrigger.current = trigger;
-    setDeleteReceipt(false);
     setDeleteTarget(conversation);
   }
 
@@ -232,16 +250,18 @@ export function ConversationWorkspace({
     composer.current?.focus({ preventScroll: true });
   }
   const onBack = onReturnToHistory ?? onReturnHome;
+  const backLabel = onReturnToHistory ? homeChatEntryCopy.returnToHistory : copy.conversations.returnHome;
 
   return (
     <section
       ref={workspace}
       className="assistant-page assistant-page--conversation"
+      data-inline-conversation={inlineHome || undefined}
       data-view={historyOnly ? "history" : isNewConversation ? "new" : "thread"}
       data-has-back={onBack ? true : undefined}
       aria-busy={loading}
     >
-      {onBack && (
+      {onBack && !inlineHome && (
         <div className="assistant-home-navigation">
           <button
             className="assistant-home-navigation__return focus-visible-control"
@@ -249,9 +269,7 @@ export function ConversationWorkspace({
             onClick={onBack}
           >
             <ArrowLeft aria-hidden="true" />
-            {onReturnToHistory
-              ? homeChatEntryCopy.returnToHistory
-              : copy.conversations.returnHome}
+            {backLabel}
           </button>
         </div>
       )}
@@ -260,12 +278,9 @@ export function ConversationWorkspace({
           {error}
         </p>
       )}
-      <span className="sr-only" role="status">
-        {deleteReceipt ? historyCopy.deleted : ""}
-      </span>
 
       <div className="assistant-workbench">
-        <ConversationHistory
+        {!inlineHome && <ConversationHistory
           conversations={
             historyOnly
               ? conversations.filter((item) => item.title || item.lastMessageAt)
@@ -279,26 +294,31 @@ export function ConversationWorkspace({
           onSelect={onSelect}
           onDelete={requestDelete}
           onDeleteConversation={onDeleteConversation}
+          runFeedback={runFeedback}
           onStartConversation={() => void startConversation()}
-        />
+        />}
 
         {!historyOnly && (
           <section
             className="assistant-conversation"
             aria-label={copy.conversations.identity}
           >
-            <MobileAssistantHeader
+            {!inlineHome && <MobileAssistantHeader
+              onBack={onBack}
+              backLabel={backLabel}
               disabled={isWaiting || startingNew}
               conversations={conversations}
               selectedConversationId={selectedConversationId}
               onSelect={onSelect}
               onDelete={requestDelete}
               onStartConversation={() => void startConversation()}
-            />
+            />}
             {isNewConversation ? (
               <AssistantWelcome
                 authentication={authentication}
                 authenticationRequesting={authenticationRequesting}
+                contextualStarters={contextualStarters}
+                hasDraft={Boolean(draft.trim()) && !contextualStarters.some(({ prompt }) => prompt === draft)}
                 onChooseStarter={chooseStarter}
                 onStartAuthentication={onStartAuthentication}
               />
@@ -322,11 +342,15 @@ export function ConversationWorkspace({
             {canSend ? (
               <AssistantComposer
                 draft={draft}
+                prepared={preparedDraft && Boolean(draft.trim())}
                 composer={composer}
                 loading={loading || startingNew}
                 waiting={isWaiting}
                 isNewConversation={isNewConversation}
-                onChange={setDraft}
+                onChange={(next) => {
+                  setDraft(next);
+                  if (!next.trim()) setPreparedDraft(false);
+                }}
                 onSubmit={submit}
               />
             ) : !isNewConversation ? (
@@ -342,11 +366,12 @@ export function ConversationWorkspace({
       {deleteTarget && (
         <ConversationDeleteDialog
           title={deleteTarget.title ?? copy.conversations.untitled}
-          onDelete={() => onDeleteConversation(deleteTarget.id)}
+          onDelete={() =>
+            runFeedback("chatDelete", () => onDeleteConversation(deleteTarget.id))
+          }
           onClose={(deleted) => {
             setDeleteTarget(undefined);
             if (deleted) {
-              setDeleteReceipt(true);
               if (selectedConversationId === deleteTarget.id) {
                 pendingMessageId.current = undefined;
                 pendingMessageText.current = undefined;
@@ -372,6 +397,8 @@ export function ConversationWorkspace({
 }
 
 function MobileAssistantHeader({
+  onBack,
+  backLabel,
   disabled,
   conversations,
   selectedConversationId,
@@ -382,6 +409,8 @@ function MobileAssistantHeader({
   ConversationWorkspaceProps,
   "conversations" | "selectedConversationId" | "onSelect"
 > & {
+  onBack?: () => void;
+  backLabel: string;
   disabled: boolean;
   onStartConversation(): void;
   onDelete(conversation: Conversation, trigger: HTMLButtonElement): void;
@@ -391,6 +420,8 @@ function MobileAssistantHeader({
   );
   return (
     <header className="assistant-mobile-identity">
+      {onBack && <button type="button" className="assistant-mobile-identity__back focus-visible-control"
+        aria-label={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" /></button>}
       <span aria-hidden="true">
         <Sparkles />
       </span>
@@ -448,6 +479,7 @@ function ConversationHistory({
   onStartConversation,
   onDelete,
   onDeleteConversation,
+  runFeedback,
 }: Pick<
   ConversationWorkspaceProps,
   | "conversations"
@@ -455,6 +487,7 @@ function ConversationHistory({
   | "selectedConversationId"
   | "onSelect"
   | "onDeleteConversation"
+  | "runFeedback"
 > & {
   disabled: boolean;
   standalone: boolean;
@@ -604,15 +637,8 @@ function ConversationHistory({
             </button>
           </div>
         )}
-        {receipt && (
-          <p
-            className={
-              receipt.failed.length
-                ? "inline-alert"
-                : "assistant-history__receipt"
-            }
-            role={receipt.failed.length ? "alert" : "status"}
-          >
+        {receipt && receipt.failed.length > 0 && (
+          <p className="inline-alert" role="alert">
             {[
               receipt.deleted.length > 0 &&
                 historyCopy.bulkDeleted(receipt.deleted.length),
@@ -710,9 +736,10 @@ function ConversationHistory({
         <ConversationDeleteDialog
           count={confirmIds.length}
           onDelete={async () => {
-            outcome.current = await deleteSelectedConversations(
-              confirmIds,
-              onDeleteConversation,
+            outcome.current = await runFeedback(
+              "chatBatchDelete",
+              () => deleteSelectedConversations(confirmIds, onDeleteConversation),
+              (result) => result.deleted.length > 0 && result.failed.length === 0,
             );
           }}
           onClose={(completed) => {
@@ -760,11 +787,15 @@ function ConversationDeleteButton({
 function AssistantWelcome({
   authentication,
   authenticationRequesting,
+  contextualStarters,
+  hasDraft,
   onChooseStarter,
   onStartAuthentication,
 }: {
   authentication: AgentAuthentication | undefined;
   authenticationRequesting: boolean;
+  contextualStarters: ReturnType<typeof prepareConversationStarters>;
+  hasDraft: boolean;
   onChooseStarter(text: string): void;
   onStartAuthentication(): Promise<void>;
 }) {
@@ -784,6 +815,26 @@ function AssistantWelcome({
           className="assistant-starters"
           aria-labelledby="assistant-starters-title"
         >
+          {contextualStarters.length > 0 && (
+            <div className="assistant-context-starters">
+              <h2 className="assistant-starter-list__label">{nextActionCopy.starterLabel}</h2>
+              {contextualStarters.map((starter) => (
+                <button
+                  className="assistant-starter-list__item focus-visible-control"
+                  key={starter.id}
+                  type="button"
+                  disabled={hasDraft}
+                  onClick={() => onChooseStarter(starter.prompt)}
+                >
+                  <span>
+                    <strong>{starter.label}</strong>
+                    <small>{starter.detail}</small>
+                  </span>
+                  <ArrowUpRight aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
           <h2
             className="assistant-starter-list__label"
             id="assistant-starters-title"
@@ -849,7 +900,6 @@ function ConversationThread({
   const following = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
   const latestUserId = lastUserMessage?.id;
-  const feedback = assistantTurnFeedback(job, latestTurnAssistantMessage);
 
   function scrollToLatest() {
     const element = transcript.current;
@@ -968,19 +1018,12 @@ function ConversationThread({
             />
           )}
       </div>
-      {feedback && (
-        <p
-          className="assistant-turn-feedback assistant-turn-feedback--thread"
-          data-tone={feedback.tone}
-          role={feedback.tone === "error" ? "alert" : "status"}
-        >
-          {feedback.tone === "busy" && (
-            <LoaderCircle aria-hidden="true" className="spin" />
-          )}
-          {feedback.label}
-        </p>
-      )}
-      {showLatest && (
+      <AssistantActivity
+        key={job?.id ?? conversationId}
+        job={job}
+        reply={latestTurnAssistantMessage}
+      />
+      {showLatest && messages.length > 0 && (
         <button
           className="assistant-thread-panel__latest focus-visible-control"
           type="button"
@@ -1001,6 +1044,7 @@ function ConversationThread({
 
 function AssistantComposer({
   draft,
+  prepared,
   composer,
   loading,
   waiting,
@@ -1009,6 +1053,7 @@ function AssistantComposer({
   onSubmit,
 }: {
   draft: string;
+  prepared: boolean;
   composer: RefObject<HTMLTextAreaElement | null>;
   loading: boolean;
   waiting: boolean;
@@ -1028,7 +1073,7 @@ function AssistantComposer({
       <textarea
         ref={composer}
         id="agent-message"
-        aria-describedby="agent-message-help"
+        aria-describedby={prepared ? "assistant-draft-note" : "agent-message-help"}
         value={draft}
         onChange={(event) => onChange(event.target.value)}
         maxLength={24_000}
@@ -1053,6 +1098,11 @@ function AssistantComposer({
         required
         rows={1}
       />
+      {prepared && (
+        <p id="assistant-draft-note" className="assistant-prepared-draft">
+          {assignmentReceiptCopy.draftReady}
+        </p>
+      )}
       <div className="assistant-request-field__footer">
         <span className="sr-only" id="agent-message-help">
           {copy.conversations.composerHelp}
@@ -1365,6 +1415,7 @@ function LoadingConversationRows({ visible }: { visible: boolean }) {
       className="assistant-history__loading"
       label={copy.home.loadingShort}
       visible={visible}
+      visibleStatus={<AssistantLoadingMeter />}
     >
       {Array.from({ length: 3 }, (_, index) => (
         <span className="assistant-history-skeleton__row" key={index}>
@@ -1382,6 +1433,7 @@ function LoadingMessages({ visible }: { visible: boolean }) {
       className="assistant-transcript__loading"
       label={copy.home.loadingShort}
       visible={visible}
+      visibleStatus={<AssistantLoadingMeter />}
     >
       <span className="assistant-message-skeleton" data-role="user">
         <span className="assistant-message-skeleton__meta">

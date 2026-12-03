@@ -464,6 +464,20 @@ svg {
   white-space: nowrap;
 }
 
+.os-command-launcher__compact {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .os-command-launcher__full {
+    display: none;
+  }
+
+  .os-command-launcher__compact {
+    display: inline;
+  }
+}
+
 .os-command-launcher kbd {
   margin-left: auto;
   border: 0;
@@ -11948,7 +11962,7 @@ svg {
 
 .meeting-review__columns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 272px), 1fr));
   align-items: start;
   gap: 20px;
 }
@@ -12156,8 +12170,9 @@ svg {
 }
 
 .meeting-action-card__actions {
-  grid-column: 2;
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
   margin-top: 2px;
@@ -12165,7 +12180,9 @@ svg {
 
 .meeting-action-card__actions .primary-button,
 .meeting-action-card__actions .secondary-button {
-  min-height: 36px;
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
   padding: 7px 10px;
   font-size: 14px;
 }
@@ -13146,7 +13163,6 @@ svg {
   }
 
   .projects-page[data-project-selected="true"] > .projects-heading,
-  .projects-page[data-project-selected="true"] > .workspace-tabs,
   .projects-page[data-project-selected="true"] > .project-goals-drawer,
   .projects-page[data-project-selected="true"] > .project-weekly-overview {
     display: none;
@@ -14818,6 +14834,7 @@ svg {
 
   .meetings-layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     overflow: visible;
     border: 0;
@@ -14982,14 +14999,13 @@ svg {
 
   .meeting-action-card__actions {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .meeting-action-card__actions .primary-button,
   .meeting-action-card__actions .secondary-button {
-    width: 100%;
-    min-height: 42px;
+    flex: 1 0 auto;
+    width: auto;
+    min-height: 44px;
   }
 
   .meeting-action-editor__row {
@@ -17197,41 +17213,6 @@ svg {
 .project-detail-tabs__button small {
   flex: 0 0 auto;
   margin: 0;
-}
-@media (width > 1180px) {
-  /* Both columns share the tabs/header row and the project card start. */
-  .projects-layout:has(.project-detail-tabs) {
-    grid-template-rows: auto auto auto;
-    row-gap: 16px;
-  }
-  .projects-layout:has(.project-detail-tabs) > .projects-list,
-  .projects-layout:has(.project-detail-tabs) > .project-detail {
-    display: grid;
-    grid-row: 1 / span 3;
-    grid-template-rows: subgrid;
-  }
-  .projects-layout:has(.project-detail-tabs) > .projects-list {
-    grid-column: 1;
-    align-self: stretch;
-  }
-  .projects-layout:has(.project-detail-tabs) > .project-detail {
-    grid-column: 2;
-  }
-  .projects-layout:has(.project-detail-tabs)
-    > .projects-list
-    > .projects-section-heading {
-    margin: 0;
-    align-self: stretch;
-  }
-  .projects-layout:has(.project-detail-tabs)
-    > .projects-list
-    > .projects-surface {
-    grid-row: 2 / span 2;
-    align-self: start;
-  }
-  .projects-layout:has(.project-detail-tabs) .project-list__item {
-    padding: 20px;
-  }
 }
 .project-detail__heading > div:first-child > h2 + p {
   margin: 6px 0 0;

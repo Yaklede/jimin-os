@@ -1,7 +1,7 @@
 import type { Task } from "./api/planning";
 
 export type MobileTaskFilter = "today" | "overdue" | "all";
-export type MobileTaskGrouping = "assignee" | "date";
+export type MobileTaskGrouping = "latest" | "assignee" | "date";
 
 export function taskAssignees(value: Task["assigneeName"]): string[] {
   return [
@@ -27,6 +27,7 @@ export function filterMobileTasks(
   tasks: Task[],
   filter: MobileTaskFilter,
   now: Date,
+  order: "deadline" | "latest" = "deadline",
 ): Task[] {
   const today = seoulTaskDay(now);
   return tasks
@@ -43,6 +44,7 @@ export function filterMobileTasks(
     )
     .sort(
       (a, b) =>
+        (order === "latest" ? registrationTime(b) - registrationTime(a) : 0) ||
         (a.dueAt ? new Date(a.dueAt).getTime() : Infinity) -
           (b.dueAt ? new Date(b.dueAt).getTime() : Infinity) ||
         b.priority - a.priority ||
@@ -50,7 +52,13 @@ export function filterMobileTasks(
     );
 }
 
+function registrationTime(task: Task): number {
+  const time = task.createdAt ? Date.parse(task.createdAt) : NaN;
+  return Number.isFinite(time) ? time : -Infinity;
+}
+
 export function groupMobileTasks(tasks: Task[], grouping: MobileTaskGrouping) {
+  if (grouping === "latest") return tasks.length ? [["", tasks] as const] : [];
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
     const labels =

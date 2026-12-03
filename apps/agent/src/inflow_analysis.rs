@@ -4,7 +4,9 @@ use jimin_codex_client::AppServerClient;
 use jimin_storage::{
     Database,
     inflow_analysis::{
-        ClaimedInflowAnalysis, InflowAnalysisResult, InflowClassification, InflowReferenceDocument,
+        ClaimedInflowAnalysis, InflowAnalysisMessage, InflowAnalysisResult,
+        InflowAssignmentEvidence, InflowAssignmentQuote, InflowClassification,
+        InflowReferenceDocument, InflowUrgentBugEvidence, MAX_ASSIGNMENT_QUOTE_CHARS,
     },
     inflow_queue::incoming_work_priority,
 };
@@ -36,6 +38,25 @@ struct StructuredInflowAnalysis {
     assignee_name: String,
     due_at: String,
     priority: i16,
+    #[serde(default)]
+    assignment_evidence: Option<StructuredAssignmentEvidence>,
+    #[serde(default)]
+    urgent_bug_evidence: Option<StructuredUrgentBugEvidence>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StructuredUrgentBugEvidence {
+    production_impact: String,
+    immediate_fix: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StructuredAssignmentEvidence {
+    assignee: String,
+    priority: String,
+    deadline: String,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -118,7 +139,9 @@ where
             error_code: reference.error_code.map(str::to_owned),
         })
         .collect();
-    let Some(result) = validated_analysis(&completed.response, reference_documents) else {
+    let Some(mut result) =
+        validated_analysis(&completed.response, reference_documents, &job.messages)
+    else {
         fail(
             database,
             &job,
@@ -128,6 +151,16 @@ where
         .await?;
         return Ok(true);
     };
+    if result
+        .suggested_assignee_name
+        .as_ref()
+        .is_some_and(|name| !job.assignee_options.contains(name))
+    {
+        result.suggested_assignee_name = None;
+        if let Some(evidence) = result.assignment_evidence.as_mut() {
+            evidence.assignee = None;
+        }
+    }
     if !database
         .complete_inflow_analysis(&job, runner_id, &result)
         .await?
@@ -295,7 +328,11 @@ fn append_analysis_instructions(prompt: &mut String) {
         "조회한 ITSM 원문은 실제 요구사항과 상세 범위를 정리하는 근거로 사용하세요. ITSM 프로젝트명은 원문 메타데이터이며, 현재 앱 프로젝트와 달라도 제공된 링크를 분석하세요. 프로젝트 불일치를 이유로 내용을 제외하거나 연결 확인을 요청하지 마세요. 할 일은 현재 앱 프로젝트에서 정리하며 프로젝트를 임의로 변경하지 마세요.",
         "new_task에서는 taskTitle, actionItems, completionCriteria, assigneeName, dueAt, priority를 채우세요. 기존 연결 일감의 follow_up에서는 명시적으로 추가·변경된 행동만 actionItems에, 명시된 변경 마감만 dueAt에 넣으세요. 단순 재촉이나 진행 공유에는 변경 제안을 만들지 마세요. 그 외 필드는 빈 문자열·빈 배열·0으로 반환하세요. 변경 제안은 사용자 승인 전에는 적용하지 않습니다.",
         "신규 요청 우선순위: ITSM 우선순위가 후순위·낮음이거나 요청에 후순위로 진행한다고 명시되면 0입니다. 명시적 후순위는 업무 유형에서 추정한 우선순위보다 우선합니다. 별도 지정이 없으면 보통 개선·기능 추가는 1, 기존 기능의 오류·회귀 수정은 2, 실제 서비스 중단·거래 불가·데이터 유실 또는 명시적으로 긴급한 요청은 3입니다. 단순 개선을 장애로 높이지 마세요.",
-        "담당자는 등록된 후보에 명확히 포함된 이름만 사용하고, 마감일은 대화에 명시된 경우에만 RFC3339로 반환하세요. 기본 시간대는 Asia/Seoul이며 추측하지 마세요.",
+        "담당자는 등록된 후보에 포함되고 실제 담당자로 지정 또는 요청된 이름만 사용하세요. 발신자·단순 멘션·참고로 언급된 사람을 담당자로 추측하지 마세요.",
+        "신규 업무의 마감일은 원문에 업무 마감 날짜와 시간이 모두 확인될 때만 RFC3339로 반환하세요. 기본 시간대는 Asia/Seoul, '오늘'이나 '내일'은 해당 메시지 발신일 기준입니다. 마감일 또는 시간이 불명확하면 비워 두고 날짜만 있는 ITSM에서 시간을 만들어내지 마세요.",
+        "신규 업무의 assignmentEvidence.assignee, .priority, .deadline은 각 제안의 근거가 되는 Chat 본문 또는 ITSM 원문의 짧은 연속 구절을 있는 그대로 복사하세요(각 180자 이내). 담당자 인용은 그 사람이 담당임을, 우선순위 인용은 요청 종류·영향·명시적 순위를, 마감 인용은 실제 마감 날짜와 시간을 뒷받침해야 합니다. 모델의 설명을 쓰거나 원문을 수정하지 마세요. 명확한 근거가 없는 항목과 신규 업무가 아닌 경우는 빈 문자열을 반환하세요.",
+        "홈 상단용 urgentBugEvidence는 배정 우선순위와 별개입니다. 신규 요청 중 지금 운영 환경에서 발생 중인 결함이 고객 또는 운영을 막고 즉시 수정·복구가 필요한 경우에만 작성하세요. 대화 전체와 최신 상태를 먼저 확인하세요. 개선, 일반 오류, 가능성만 언급한 장애, 개발·테스트 환경 문제, 해결된 장애는 모두 제외하세요.",
+        "urgentBugEvidence.productionImpact에는 실제 운영 영향이 드러나는 문구, immediateFix에는 즉시 복구가 필요하다고 판단한 원문 문구를 각 180자 이내의 연속 인용으로 복사하세요. 예를 들어 '운영 결제가 전부 실패해 주문을 접수할 수 없습니다'와 '지금 바로 복구해 주세요'처럼 구체적인 근거가 필요합니다. 현재 진행 중인 운영 장애 자체가 즉시 복구의 직접 근거라면 해당 구절을 두 항목에 쓸 수 있습니다. '가장 먼저', '급함', 티켓 우선순위 또는 가까운 마감만으로는 부족합니다. 두 근거 중 하나라도 불명확하면 두 값 모두 빈 문자열로 반환하세요.",
         "기존 연결 할 일이 있으면 단순 재촉, 확인 요청, 진행 공유는 follow_up으로 분류하세요. 별개의 결과물이 명확히 추가된 경우에만 new_task입니다.",
     ] {
         let _ = writeln!(prompt, "{instruction}");
@@ -339,12 +376,31 @@ fn analysis_schema() -> Value {
             "completionCriteria": { "type": "string", "maxLength": 2000 },
             "assigneeName": { "type": "string", "maxLength": 80 },
             "dueAt": { "type": "string" },
-            "priority": { "type": "integer", "minimum": 0, "maximum": 3 }
+            "priority": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "assignmentEvidence": {
+                "type": "object",
+                "properties": {
+                    "assignee": { "type": "string", "maxLength": MAX_ASSIGNMENT_QUOTE_CHARS },
+                    "priority": { "type": "string", "maxLength": MAX_ASSIGNMENT_QUOTE_CHARS },
+                    "deadline": { "type": "string", "maxLength": MAX_ASSIGNMENT_QUOTE_CHARS }
+                },
+                "required": ["assignee", "priority", "deadline"],
+                "additionalProperties": false
+            },
+            "urgentBugEvidence": {
+                "type": "object",
+                "properties": {
+                    "productionImpact": { "type": "string", "maxLength": MAX_ASSIGNMENT_QUOTE_CHARS },
+                    "immediateFix": { "type": "string", "maxLength": MAX_ASSIGNMENT_QUOTE_CHARS }
+                },
+                "required": ["productionImpact", "immediateFix"],
+                "additionalProperties": false
+            }
         },
         "required": [
             "classification", "confidence", "summary", "taskTitle",
             "actionItems", "completionCriteria", "assigneeName", "dueAt",
-            "priority"
+            "priority", "assignmentEvidence", "urgentBugEvidence"
         ],
         "additionalProperties": false
     })
@@ -353,6 +409,7 @@ fn analysis_schema() -> Value {
 fn validated_analysis(
     response: &str,
     reference_documents: Vec<InflowReferenceDocument>,
+    messages: &[InflowAnalysisMessage],
 ) -> Option<InflowAnalysisResult> {
     let structured: StructuredInflowAnalysis = serde_json::from_str(response).ok()?;
     if !(0..=3).contains(&structured.priority) {
@@ -367,6 +424,10 @@ fn validated_analysis(
         StructuredInflowClassification::Duplicate => InflowClassification::Duplicate,
     };
     let new_task = classification == InflowClassification::NewTask;
+    let urgent_bug_evidence = structured
+        .urgent_bug_evidence
+        .filter(|_| new_task)
+        .and_then(|raw| validate_urgent_bug(&raw, messages, &reference_documents));
     let task_change = classification == InflowClassification::FollowUp;
     let task_title = new_task.then(|| structured.task_title.trim().to_owned());
     let priority = task_title.as_deref().map(|title| {
@@ -383,6 +444,40 @@ fn validated_analysis(
     {
         return None;
     }
+    let mut suggested_assignee_name = new_task
+        .then(|| structured.assignee_name.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    let mut suggested_due_at = (new_task || task_change)
+        .then(|| OffsetDateTime::parse(structured.due_at.trim(), &Rfc3339).ok())
+        .flatten();
+    let assignment_evidence = new_task.then(|| {
+        let raw = structured.assignment_evidence.unwrap_or_default();
+        let resolve = |quote: &str| find_assignment_quote(quote, messages, &reference_documents);
+        let assignee = suggested_assignee_name.as_ref().and_then(|name| {
+            let name = compact(name);
+            resolve(&raw.assignee).filter(|evidence| {
+                let text = compact(&evidence.quote);
+                text != name && text.contains(&name)
+            })
+        });
+        let deadline = suggested_due_at.and_then(|due_at| {
+            resolve(&raw.deadline)
+                .filter(|evidence| quote_matches_deadline(evidence, due_at, messages))
+        });
+        if assignee.is_none() {
+            suggested_assignee_name = None;
+        }
+        if deadline.is_none() {
+            suggested_due_at = None;
+        }
+        InflowAssignmentEvidence {
+            assignee,
+            priority: (priority == Some(structured.priority))
+                .then(|| resolve(&raw.priority))
+                .flatten(),
+            deadline: deadline.or_else(|| itsm_date_only_evidence(&reference_documents)),
+        }
+    });
     let result = InflowAnalysisResult {
         classification,
         confidence: structured.confidence,
@@ -400,19 +495,226 @@ fn validated_analysis(
         },
         suggested_completion_criteria: new_task
             .then(|| structured.completion_criteria.trim().to_owned()),
-        suggested_assignee_name: new_task
-            .then(|| structured.assignee_name.trim().to_owned())
-            .filter(|value| !value.is_empty()),
-        suggested_due_at: if (new_task || task_change) && !structured.due_at.trim().is_empty() {
-            OffsetDateTime::parse(structured.due_at.trim(), &Rfc3339).ok()
-        } else {
-            None
-        },
+        suggested_assignee_name,
+        suggested_due_at,
         suggested_priority: priority,
+        assignment_evidence,
+        urgent_bug_evidence,
         reference_documents,
     };
     result.validate().ok()?;
     Some(result)
+}
+
+fn validate_urgent_bug(
+    raw: &StructuredUrgentBugEvidence,
+    messages: &[InflowAnalysisMessage],
+    documents: &[InflowReferenceDocument],
+) -> Option<InflowUrgentBugEvidence> {
+    let resolve = |quote: &str| {
+        // A short priority marker is not a source excerpt.
+        (quote
+            .chars()
+            .filter(|ch| !ch.is_whitespace())
+            .take(8)
+            .count()
+            == 8)
+            .then(|| find_assignment_quote(quote, messages, documents))
+            .flatten()
+    };
+    Some(InflowUrgentBugEvidence {
+        production_impact: resolve(&raw.production_impact)?,
+        immediate_fix: resolve(&raw.immediate_fix)?,
+    })
+}
+
+fn compact(text: &str) -> String {
+    text.chars().filter(|ch| !ch.is_whitespace()).collect()
+}
+
+fn find_assignment_quote(
+    quote: &str,
+    messages: &[InflowAnalysisMessage],
+    documents: &[InflowReferenceDocument],
+) -> Option<InflowAssignmentQuote> {
+    let quote = quote.trim();
+    if quote.is_empty() || quote.chars().count() > MAX_ASSIGNMENT_QUOTE_CHARS {
+        return None;
+    }
+    if messages
+        .iter()
+        .any(|message| message.content_text.contains(quote))
+    {
+        return Some(InflowAssignmentQuote {
+            quote: quote.to_owned(),
+            itsm_issue_id: None,
+        });
+    }
+    documents.iter().find_map(|document| {
+        (document.error_code.is_none()
+            && document
+                .original_content
+                .as_deref()
+                .is_some_and(|text| text.contains(quote)))
+        .then(|| InflowAssignmentQuote {
+            quote: quote.to_owned(),
+            itsm_issue_id: Some(document.external_id.clone()),
+        })
+    })
+}
+
+fn itsm_date_only_evidence(documents: &[InflowReferenceDocument]) -> Option<InflowAssignmentQuote> {
+    let mut dates = documents.iter().filter_map(|document| {
+        if document.error_code.is_some() {
+            return None;
+        }
+        let text = document.original_content.as_deref()?;
+        if !text.starts_with("ITSM #") {
+            return None;
+        }
+        let quote = text
+            .split("\n\n")
+            .take_while(|section| {
+                !["원문 설명", "첨부 파일", "원문 업데이트"]
+                    .iter()
+                    .any(|heading| section.starts_with(heading))
+            })
+            .find(|section| section.starts_with("마감일: "))?;
+        let date = time::Date::parse(
+            quote.strip_prefix("마감일: ")?,
+            time::macros::format_description!("[year]-[month]-[day]"),
+        )
+        .ok()?;
+        Some((date, document, quote))
+    });
+    let (date, document, quote) = dates.next()?;
+    dates
+        .all(|(other, _, _)| date == other)
+        .then(|| InflowAssignmentQuote {
+            quote: quote.to_owned(),
+            itsm_issue_id: Some(document.external_id.clone()),
+        })
+}
+
+fn quote_matches_deadline(
+    evidence: &InflowAssignmentQuote,
+    due_at: OffsetDateTime,
+    messages: &[InflowAnalysisMessage],
+) -> bool {
+    let seoul = time::macros::offset!(+9);
+    let due_at = due_at.to_offset(seoul);
+    let date = due_at.date();
+    // A date in one instruction cannot verify a time from another.
+    evidence.quote.split([';', '\n', '。']).any(|clause| {
+        if !quote_contains_due_time(clause, due_at) {
+            return false;
+        }
+        if quote_contains_numeric_date(clause, date) || quote_contains_korean_date(clause, date) {
+            return true;
+        }
+        let text = compact(clause);
+        evidence.itsm_issue_id.is_none()
+            && messages.iter().any(|message| {
+                if !message.content_text.contains(&evidence.quote) {
+                    return false;
+                }
+                let sent_day = message.received_at.to_offset(seoul).date();
+                (text.contains("오늘") || text.contains("금일")) && sent_day == date
+                    || (text.contains("내일") || text.contains("익일"))
+                        && sent_day.next_day() == Some(date)
+            })
+    })
+}
+
+fn quote_contains_korean_date(quote: &str, date: time::Date) -> bool {
+    let text = compact(quote);
+    let month = u8::from(date.month());
+    let korean_date = format!("{month}월{}일", date.day());
+    text.match_indices(&korean_date).any(|(pos, _)| {
+        let prefix = &text[..pos];
+        if prefix
+            .chars()
+            .next_back()
+            .is_some_and(|ch| ch.is_ascii_digit())
+        {
+            return false;
+        }
+        if let Some(before_year) = prefix.strip_suffix('년') {
+            let non_year = before_year.trim_end_matches(|ch: char| ch.is_ascii_digit());
+            let year = &before_year[non_year.len()..];
+            if !year.is_empty() {
+                return year.parse::<i32>() == Ok(date.year());
+            }
+        }
+        true
+    })
+}
+
+fn quote_contains_numeric_date(quote: &str, date: time::Date) -> bool {
+    quote
+        .split(|ch: char| !ch.is_ascii_digit() && !matches!(ch, '-' | '.' | '/'))
+        .any(|token| {
+            let token = token.trim_end_matches('.');
+            ['-', '.', '/'].into_iter().any(|separator| {
+                let mut parts = token.split(separator);
+                let (Some(first), Some(second)) = (parts.next(), parts.next()) else {
+                    return false;
+                };
+                let month = u8::from(date.month());
+                match parts.next() {
+                    Some(day) if parts.next().is_none() && first.len() == 4 => {
+                        first.parse() == Ok(date.year())
+                            && second.parse() == Ok(month)
+                            && day.parse() == Ok(date.day())
+                    }
+                    None if separator == '/' => {
+                        first.parse() == Ok(month) && second.parse() == Ok(date.day())
+                    }
+                    _ => false,
+                }
+            })
+        })
+}
+
+fn quote_contains_due_time(quote: &str, due_at: OffsetDateTime) -> bool {
+    let due_at = due_at.to_offset(time::macros::offset!(+9));
+    let (h, m, _) = due_at.to_hms();
+    let text = compact(quote);
+    let exact_clock = |clock: &str| {
+        [quote, text.as_str()].into_iter().any(|source| {
+            source.match_indices(clock).any(|(pos, piece)| {
+                let prefix = &source[..pos];
+                let before = prefix.chars().next_back();
+                let after = source[pos + piece.len()..].chars().next();
+                !before.is_some_and(|ch| ch.is_ascii_digit())
+                    && !after.is_some_and(|ch| ch.is_ascii_digit())
+                    && !prefix.trim_end().ends_with("오전")
+                    && !prefix.trim_end().ends_with("오후")
+            })
+        })
+    };
+    let period = if h < 12 { "오전" } else { "오후" };
+    let clock_hour = if h % 12 == 0 { 12 } else { h % 12 };
+    let hour = format!("{h}시");
+    let period_hour = format!("{period}{clock_hour}시");
+    if exact_clock(&format!("{h}:{m:02}"))
+        || exact_clock(&format!("{h:02}:{m:02}"))
+        || exact_clock(&format!("{period}{clock_hour}:{m:02}"))
+    {
+        return true;
+    }
+    if m == 0 {
+        return [hour, period_hour].iter().any(|hour| {
+            ["까지", "마감", "전", "00분", "정각"]
+                .iter()
+                .any(|suffix| exact_clock(&format!("{hour}{suffix}")))
+                || exact_clock(hour) && text.ends_with(hour)
+        });
+    }
+    exact_clock(&format!("{hour}{m}분"))
+        || exact_clock(&format!("{period_hour}{m}분"))
+        || (m == 30
+            && (exact_clock(&format!("{hour}반")) || exact_clock(&format!("{period_hour}반"))))
 }
 
 fn contains_raw_transport_text(value: &str) -> bool {
@@ -441,8 +743,9 @@ mod tests {
     use super::{MAX_PROMPT_CHARS, analysis_prompt, validated_analysis};
     use crate::itsm::ItsmReferenceSnapshot;
     use jimin_storage::inflow_analysis::{
-        ClaimedInflowAnalysis, InflowAnalysisMessage, InflowClassification,
+        ClaimedInflowAnalysis, InflowAnalysisMessage, InflowClassification, InflowReferenceDocument,
     };
+    use serde_json::{Value, json};
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -507,7 +810,7 @@ mod tests {
         fixture.itsm_enrichment_enabled = false;
         fixture.messages[0].sent_by_owner = true;
         fixture.messages[0].content_text =
-            "신규 작업입니다. 토큰에 인증 범위를 추가하고 위변조된 인증 정보를 차단해 주세요. 담당자는 김경주입니다.".to_owned();
+            "신규 작업입니다. 거래 조회 오류를 수정해 주세요. 거래 확인이 안 돼서 운영이 막혔습니다. 담당자는 김경주입니다. 2026년 12월 2일 오후 3시까지 복구해 주세요.".to_owned();
         let mut process =
             jimin_codex_client::AppServerProcess::spawn(std::path::Path::new(&binary))
                 .await
@@ -533,10 +836,17 @@ mod tests {
         .await;
         process.shutdown().await.expect("smoke cleanup");
         let completed = result.expect("smoke timeout").expect("structured turn");
-        let analysis =
-            validated_analysis(&completed.response, vec![]).expect("valid structured result");
+        let analysis = validated_analysis(&completed.response, vec![], &fixture.messages)
+            .expect("valid structured result");
         assert_eq!(analysis.classification, InflowClassification::NewTask);
         assert_eq!(analysis.suggested_assignee_name.as_deref(), Some("김경주"));
+        assert_eq!(
+            analysis.suggested_due_at,
+            Some(time::macros::datetime!(2026-12-02 15:00 +09:00))
+        );
+        let evidence = analysis.assignment_evidence.expect("assignment draft");
+        assert!(evidence.assignee.is_some());
+        assert!(evidence.deadline.is_some());
         assert!(!analysis.suggested_action_items.is_empty());
     }
 
@@ -619,8 +929,8 @@ mod tests {
         .await;
         process.shutdown().await.expect("smoke cleanup");
         let completed = result.expect("smoke timeout").expect("structured turn");
-        let analysis =
-            validated_analysis(&completed.response, vec![]).expect("valid structured result");
+        let analysis = validated_analysis(&completed.response, vec![], &fixture.messages)
+            .expect("valid structured result");
         assert_eq!(analysis.classification, InflowClassification::NewTask);
         assert!(
             analysis
@@ -701,11 +1011,153 @@ mod tests {
           "dueAt":"",
           "priority":1
         }"#;
-        let result = validated_analysis(response, vec![]).expect("valid analysis");
+        let result = validated_analysis(response, vec![], &[]).expect("valid analysis");
         assert_eq!(result.classification, InflowClassification::NewTask);
         assert_eq!(
             result.suggested_task_title.as_deref(),
             Some("거래내역 정산방식 표시 추가")
+        );
+    }
+
+    #[test]
+    fn assignment_keeps_explicit_numeric_deadlines_without_inventing_dates_or_times() {
+        let fixture = job();
+        let due = time::macros::datetime!(2026-12-02 15:00 +09:00);
+        for (quote, expected) in [
+            ("2026-12-02 15:00까지", Some(due)),
+            ("2026.12.02 15:00까지", Some(due)),
+            ("12/2 15:00까지", Some(due)),
+            ("12월 2일 15:00까지", Some(due)),
+            ("2026-12-02까지", None),
+            ("2025-12-02 15:00까지", None),
+            ("2025년 12월 2일 15:00까지", None),
+            ("2026년 12월 2일 15:00까지", Some(due)),
+            ("2026-12-02 14:00까지", None),
+            ("2026-12-02 14:00까지; 2026-12-03 15:00까지", None),
+        ] {
+            let response = json!({
+                "classification": "new_task", "confidence": 94,
+                "summary": "조회 장애를 복구해야 한다.", "taskTitle": "조회 장애 복구",
+                "actionItems": ["조회 장애를 복구한다."], "completionCriteria": "조회가 가능하다.",
+                "assigneeName": "", "dueAt": "2026-12-02T06:00:00Z", "priority": 3,
+                "assignmentEvidence": {"assignee": "", "priority": "", "deadline": quote}
+            });
+            let mut messages = fixture.messages.clone();
+            messages[0].content_text = format!("복구 마감: {quote}");
+            let result = validated_analysis(&response.to_string(), vec![], &messages)
+                .expect("valid assignment");
+            assert_eq!(result.suggested_due_at, expected, "{quote}");
+        }
+    }
+
+    #[test]
+    fn assignment_evidence_uses_only_matching_source_text_and_seoul_deadline() {
+        let mut fixture = job();
+        fixture.messages[0].content_text =
+            "김경주님이 담당해 주세요. 내일 오후 3시까지 복구해 주세요.".to_owned();
+        fixture.messages[0].received_at = time::macros::datetime!(2026-12-01 23:30 +09:00);
+        let response = json!({
+            "classification": "new_task", "confidence": 94, "summary": "거래 확인이 막혔다.",
+            "taskTitle": "결제 결과 조회 장애 복구", "actionItems": ["조회 장애를 복구한다."],
+            "completionCriteria": "조회가 가능하다.", "assigneeName": "김경주",
+            "dueAt": "2026-12-02T06:00:00Z", "priority": 3,
+            "assignmentEvidence": {
+                "assignee": "김경주님이 담당해 주세요.",
+                "priority": "거래 확인을 진행할 수 없습니다.",
+                "deadline": "내일 오후 3시까지"
+            }
+        });
+        let document = InflowReferenceDocument {
+            provider: "itsm".to_owned(),
+            url: "https://itsm.example.test/issues/42".to_owned(),
+            external_id: "42".to_owned(),
+            title: None,
+            original_content: Some(
+                "ITSM #42\n\n거래 확인을 진행할 수 없습니다.\n\n마감일: 2026-12-02".to_owned(),
+            ),
+            error_code: None,
+        };
+        let evaluate = |response: &Value| {
+            validated_analysis(
+                &response.to_string(),
+                vec![document.clone()],
+                &fixture.messages,
+            )
+            .expect("consistently valid analysis")
+        };
+        let result = evaluate(&response);
+        assert_eq!(result.suggested_assignee_name.as_deref(), Some("김경주"));
+        assert_eq!(
+            result.suggested_due_at,
+            Some(time::macros::datetime!(2026-12-02 15:00 +09:00))
+        );
+        let evidence = result.assignment_evidence.unwrap();
+        assert!(evidence.assignee.unwrap().itsm_issue_id.is_none());
+        assert_eq!(
+            evidence.priority.unwrap().itsm_issue_id.as_deref(),
+            Some("42")
+        );
+        assert!(evidence.deadline.unwrap().itsm_issue_id.is_none());
+
+        let mut fabricated = response.clone();
+        fabricated["assignmentEvidence"]["assignee"] = json!("김경주 담당 확정");
+        fabricated["assignmentEvidence"]["priority"] = json!("원문에 없는 서비스 중단");
+        fabricated["assignmentEvidence"]["deadline"] = json!("마감일: 2026-12-02");
+        let result = evaluate(&fabricated);
+        assert!(result.suggested_assignee_name.is_none());
+        assert!(result.suggested_due_at.is_none());
+        let evidence = result.assignment_evidence.unwrap();
+        assert!(evidence.assignee.is_none());
+        assert!(evidence.priority.is_none());
+        let date_only = evidence.deadline.unwrap();
+        assert_eq!(date_only.quote, "마감일: 2026-12-02");
+        assert_eq!(date_only.itsm_issue_id.as_deref(), Some("42"));
+
+        for invalid_date in ["2026-12-02T03:00:00+09:00", "2026-12-03T15:00:00+09:00"] {
+            let mut incorrect = response.clone();
+            incorrect["dueAt"] = json!(invalid_date);
+            assert!(evaluate(&incorrect).suggested_due_at.is_none());
+        }
+    }
+
+    #[test]
+    fn urgent_bug_requires_grounded_evidence_independent_of_assignment_priority() {
+        let impact = "운영 결제가 전부 실패해 주문을 접수할 수 없습니다.";
+        let fix = "지금 바로 결제 오류를 복구해 주세요.";
+        let mut fixture = job();
+        fixture.messages[0].content_text = format!("{impact}\n{fix}");
+        let mut response = json!({
+            "classification": "new_task", "confidence": 96,
+            "summary": "운영 결제가 실패하고 있다.",
+            "taskTitle": "운영 결제 오류 복구", "actionItems": ["운영 결제 복구"],
+            "completionCriteria": "주문을 접수할 수 있다.",
+            "assigneeName": "", "dueAt": "", "priority": 1,
+            "urgentBugEvidence": { "productionImpact": impact, "immediateFix": fix }
+        });
+        let verify = |value: &serde_json::Value| {
+            validated_analysis(&value.to_string(), vec![], &fixture.messages)
+                .unwrap()
+                .urgent_bug_evidence
+        };
+        let evidence = verify(&response).expect("both actual quotes are required");
+        assert_eq!(evidence.production_impact.quote, impact);
+        assert_eq!(evidence.immediate_fix.quote, fix);
+
+        response["priority"] = json!(3);
+        response["urgentBugEvidence"]["immediateFix"] = json!("오늘 오전에 수정해요.");
+        assert!(
+            verify(&response).is_none(),
+            "a fabricated quote must not create an incident"
+        );
+        response["urgentBugEvidence"]["immediateFix"] = json!("");
+        assert!(
+            verify(&response).is_none(),
+            "a partial result is not enough"
+        );
+        response["urgentBugEvidence"] = json!({"productionImpact": "", "immediateFix": ""});
+        assert!(
+            verify(&response).is_none(),
+            "the highest task priority is not an incident"
         );
     }
 
@@ -730,7 +1182,7 @@ mod tests {
             original_content: Some("ITSM #42\n제목: 결제 알림 오류\n\n우선순위: 후순위".to_owned()),
             error_code: None,
         }];
-        let result = validated_analysis(response, refs).expect("valid analysis");
+        let result = validated_analysis(response, refs, &[]).expect("valid analysis");
         assert_eq!(result.suggested_priority, Some(0));
         assert_eq!(result.reference_documents.len(), 1);
     }
@@ -748,7 +1200,7 @@ mod tests {
           "dueAt":"",
           "priority":1
         }"#;
-        assert!(validated_analysis(response, vec![]).is_none());
+        assert!(validated_analysis(response, vec![], &[]).is_none());
     }
 
     #[test]
@@ -764,14 +1216,14 @@ mod tests {
           "dueAt":"",
           "priority":0
         }"#;
-        let result = validated_analysis(response, vec![]).expect("valid follow-up");
+        let result = validated_analysis(response, vec![], &[]).expect("valid follow-up");
         assert_eq!(result.classification, InflowClassification::FollowUp);
         assert!(result.suggested_task_title.is_none());
     }
 
     #[test]
     fn explicit_follow_up_retains_changes_without_creating_a_new_task() {
-        let result=validated_analysis(r#"{"classification":"follow_up","confidence":95,"summary":"기존 요청에 결과 공유와 마감 변경이 추가됐어요.","taskTitle":"","actionItems":["점검 결과 문서를 공유한다."],"completionCriteria":"","assigneeName":"","dueAt":"2026-10-09T09:00:00+09:00","priority":0}"#, vec![]).unwrap();
+        let result=validated_analysis(r#"{"classification":"follow_up","confidence":95,"summary":"기존 요청에 결과 공유와 마감 변경이 추가됐어요.","taskTitle":"","actionItems":["점검 결과 문서를 공유한다."],"completionCriteria":"","assigneeName":"","dueAt":"2026-10-09T09:00:00+09:00","priority":0}"#, vec![], &[]).unwrap();
         assert_eq!(
             result.suggested_action_items,
             vec!["점검 결과 문서를 공유한다."]

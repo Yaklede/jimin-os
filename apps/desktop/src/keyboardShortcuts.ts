@@ -1,14 +1,37 @@
-export const shortcutActions = ["ask", "calendar", "scheduled"] as const;
+const requiredShortcutActions = ["ask", "calendar", "scheduled"] as const;
+export const optionalShortcutActions = [
+  "quick",
+  "inbox",
+  "today",
+  "taskEdit",
+  "taskComplete",
+  "homeMode",
+] as const;
+export const shortcutActions = [
+  ...requiredShortcutActions,
+  ...optionalShortcutActions,
+] as const;
 export type ShortcutAction = (typeof shortcutActions)[number];
 export type Shortcut = { code: string; alt: boolean; shift: boolean };
-export type Shortcuts = Record<ShortcutAction, Shortcut>;
+type RequiredShortcutAction = (typeof requiredShortcutActions)[number];
+type OptionalShortcutAction = (typeof optionalShortcutActions)[number];
+export type Shortcuts = Record<RequiredShortcutAction, Shortcut> &
+  Partial<Record<OptionalShortcutAction, Shortcut | null>>;
 const storageKey = "jimin-os.keyboard-shortcuts.v1";
 
 export const defaultShortcuts: Shortcuts = {
   ask: { code: "KeyK", alt: false, shift: false },
   calendar: { code: "Digit1", alt: true, shift: false },
   scheduled: { code: "Digit2", alt: true, shift: false },
+  quick: { code: "KeyK", alt: false, shift: true },
+  homeMode: { code: "Digit3", alt: true, shift: false },
 };
+
+export function optionalShortcut(
+  action: ShortcutAction,
+): action is OptionalShortcutAction {
+  return optionalShortcutActions.some((candidate) => candidate === action);
+}
 
 export function appleKeyboard() {
   return (
@@ -28,8 +51,13 @@ function validShortcut(value: unknown): value is Shortcut {
   );
 }
 
-export const sameShortcut = (a: Shortcut, b: Shortcut) =>
-  a.code === b.code && a.alt === b.alt && a.shift === b.shift;
+export const sameShortcut = (
+  a: Shortcut | null | undefined,
+  b: Shortcut | null | undefined,
+) =>
+  Boolean(
+    a && b && a.code === b.code && a.alt === b.alt && a.shift === b.shift,
+  );
 
 export function reservedShortcut(shortcut: Shortcut) {
   // Do not replace common editing, browser, or operating system shortcuts.
@@ -45,21 +73,35 @@ export function readShortcuts(): Shortcuts {
     const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
     if (
       saved &&
-      shortcutActions.every(
+      requiredShortcutActions.every(
         (action) =>
           validShortcut(saved[action]) && !reservedShortcut(saved[action]),
       ) &&
-      !shortcutActions.some((action, i) =>
-        shortcutActions
+      !requiredShortcutActions.some((action, i) =>
+        requiredShortcutActions
           .slice(i + 1)
           .some((other) => sameShortcut(saved[action], saved[other])),
       )
     ) {
-      return {
+      const result: Shortcuts = {
         ask: saved.ask,
         calendar: saved.calendar,
         scheduled: saved.scheduled,
       };
+      for (const action of optionalShortcutActions) {
+        const binding = Object.hasOwn(saved, action)
+          ? saved[action]
+          : defaultShortcuts[action];
+        if (binding === null) result[action] = null;
+        else if (
+          validShortcut(binding) &&
+          !reservedShortcut(binding) &&
+          !shortcutActions.some((other) => sameShortcut(result[other], binding))
+        ) {
+          result[action] = binding;
+        }
+      }
+      return result;
     }
   } catch {
     // The default bindings still work when local storage is unavailable.

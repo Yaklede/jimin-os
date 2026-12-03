@@ -22,7 +22,7 @@
   padding: 0 6px;
   border-radius: var(--radius-control);
   background: var(--control-contrast);
-  color: var(--text);
+  color: var(--control-contrast-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -83,6 +83,19 @@
   height: 20px;
   color: var(--muted);
   transform: translateY(-50%);
+}
+
+/* The row retains the hit area and DOM focus; the mark draws that focus. */
+.home-inflow-primary
+  .home-inflow-review__queue-item[role="checkbox"]:focus-visible {
+  outline-width: 0;
+}
+
+.home-inflow-review__queue-item[role="checkbox"]:focus-visible
+  .home-inflow-bulk__mark {
+  border-radius: 50%;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .home-inflow[data-bulk-selection] [data-picked="true"] {

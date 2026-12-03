@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
 
 import {
   cancelMeetingRecording,
@@ -52,6 +54,7 @@ import {
 } from "./ContentSkeleton";
 import { MeetingTranscriptPanel } from "./MeetingTranscriptPanel";
 import { applyMeetingTranscriptUpdateToDetail } from "./meetingTranscriptDraft";
+import type { RunWorkFeedback } from "./WorkFeedback";
 
 export {
   groupTranscriptSegments,
@@ -63,6 +66,7 @@ const RECORDER_METER_WEIGHTS = [
 ];
 
 type MeetingsWorkspaceProps = {
+  runFeedback: RunWorkFeedback;
   apiBaseUrl: string;
   accessToken: string;
   workspaces: Workspace[];
@@ -72,6 +76,7 @@ type MeetingsWorkspaceProps = {
 };
 
 export function MeetingsWorkspace({
+  runFeedback,
   apiBaseUrl,
   accessToken,
   workspaces,
@@ -92,11 +97,9 @@ export function MeetingsWorkspace({
   const [bulkApplying, setBulkApplying] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [success, setSuccess] = useState<string>();
   const [mobileListOpen, setMobileListOpen] = useState(false);
   const [transcriptDirty, setTranscriptDirty] = useState(false);
   const meetingListRef = useRef<HTMLDivElement>(null);
-  const successTimerRef = useRef<number | undefined>(undefined);
   const skeletonVisible = useDelayedSkeleton(loading || detailLoading);
 
   const loadList = useCallback(async () => {
@@ -136,13 +139,6 @@ export function MeetingsWorkspace({
   useEffect(() => {
     void loadList();
   }, [loadList]);
-
-  useEffect(
-    () => () => {
-      if (successTimerRef.current) window.clearTimeout(successTimerRef.current);
-    },
-    [],
-  );
 
   useEffect(() => {
     if (!selectedMeetingId) {
@@ -185,7 +181,9 @@ export function MeetingsWorkspace({
     setCreating(true);
     setError(undefined);
     try {
-      const created = await createMeeting(apiBaseUrl, accessToken, input);
+      const created = await runFeedback("meetingCreate", () =>
+        createMeeting(apiBaseUrl, accessToken, input),
+      );
       setMeetings((current) => [created, ...current]);
       setSelectedMeetingId(created.id);
       setShowComposer(false);
@@ -210,12 +208,10 @@ export function MeetingsWorkspace({
     setDecisionBusyId(item.id);
     setError(undefined);
     try {
-      await decideMeetingAction(
-        apiBaseUrl,
-        accessToken,
-        detail.id,
-        item.id,
-        decision,
+      await runFeedback(
+        decision === "approve" ? "meetingApply" : "meetingReject",
+        () =>
+          decideMeetingAction(apiBaseUrl, accessToken, detail.id, item.id, decision),
       );
       await loadDetail(detail.id, true);
     } catch {
@@ -261,11 +257,8 @@ export function MeetingsWorkspace({
     input: MeetingTranscriptUpdateInput,
   ): Promise<MeetingTranscriptUpdateResult> {
     if (!detail) throw new Error("meeting_not_selected");
-    const saved = await updateMeetingTranscript(
-      apiBaseUrl,
-      accessToken,
-      detail.id,
-      input,
+    const saved = await runFeedback("meetingTranscript", () =>
+      updateMeetingTranscript(apiBaseUrl, accessToken, detail.id, input),
     );
     const savedDetail = applyMeetingTranscriptUpdateToDetail(
       detail,
@@ -349,12 +342,8 @@ export function MeetingsWorkspace({
     setSavingItemId(item.id);
     setError(undefined);
     try {
-      await updateMeetingAction(
-        apiBaseUrl,
-        accessToken,
-        detail.id,
-        item,
-        input,
+      await runFeedback("meetingActionSave", () =>
+        updateMeetingAction(apiBaseUrl, accessToken, detail.id, item, input),
       );
       await loadDetail(detail.id, true);
       return true;
@@ -375,15 +364,17 @@ export function MeetingsWorkspace({
     setBulkApplying(true);
     setError(undefined);
     try {
-      for (const item of pending) {
-        await decideMeetingAction(
-          apiBaseUrl,
-          accessToken,
-          detail.id,
-          item.id,
-          "approve",
-        );
-      }
+      await runFeedback("meetingApply", async () => {
+        for (const item of pending) {
+          await decideMeetingAction(
+            apiBaseUrl,
+            accessToken,
+            detail.id,
+            item.id,
+            "approve",
+          );
+        }
+      });
       await loadDetail(detail.id, true);
     } catch {
       setError(copy.meetings.bulkApplyFailed);
@@ -397,9 +388,10 @@ export function MeetingsWorkspace({
     if (!detail) return false;
     setDeleting(true);
     setError(undefined);
-    setSuccess(undefined);
     try {
-      await deleteMeeting(apiBaseUrl, accessToken, detail.id, detail.version);
+      await runFeedback("meetingDelete", () =>
+        deleteMeeting(apiBaseUrl, accessToken, detail.id, detail.version),
+      );
       const deletedIndex = meetings.findIndex(
         (meeting) => meeting.id === detail.id,
       );
@@ -412,14 +404,6 @@ export function MeetingsWorkspace({
       setDetail(undefined);
       setSelectedMeetingId(next?.id);
       setTranscriptDirty(false);
-      setSuccess(copy.meetings.deleteSuccess);
-      if (successTimerRef.current) {
-        window.clearTimeout(successTimerRef.current);
-      }
-      successTimerRef.current = window.setTimeout(
-        () => setSuccess(undefined),
-        5_000,
-      );
       return true;
     } catch {
       await loadDetail(detail.id, true);
@@ -455,12 +439,6 @@ export function MeetingsWorkspace({
           <button type="button" onClick={() => void loadList()}>
             {copy.actions.checkAgain}
           </button>
-        </div>
-      )}
-      {success && (
-        <div className="workspace-notice" data-tone="success" role="status">
-          <Check aria-hidden="true" />
-          <span>{success}</span>
         </div>
       )}
 
@@ -527,7 +505,7 @@ export function MeetingsWorkspace({
         </aside>
 
         <main className="meeting-detail" aria-live="polite">
-          {detailLoading && !detail ? (
+          {detailLoading && detail?.id !== selectedMeetingId ? (
             <MeetingDetailSkeleton visible={skeletonVisible} />
           ) : detail ? (
             <MeetingReview
@@ -1042,6 +1020,7 @@ function MeetingComposer({
               <label>
                 <span>{copy.meetings.nameLabel}</span>
                 <input
+                  aria-label={copy.meetings.nameLabel}
                   value={title}
                   maxLength={200}
                   placeholder={copy.meetings.namePlaceholder}
@@ -1051,6 +1030,7 @@ function MeetingComposer({
               <label>
                 <span>{copy.meetings.purposeLabel}</span>
                 <input
+                  aria-label={copy.meetings.purposeLabel}
                   value={purpose}
                   maxLength={2_000}
                   placeholder={copy.meetings.purposePlaceholder}
@@ -1060,6 +1040,7 @@ function MeetingComposer({
               <label>
                 <span>{copy.meetings.participantsLabel}</span>
                 <input
+                  aria-label={copy.meetings.participantsLabel}
                   value={participants}
                   placeholder={copy.meetings.participantsPlaceholder}
                   onChange={(event) => setParticipants(event.target.value)}
@@ -1069,6 +1050,7 @@ function MeetingComposer({
                 <label>
                   <span>{copy.meetings.workspaceLabel}</span>
                   <select
+                    aria-label={copy.meetings.workspaceLabel}
                     value={selectedWorkspaceId ?? ""}
                     onChange={(event) => {
                       setProjectId("");
@@ -1085,6 +1067,7 @@ function MeetingComposer({
                 <label>
                   <span>{copy.meetings.projectLabel}</span>
                   <select
+                    aria-label={copy.meetings.projectLabel}
                     value={projectId}
                     onChange={(event) => setProjectId(event.target.value)}
                   >
@@ -1100,6 +1083,7 @@ function MeetingComposer({
               <label className="meeting-composer__transcript">
                 <span>{copy.meetings.transcriptLabel}</span>
                 <textarea
+                  aria-label={copy.meetings.transcriptLabel}
                   value={transcript}
                   maxLength={120_000}
                   rows={7}
@@ -1154,6 +1138,7 @@ function MeetingComposer({
                 </span>
                 <textarea
                   autoFocus
+                  aria-label={copy.meetings.notesPadLabel}
                   value={notes}
                   maxLength={40_000}
                   rows={12}
@@ -1387,6 +1372,7 @@ function MeetingReview({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const deleteSafeActionRef = useRef<HTMLButtonElement>(null);
+  const actionSectionRef = useRef<HTMLElement>(null);
   const restoreDeleteTriggerRef = useRef(false);
 
   useEffect(() => {
@@ -1540,6 +1526,18 @@ function MeetingReview({
         </div>
       </header>
 
+      {pendingActionCount > 0 && !confirmingDelete && (
+        <WorkspaceNextAction
+          kind="meeting"
+          icon={ListChecks}
+          reason={nextActionCopy.reviewMeetingActions(pendingActionCount)}
+          detail={visibleActionItems.find((item) => item.status === "suggested")?.title}
+          action={nextActionCopy.openMeetingActions}
+          disabled={bulkApplying || Boolean(busyItemId)}
+          onOpen={() => focusWorkspaceActionTarget(actionSectionRef.current)}
+        />
+      )}
+
       {confirmingDelete && (
         <section
           className="meeting-review__delete-confirmation"
@@ -1640,9 +1638,14 @@ function MeetingReview({
           )}
         </section>
 
-        <section className="meeting-review__section">
+        <section
+          className="meeting-review__section focus-visible-control"
+          ref={actionSectionRef}
+          aria-labelledby="meeting-follow-up-actions"
+          tabIndex={-1}
+        >
           <div className="meetings-section-heading">
-            <h3>
+            <h3 id="meeting-follow-up-actions">
               <ListChecks aria-hidden="true" />
               {copy.meetings.actionsTitle}
             </h3>
@@ -1785,6 +1788,7 @@ function MeetingActionCard({
           <label>
             <span>{copy.meetings.actionTitleLabel}</span>
             <input
+              aria-label={copy.meetings.actionTitleLabel}
               value={title}
               maxLength={200}
               onChange={(event) => setTitle(event.target.value)}
@@ -1793,6 +1797,7 @@ function MeetingActionCard({
           <label>
             <span>{copy.meetings.actionNotesLabel}</span>
             <textarea
+              aria-label={copy.meetings.actionNotesLabel}
               value={notes}
               maxLength={4_000}
               rows={3}
@@ -1803,6 +1808,7 @@ function MeetingActionCard({
             <label>
               <span>{copy.meetings.assigneeLabel}</span>
               <input
+                aria-label={copy.meetings.assigneeLabel}
                 value={assigneeName}
                 maxLength={120}
                 placeholder={copy.meetings.assigneePlaceholder}
@@ -1812,6 +1818,7 @@ function MeetingActionCard({
             <label>
               <span>{copy.meetings.priorityLabel}</span>
               <select
+                aria-label={copy.meetings.priorityLabel}
                 value={priority}
                 onChange={(event) => setPriority(event.target.value)}
               >
@@ -1830,6 +1837,7 @@ function MeetingActionCard({
             <label>
               <span>{copy.meetings.dueAtLabel}</span>
               <input
+                aria-label={copy.meetings.dueAtLabel}
                 type="datetime-local"
                 value={dueAt}
                 onChange={(event) => setDueAt(event.target.value)}
@@ -1840,6 +1848,7 @@ function MeetingActionCard({
               <label>
                 <span>{copy.meetings.startsAtLabel}</span>
                 <input
+                  aria-label={copy.meetings.startsAtLabel}
                   type="datetime-local"
                   value={startsAt}
                   onChange={(event) => setStartsAt(event.target.value)}
@@ -1848,6 +1857,7 @@ function MeetingActionCard({
               <label>
                 <span>{copy.meetings.endsAtLabel}</span>
                 <input
+                  aria-label={copy.meetings.endsAtLabel}
                   type="datetime-local"
                   value={endsAt}
                   onChange={(event) => setEndsAt(event.target.value)}

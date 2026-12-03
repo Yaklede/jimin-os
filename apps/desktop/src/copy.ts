@@ -112,6 +112,7 @@ export const copy = {
     inboxMore: (count: number) => `나머지 ${count}건 보기`,
     inboxLess: "간단히 보기",
     commandPlaceholder: "무엇이든 물어보거나 시켜보세요",
+    compactCommand: "질문",
     commandTitle: "바로 시키기",
     commandDescription:
       "일정 확인부터 일 추가까지 말하듯 적으면 바로 처리해요.",

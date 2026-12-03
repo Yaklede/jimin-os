@@ -444,6 +444,39 @@
   display: flex;
   align-items: center;
 }
+.assistant-mobile-identity__back { display: none; }
+
+/* When the keyboard or a short phone leaves little height, the same back
+   action occupies the avatar's slot instead of an entire additional row. */
+:root[data-mobile-height="compact"] {
+  .assistant-page[data-has-back="true"]:not([data-view="history"]) {
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .assistant-page:not([data-view="history"]) > .assistant-home-navigation { display: none; }
+  .assistant-page[data-has-back="true"]:not([data-view="history"]) > .assistant-inline-alert { grid-row: 1; }
+  .assistant-page[data-has-back="true"]:not([data-view="history"]) > .assistant-workbench { grid-row: 2; }
+  .assistant-mobile-identity:has(.assistant-mobile-identity__back) {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-block: 4px;
+  }
+  .assistant-mobile-identity:has(.assistant-mobile-identity__back) > span[aria-hidden],
+  .assistant-mobile-identity > div:has(select) > strong { display: none; }
+  .assistant-mobile-identity__history { margin-block: 0; }
+  .assistant-mobile-identity .assistant-mobile-identity__back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--text);
+    background: var(--surface);
+  }
+  .assistant-mobile-identity__back:hover { background: var(--surface-hover); }
+}
 
 .work-dialog.conversation-delete-dialog[open] {
   position: fixed;

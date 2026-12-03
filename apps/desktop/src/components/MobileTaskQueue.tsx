@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import {
   Check,
   ChevronDown,
@@ -7,7 +8,9 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import type { ProjectInflowItem } from "../api/googleChat";
-import type { Task } from "../api/planning";
+import type { DeadlineFollowup, DeadlineFollowupActions, Task } from "../api/planning";
+import { DeadlineFollowupEditor, useDeadlineFollowups } from "./DeadlineFollowup";
+import { deadlineFollowupCopy } from "../copy/deadlineFollowup";
 import {
   filterMobileTasks,
   groupMobileTasks,
@@ -16,34 +19,45 @@ import {
   type MobileTaskFilter,
   type MobileTaskGrouping,
 } from "../mobileTaskView";
+import { AssistantLoadingMeter } from "./AssistantActivity";
 import { LinkifiedText } from "./ExternalTextLink";
 import { TaskTicketPrompt } from "./TicketPromptDraft";
 import { workspaceActionCopy as text } from "../copy/workspaceActions";
 import "./homeTaskQueue.css";
 
 type Props = {
+  inlineReport?: boolean;
   sectionRef?: Ref<HTMLElement>;
   todayRequest?: number;
+  onTodayCountChange?(count: number): void;
   tasks: Task[];
+  registeredTasks?: Task[];
+  onRegistrationListed?(id: string): void;
   recentInflow?: readonly ProjectInflowItem[];
   loading?: boolean;
   onLoadAll(): Promise<Task[]>;
+  followups?: DeadlineFollowupActions;
   onComplete(task: Task): Promise<void>;
   onEdit(task: Task): void;
 };
 
 export function MobileTaskQueue({
   sectionRef,
+  inlineReport = false,
   todayRequest = 0,
+  onTodayCountChange,
   tasks,
+  registeredTasks,
+  onRegistrationListed,
   recentInflow,
   loading,
   onLoadAll,
+  followups,
   onComplete,
   onEdit,
 }: Props) {
-  const [filter, setFilter] = useState<MobileTaskFilter>("today");
-  const [grouping, setGrouping] = useState<MobileTaskGrouping>("assignee");
+  const [filter, setFilter] = useState<MobileTaskFilter>("all");
+  const [grouping, setGrouping] = useState<MobileTaskGrouping>("latest");
   const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [fetching, setFetching] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -53,8 +67,14 @@ export function MobileTaskQueue({
   const [workflowFilter, setWorkflowFilter] = useState("all");
   const [now, setNow] = useState(() => new Date());
   const [filtersOpen, setFiltersOpen] = useState(false);
-  useEffect(() => {
+  const checkIns = useDeadlineFollowups(followups);
+  const [openedCheckIn, setOpenedCheckIn] = useState<DeadlineFollowup>();
+  const [onlyCheckIns, setOnlyCheckIns] = useState(false);
+  const [checkInNotice, setCheckInNotice] = useState<{id: string; message: string}>();
+  const checkInById = useMemo(() => new Map(checkIns.items.map((item) => [item.taskId, item])), [checkIns.items]);
+  useLayoutEffect(() => {
     if (todayRequest > 0) {
+      setOnlyCheckIns(false);
       setFilter("today");
       setWorkflowFilter("all");
       setFiltersOpen(false);
@@ -77,6 +97,11 @@ export function MobileTaskQueue({
       if (request !== generation.current) return;
       setAllTasks(next);
       setLoaded(true);
+      for (const registered of registeredTasks ?? []) {
+        if (next.some((task) =>
+          task.id === registered.id && task.version >= registered.version
+        )) onRegistrationListed?.(registered.id);
+      }
       return next;
     } catch {
       if (request === generation.current)
@@ -96,25 +121,41 @@ export function MobileTaskQueue({
     };
   }, []);
   const previousTasks = useRef(tasks);
+  const previousRegistration = useRef(registeredTasks);
   useEffect(() => {
-    if (previousTasks.current !== tasks) {
+    const newRegistration = registeredTasks?.some(({ id }) =>
+      !previousRegistration.current?.some((task) => task.id === id),
+    );
+    previousRegistration.current = registeredTasks;
+    if (previousTasks.current !== tasks || newRegistration) {
       previousTasks.current = tasks;
       void reload();
     }
-  }, [tasks]);
+  }, [registeredTasks, tasks]);
   const merged = useMemo(
-    () => mergeMobileTasks(allTasks, tasks, loaded),
-    [allTasks, tasks, loaded],
+    () => {
+      const snapshot = mergeMobileTasks(allTasks, tasks, loaded);
+      return registeredTasks?.length ? mergeMobileTasks(snapshot, registeredTasks) : snapshot;
+    },
+    [allTasks, tasks, loaded, registeredTasks],
   );
-  const visible = filterMobileTasks(merged, filter, now).filter(
+  useEffect(() => {
+    if (onTodayCountChange && loaded) onTodayCountChange(filterMobileTasks(merged, "today", now).length);
+  }, [merged, now, loaded, onTodayCountChange]);
+  const eligibleTasks = useMemo(() => merged.filter(task => checkInById.get(task.id)?.version === task.version &&
+    task.status === "open" && task.workflowState !== "waiting" && task.dueAt && task.assigneeName), [merged, checkInById]);
+  const checking = onlyCheckIns && eligibleTasks.length > 0;
+  useEffect(() => { if (!eligibleTasks.length) setOnlyCheckIns(false); }, [eligibleTasks.length]);
+  const visible = checking ? filterMobileTasks(eligibleTasks, "all", now, "latest") : filterMobileTasks(merged, filter, now, "latest").filter(
     (task) =>
       workflowFilter === "all" ||
       (task.workflowState ?? "not_started") === workflowFilter,
   );
   const groups = groupMobileTasks(visible, grouping);
+  const filterActive = !checking && (filter !== "all" || workflowFilter !== "all");
   useEffect(() => {
     if (
-      !todayRequest ||
+      inlineReport || !todayRequest ||
       handledTodayRequest.current === todayRequest ||
       filter !== "today" ||
       workflowFilter !== "all" ||
@@ -126,7 +167,7 @@ export function MobileTaskQueue({
       rows.current?.querySelector<HTMLButtonElement>(
         ".mobile-task-row__open",
       ) ?? heading.current;
-    if (!target) return;
+    if (!target || target.closest("[hidden]")) return;
     handledTodayRequest.current = todayRequest;
     target.scrollIntoView({
       block: "center",
@@ -135,7 +176,7 @@ export function MobileTaskQueue({
     });
     target.focus({ preventScroll: true });
   }, [
-    todayRequest,
+    todayRequest, inlineReport,
     filter,
     workflowFilter,
     filtersOpen,
@@ -184,24 +225,18 @@ export function MobileTaskQueue({
       className="mobile-task-queue home-direct-tasks"
       aria-labelledby="mobile-task-queue-title"
     >
+      {inlineReport && (pending || fetching || loading) && <AssistantLoadingMeter label={pending ? mobileText.completing : mobileText.loadingTasks} />}
       <header className="mobile-task-queue__heading">
         <h2 ref={heading} tabIndex={-1} id="mobile-task-queue-title">
           할 일{" "}
           <small>{fetching && !loaded ? "" : `${visible.length}개`}</small>
         </h2>
+        {eligibleTasks.length > 0 && <button className="text-button focus-visible-control deadline-followup-jump" type="button"
+          aria-pressed={checking} onClick={() => setOnlyCheckIns(!checking)}>
+          {deadlineFollowupCopy.show(eligibleTasks.length)}
+        </button>}
       </header>
       <div className="home-direct-tasks__tools">
-        <button
-          className="home-direct-tasks__today focus-visible-control"
-          type="button"
-          aria-pressed={filter === "today" && workflowFilter === "all"}
-          onClick={() => {
-            setFilter("today");
-            setWorkflowFilter("all");
-          }}
-        >
-          오늘
-        </button>
         <div
           className="mobile-task-queue__grouping"
           role="group"
@@ -209,6 +244,7 @@ export function MobileTaskQueue({
         >
           {(
             [
+              ["latest", text.taskNewestFirst],
               ["assignee", "담당자별"],
               ["date", "일자별"],
             ] as const
@@ -224,20 +260,34 @@ export function MobileTaskQueue({
             </button>
           ))}
         </div>
-        <button
-          className="home-direct-tasks__filters focus-visible-control"
-          type="button"
-          aria-expanded={filtersOpen}
-          aria-controls="home-task-filter-controls"
-          data-filter-active={filter !== "today" || workflowFilter !== "all"}
-          onClick={() => setFiltersOpen((current) => !current)}
-        >
-          <SlidersHorizontal aria-hidden="true" />
-          {text.taskFilters}
-          {(filter !== "today" || workflowFilter !== "all") && (
-            <span className="sr-only">{text.taskFilterActive}</span>
-          )}
-        </button>
+        <div className="home-direct-tasks__scope-tools">
+          <button
+            className="home-direct-tasks__today focus-visible-control"
+            type="button"
+            aria-pressed={!checking && filter === "today" && workflowFilter === "all"}
+            onClick={() => {
+              setOnlyCheckIns(false);
+              setFilter("today");
+              setWorkflowFilter("all");
+            }}
+          >
+            오늘
+          </button>
+          <button
+            className="home-direct-tasks__filters focus-visible-control"
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="home-task-filter-controls"
+            data-filter-active={filterActive}
+            onClick={() => setFiltersOpen((current) => !current)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {text.taskFilters}
+            {filterActive && (
+              <span className="sr-only">{text.taskFilterActive}</span>
+            )}
+          </button>
+        </div>
       </div>
       <div
         className="home-direct-tasks__filter-body"
@@ -261,7 +311,7 @@ export function MobileTaskQueue({
               type="button"
               key={value}
               aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
+              onClick={() => { setOnlyCheckIns(false); setFilter(value); }}
             >
               {label}{" "}
               <span>
@@ -275,7 +325,7 @@ export function MobileTaskQueue({
           <select
             aria-label="진행 상태"
             value={workflowFilter}
-            onChange={(event) => setWorkflowFilter(event.target.value)}
+            onChange={(event) => { setOnlyCheckIns(false); setWorkflowFilter(event.target.value); }}
           >
             <option value="all">모든 상태</option>
             <option value="not_started">진행 전</option>
@@ -287,16 +337,17 @@ export function MobileTaskQueue({
           type="button"
           className="text-button focus-visible-control"
           disabled={fetching}
-          onClick={() => void reload()}
+          onClick={() => { void reload(); void checkIns.refresh(); }}
         >
           <RefreshCw className={fetching ? "spin" : ""} aria-hidden="true" />{" "}
           다시 불러오기
         </button>
+        {checkIns.unavailable && <p role="status">{deadlineFollowupCopy.loadProblem}</p>}
       </div>
       <p className="sr-only" role="status">
         {fetching || loading
           ? "일감을 확인하고 있어요."
-          : `${visible.length}개 · ${filter === "today" ? "오늘 마감인 일" : filter === "overdue" ? "마감 시각이 지난 일" : "완료하지 않은 모든 일"}`}
+          : `${visible.length}개 · ${checking ? deadlineFollowupCopy.title : filter === "today" ? "오늘 마감인 일" : filter === "overdue" ? "마감 시각이 지난 일" : "완료하지 않은 모든 일"}`}
       </p>
       {error && (
         <p className="inline-alert" role="alert">
@@ -312,7 +363,7 @@ export function MobileTaskQueue({
           )}
         </p>
       )}
-      {(filter !== "today" || workflowFilter !== "all") && (
+      {filterActive && (
         <p className="home-direct-tasks__active-scope">
           {text.taskFilterLabel(
             [
@@ -336,24 +387,61 @@ export function MobileTaskQueue({
       )}
       <div className="home-direct-tasks__groups" ref={rows}>
         {groups.map(([label, items]) => (
-          <section className="mobile-task-group" key={label} aria-label={label}>
-            <h3>
-              {grouping === "date" && label !== "기한 없음"
-                ? new Intl.DateTimeFormat("ko-KR", {
-                    timeZone: "Asia/Seoul",
-                    month: "long",
-                    day: "numeric",
-                    weekday: "short",
-                  }).format(new Date(`${label}T00:00:00+09:00`))
-                : label}
-              <span>{items.length}개</span>
-            </h3>
+          <section className="mobile-task-group" key={label} aria-label={label || undefined}>
+            {label && (
+              <h3>
+                {grouping === "date" && label !== "기한 없음"
+                  ? new Intl.DateTimeFormat("ko-KR", {
+                      timeZone: "Asia/Seoul",
+                      month: "long",
+                      day: "numeric",
+                      weekday: "short",
+                    }).format(new Date(`${label}T00:00:00+09:00`))
+                  : label}
+                <span>{items.length}개</span>
+              </h3>
+            )}
             <ul>
               {items.map((task) => {
                 const shared = taskAssignees(task.assigneeName).length > 1;
+                const candidate = checkInById.get(task.id);
+                const checkIn = candidate?.version === task.version && task.status === "open" && task.workflowState !== "waiting" && task.dueAt && task.assigneeName ? candidate : undefined;
+                const rowId = `mobile-task-${encodeURIComponent(label)}-${task.id}`;
+                const editorItem = openedCheckIn?.taskId === task.id ? openedCheckIn : checkIn;
                 return (
                   <li key={task.id}>
-                    <div className="mobile-task-row">
+                    <div
+                      className="mobile-task-row"
+                      onKeyDown={(event) => {
+                        if (
+                          event.isDefaultPrevented() ||
+                          event.nativeEvent.isComposing ||
+                          event.altKey ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey
+                        ) {
+                          return;
+                        }
+                        const from = event.target;
+                        if (!(from instanceof HTMLButtonElement)) return;
+                        const nextSelector =
+                          event.key === "ArrowRight" &&
+                          from.matches(".mobile-task-row__complete")
+                            ? ".mobile-task-row__open"
+                            : event.key === "ArrowLeft" &&
+                                from.matches(".mobile-task-row__open")
+                              ? ".mobile-task-row__complete"
+                              : null;
+                        if (!nextSelector) return;
+                        const next = event.currentTarget.querySelector<HTMLButtonElement>(
+                          nextSelector,
+                        );
+                        if (!next || next.disabled) return;
+                        event.preventDefault();
+                        next.focus();
+                      }}
+                    >
                       <button
                         type="button"
                         className="mobile-task-row__complete focus-visible-control"
@@ -377,21 +465,24 @@ export function MobileTaskQueue({
                         className="mobile-task-row__open focus-visible-control"
                         aria-expanded={expanded === `${label}:${task.id}`}
                         aria-controls={`mobile-task-${encodeURIComponent(label)}-${task.id}`}
-                        onClick={() =>
+                        onClick={() => {
+                          setOpenedCheckIn(checkIn);
                           setExpanded(
                             expanded === `${label}:${task.id}`
                               ? undefined
                               : `${label}:${task.id}`,
-                          )
-                        }
+                          );
+                        }}
                       >
                         <strong>{task.title}</strong>
                         <span>
                           {workflowLabel(task)} ·{" "}
-                          {grouping === "date"
-                            ? task.assigneeName || "담당자 미정"
-                            : dueLabel(task.dueAt)}
+                          {grouping !== "assignee" &&
+                            (task.assigneeName || "담당자 미정")}
+                          {grouping === "latest" && " · "}
+                          {grouping !== "date" && dueLabel(task.dueAt)}
                           {task.parentTaskId ? " · 하위 일감" : ""}
+                          {checkIn && <span className="deadline-followup-hint"> · {deadlineFollowupCopy.title}</span>}
                           {shared && (
                             <span className="home-direct-tasks__shared">
                               {text.sharedTask}
@@ -412,6 +503,22 @@ export function MobileTaskQueue({
                           {dueLabel(task.dueAt)}
                         </p>
                         {shared && <p>{text.sharedTaskHint}</p>}
+                        {editorItem && followups && <DeadlineFollowupEditor
+                          key={editorItem.assignmentId + ":" + editorItem.version}
+                          current={checkIn?.version === editorItem.version && checkIn?.assignmentId === editorItem.assignmentId}
+                          item={editorItem} task={task} actions={followups}
+                          onFinish={(message) => {
+                            if (!mounted.current) return;
+                            const detail = document.getElementById(rowId);
+                            if (detail && (detail.contains(document.activeElement) || document.activeElement === document.body)) {
+                              detail.previousElementSibling?.querySelector<HTMLButtonElement>(".mobile-task-row__open")?.focus({preventScroll:true});
+                            }
+                            checkIns.withdraw(task.id);
+                            setOpenedCheckIn((previous) => previous?.taskId === task.id ? undefined : previous);
+                            setCheckInNotice({id:task.id, message});
+                            void checkIns.refresh();
+                          }} />}
+                        {checkInNotice?.id === task.id && <p role="status">{checkInNotice.message}</p>}
                         {task.workflowState === "waiting" &&
                           task.waitingReason && (
                             <p className="home-direct-tasks__waiting">

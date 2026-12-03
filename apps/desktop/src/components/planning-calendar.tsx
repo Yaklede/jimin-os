@@ -8,6 +8,7 @@ import {
 import type { ScheduleEntry, Task, PlanningSnapshot } from "../api/planning";
 import { copy } from "../copy";
 import {
+  monthCalendarFocusIndex,
   planningCalendarDays,
   samePlanningDay,
   scheduleOverlapsPlanningDay,
@@ -71,36 +72,22 @@ export function PlanningCalendar({
   const inRange = (date: Date) => date >= range.from && date < range.to;
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[
-      event.key
-    ];
-    const target =
-      event.key === "Home"
-        ? index - (index % 7)
-        : event.key === "End"
-          ? index + 6 - (index % 7)
-          : offset !== undefined
-            ? index + offset
-            : undefined;
-    if (target === undefined) return;
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) return;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))
+      return;
+    // The grid owns these keys even at its edges; Tab still leaves the grid.
     event.preventDefault();
-    const direction =
-      event.key === "Home"
-        ? 1
-        : event.key === "End"
-          ? -1
-          : target >= index
-            ? 1
-            : -1;
-    let candidate = target;
-    while (
-      candidate >= 0 &&
-      candidate < days.length &&
-      !inRange(days[candidate])
-    )
-      candidate += direction;
-    if (candidate >= 0 && candidate < days.length)
-      buttons.current[candidate]?.focus();
+    const target = monthCalendarFocusIndex(index, event.key, days.map(inRange));
+    if (target === undefined) return;
+    const button = buttons.current[target];
+    if (!button || button.disabled) return;
+    button.focus();
   }
 
   if (range.mode === "week")

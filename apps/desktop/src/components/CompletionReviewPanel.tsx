@@ -1,3 +1,5 @@
+import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
+import { AssistantLoadingMeter } from "./AssistantActivity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCheck,
@@ -14,11 +16,14 @@ import {
 } from "../api/completionReviews";
 import { PlanningRequestError } from "../api/planning";
 import { completionReviewCopy as c } from "../copy/completionReviews";
+import type { RunWorkFeedback } from "./WorkFeedback";
 import "./completionReviews.css";
 
 interface Props {
+  inlineReport?: boolean;
   baseUrl: string;
   authenticate<T>(request: (token: string) => Promise<T>): Promise<T>;
+  runFeedback: RunWorkFeedback;
   onChanged(approved: boolean): void | Promise<void>;
   onPendingCountChange?(label: string | undefined): void;
   highlightedId?: string;
@@ -74,8 +79,10 @@ export function sameReviewVersion(a: CompletionReview, b: CompletionReview) {
 export function CompletionReviewPanel({
   baseUrl,
   authenticate,
+  runFeedback,
   onChanged,
   onPendingCountChange,
+  inlineReport = false,
   highlightedId,
 }: Props) {
   const [items, setItems] = useState<CompletionReview[]>([]);
@@ -86,6 +93,7 @@ export function CompletionReviewPanel({
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [selected, setSelected] = useState<CompletionReview[]>([]);
   const [batch, setBatch] = useState<{ done: number; total: number }>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -123,6 +131,7 @@ export function CompletionReviewPanel({
   const load = useCallback(
     async (before?: string) => {
       const epoch = ++generation.current;
+      setFetching(true);
       try {
         const page = await authenticate((token) =>
           completionReviewRequest<CompletionReviewPage>(
@@ -145,7 +154,7 @@ export function CompletionReviewPanel({
       } catch {
         if (epoch === generation.current) setError(c.failed);
       } finally {
-        if (epoch === generation.current) setLoaded(true);
+        if (epoch === generation.current) { setLoaded(true); setFetching(false); }
       }
     },
     [authenticate, baseUrl],
@@ -210,10 +219,11 @@ export function CompletionReviewPanel({
     setError(undefined);
     setNotice("");
     try {
-      await submitDecision(review, approve, note);
+      await runFeedback(approve ? "reviewApprove" : "reviewReject", () =>
+        submitDecision(review, approve, note),
+      );
       forgetDecisions(new Set([review.id]));
       if (cursor && items.length === 1) await load();
-      setNotice(approve ? c.approved : c.rejected);
       await onChanged(approve);
     } catch (e) {
       if (e instanceof PlanningRequestError && e.code === "conflict") {
@@ -244,24 +254,33 @@ export function CompletionReviewPanel({
     setSelected(targets);
     setBatch({ done: 0, total: targets.length });
     try {
-      // Each report retains its own task/review versions and normal decision side effects.
-      for (const [index, review] of targets.entries()) {
-        try {
-          await submitDecision(review, true, "");
-          approved.add(review.id);
-        } catch (failure) {
-          if (
-            failure instanceof PlanningRequestError &&
-            failure.code === "conflict"
-          ) {
-            conflict = true;
+      await runFeedback(
+        "reviewBatch",
+        async () => {
+          // Each report retains its own task/review versions and side effects.
+          for (const [index, review] of targets.entries()) {
+            try {
+              await submitDecision(review, true, "");
+              approved.add(review.id);
+            } catch (failure) {
+              if (
+                failure instanceof PlanningRequestError &&
+                failure.code === "conflict"
+              ) {
+                conflict = true;
+              }
+            }
+            setBatch({ done: index + 1, total: targets.length });
           }
-        }
-        setBatch({ done: index + 1, total: targets.length });
-      }
+          return approved.size;
+        },
+        (count) => count === targets.length,
+      );
       forgetDecisions(approved);
       if (conflict || (cursor && approved.size === items.length)) await load();
-      setNotice(c.batchResult(approved.size, targets.length - approved.size));
+      if (approved.size !== targets.length) {
+        setNotice(c.batchResult(approved.size, targets.length - approved.size));
+      }
       if (approved.size) {
         try {
           await onChanged(true);
@@ -289,8 +308,7 @@ export function CompletionReviewPanel({
         <div>
           <h2 ref={heading} tabIndex={-1}>
             <CheckCheck size={20} aria-hidden="true" />
-            {c.title}{" "}
-            {pendingCountLabel && <span>{pendingCountLabel}개</span>}
+            {c.title} {pendingCountLabel && <span>{pendingCountLabel}개</span>}
           </h2>
           <p>{c.help}</p>
         </div>
@@ -310,7 +328,8 @@ export function CompletionReviewPanel({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {!loaded && !error && <p role="status">{c.loading}</p>}
+      {inlineReport && (working || fetching || loadingMore) && <AssistantLoadingMeter label={working ? mobileText.savingReview : c.loading} />}
+      {!inlineReport && !loaded && !error && <p role="status">{c.loading}</p>}
       {loaded && !pendingCountLabel && !error && <p>{c.empty}</p>}
       {items.length > 0 && (
         <div className="completion-reviews__selection">

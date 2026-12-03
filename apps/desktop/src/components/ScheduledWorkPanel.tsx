@@ -35,6 +35,7 @@ import {
   type ScheduledWorkRunPage,
 } from "../api/scheduledWork";
 import { scheduledWorkCopy as c } from "../copy/scheduledWork";
+import { mobileAssistantHomeCopy } from "../copy/mobileAssistantHome";
 import { copy } from "../copy";
 import { scheduledChatCopy as chatCopy } from "../copy/scheduledChat";
 import { workspaceActionCopy } from "../copy/workspaceActions";
@@ -45,13 +46,18 @@ import {
   scheduledWorkCloseAction,
 } from "../scheduledWorkState";
 import { ScheduledWorkCloseConfirmation } from "./ScheduledWorkCloseConfirmation";
+import type { RunWorkFeedback } from "./WorkFeedback";
+import { AssistantLoadingMeter } from "./AssistantActivity";
 import "./scheduledWork.css";
 
 interface Props {
+  inlineReport?: boolean;
+  inlineActive?: boolean;
   onOpenRequestHandled?(id: number): void;
   openRequest?: number;
   baseUrl: string;
   authenticate<T>(request: (token: string) => Promise<T>): Promise<T>;
+  runFeedback: RunWorkFeedback;
   workspaceId?: string;
   projectId?: string;
 }
@@ -106,10 +112,13 @@ function errorCopy(error: unknown) {
 }
 
 export function ScheduledWorkPanel({
+  inlineReport = false,
+  inlineActive = false,
   openRequest,
   onOpenRequestHandled,
   baseUrl,
   authenticate,
+  runFeedback,
   workspaceId,
   projectId,
 }: Props) {
@@ -122,6 +131,8 @@ export function ScheduledWorkPanel({
     nextCursor: null,
   });
   const [open, setOpen] = useState(false);
+  const [fetchState, setFetchState] = useState<"loading" | "ready" | "error">("loading");
+  const [refreshError, setRefreshError] = useState("");
   const [tab, setTab] = useState<"list" | "history">("list");
   const [editing, setEditing] = useState<ScheduledWork>();
   const [definition, setDefinition] = useState<ScheduledWorkDefinition>();
@@ -137,7 +148,6 @@ export function ScheduledWorkPanel({
   const [initialKey, setInitialKey] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [confirm, setConfirm] = useState<
     "close" | "list" | "delete" | "run" | undefined
   >();
@@ -174,10 +184,12 @@ export function ScheduledWorkPanel({
       ]);
       if (version !== generation.current) return;
       setItems(list.items);
+      setFetchState("ready");
+      setRefreshError("");
       setWorkspaces(spaces);
       setRuns((current) => mergeScheduledRuns(current, history));
     } catch (failure) {
-      if (version === generation.current) setError(errorCopy(failure));
+      if (version === generation.current) { setFetchState("error"); setRefreshError(errorCopy(failure)); }
     }
   }, [request, authenticate, baseUrl]);
   useEffect(() => {
@@ -331,7 +343,6 @@ export function ScheduledWorkPanel({
     setPreview(undefined);
     setPreviewKey("");
     setError("");
-    setNotice("");
     setTab("list");
     newId.current = createUuidV7();
   }
@@ -339,13 +350,11 @@ export function ScheduledWorkPanel({
     setDefinition((old) => (old ? { ...old, ...patch } : old));
     setPreview(undefined);
     setPreviewKey("");
-    setNotice("");
   }
   async function perform(label: string, operation: () => Promise<void>) {
     if (busy) return;
     setBusy(label);
     setError("");
-    setNotice("");
     try {
       await operation();
     } catch (failure) {
@@ -357,14 +366,17 @@ export function ScheduledWorkPanel({
   async function save(enabled: boolean) {
     if (!definition) return;
     await perform("save", async () => {
-      await request(
-        `/${editing?.id ?? newId.current}`,
-        { definition, enabled, expectedVersion: editing?.version ?? null },
-        "PUT",
+      await runFeedback(
+        enabled && !editing?.enabled ? "scheduledStart" : "scheduledSave",
+        () =>
+          request(
+            `/${editing?.id ?? newId.current}`,
+            { definition, enabled, expectedVersion: editing?.version ?? null },
+            "PUT",
+          ),
       );
       setDefinition(undefined);
       setEditing(undefined);
-      setNotice(c.saved);
       await reload();
     });
   }
@@ -376,19 +388,26 @@ export function ScheduledWorkPanel({
     await perform(item.id, async () => {
       const key = runKeys.current.get(item.id) ?? createUuidV7();
       if (kind === "run_now") runKeys.current.set(item.id, key);
-      await request(
-        `/${item.id}/actions`,
-        {
-          kind,
-          expectedVersion: item.version,
-          requestId: kind === "run_now" ? key : null,
-          allowHoliday,
-        },
-        "POST",
+      const actionFeedback = {
+        run_now: "scheduledRun",
+        skip_once: "scheduledSkip",
+        pause: "scheduledPause",
+        delete: "scheduledDelete",
+      } as const;
+      await runFeedback(actionFeedback[kind], () =>
+        request(
+          `/${item.id}/actions`,
+          {
+            kind,
+            expectedVersion: item.version,
+            requestId: kind === "run_now" ? key : null,
+            allowHoliday,
+          },
+          "POST",
+        ),
       );
       if (kind === "run_now") runKeys.current.delete(item.id);
       setConfirm(undefined);
-      setNotice(kind === "run_now" ? c.queued : c.changed);
       if (kind === "run_now") setTab("history");
       await reload();
     });
@@ -408,6 +427,16 @@ export function ScheduledWorkPanel({
       void reload();
     }
   }, [openRequest, reload, onOpenRequestHandled]);
+  useEffect(() => {
+    if (!inlineActive || (!definition && !confirm)) return;
+    return registerMobileBackHandler(() => {
+      if (busy) return true;
+      if (confirm) setConfirm(undefined);
+      else if (definition && JSON.stringify(definition) !== initialKey) setConfirm("list");
+      else { setDefinition(undefined); setEditing(undefined); }
+      return true;
+    }, 45);
+  }, [inlineActive, definition, confirm, busy, initialKey]);
   const latestFailure = latestScheduledFailure(
     runs,
     scoped.map((item) => item.id),
@@ -423,62 +452,10 @@ export function ScheduledWorkPanel({
   const names =
     webhooks.find((h) => h.id === definition?.webhookId)?.mentionDirectory
       .users ?? {};
-  return (
-    <>
-      <button
-        type="button"
-        className="scheduled-summary focus-visible-control"
-        onClick={() => {
-          setOpen(true);
-          setDefinition(undefined);
-          setConfirm(undefined);
-          void reload();
-        }}
-      >
-        <CalendarClock aria-hidden="true" />
-        <span>
-          <strong>
-            {c.title}
-            {active.length > 0
-              ? ` · ${copy.home.scheduledEnabledCount(active.length)}`
-              : ""}
-          </strong>
-          <small>
-            {latestFailure
-              ? "확인할 실행 결과가 있어요."
-              : active[0]
-                ? `다음 실행 ${date(active[0].nextRunAt)}`
-                : c.description}
-          </small>
-        </span>
-        <ChevronRight aria-hidden="true" />
-      </button>
-      <dialog
-        ref={dialog}
-        className="scheduled-dialog work-dialog work-dialog--scheduled"
-        aria-labelledby="scheduled-title"
-        aria-busy={!!busy}
-        onCancel={(event) => {
-          event.preventDefault();
-          close();
-        }}
-      >
-        <header className="scheduled-heading work-dialog__header">
-          <div>
-            <h2 id="scheduled-title">{c.title}</h2>
-            <p>{c.description}</p>
-          </div>
-          <button
-            type="button"
-            className="scheduled-icon"
-            aria-label="예약 업무 닫기"
-            disabled={!!busy}
-            onClick={close}
-          >
-            <X />
-          </button>
-        </header>
+  const content = <>
         <div className="work-dialog__body">
+          {inlineReport && (fetchState === "loading" || busy) && <AssistantLoadingMeter label={busy && busy !== "reload" && busy !== "history" ? mobileAssistantHomeCopy.reflecting : mobileAssistantHomeCopy.reading} />}
+          {refreshError && <p className="inline-alert" role="alert">{refreshError} <button type="button" disabled={!!busy} onClick={() => void perform("reload", reload)}>{mobileAssistantHomeCopy.reload}</button></p>}
           {!definition && (
             <div className="scheduled-toolbar">
               <div className="scheduled-tabs">
@@ -522,11 +499,6 @@ export function ScheduledWorkPanel({
               role="alert"
             >
               {error}
-            </p>
-          )}
-          {notice && (
-            <p className="scheduled-notice" role="status">
-              {notice}
             </p>
           )}
           <ScheduledWorkCloseConfirmation
@@ -598,7 +570,7 @@ export function ScheduledWorkPanel({
                   저녁 브리핑 만들기
                 </button>
               </div>
-              {!scoped.length && <p className="scheduled-empty">{c.empty}</p>}
+              {fetchState === "ready" && !scoped.length && <p className="scheduled-empty">{c.empty}</p>}
               {scoped.map((item) => (
                 <article className="scheduled-rule" key={item.id}>
                   <div>
@@ -1323,6 +1295,63 @@ export function ScheduledWorkPanel({
             )}
           </footer>
         )}
+  </>;
+  if (inlineReport) return <section className="scheduled-inline-report" aria-label={c.title}>{content}</section>;
+  return (
+    <>
+      <button
+        type="button"
+        className="scheduled-summary focus-visible-control"
+        onClick={() => {
+          setOpen(true);
+          setDefinition(undefined);
+          setConfirm(undefined);
+          void reload();
+        }}
+      >
+        <CalendarClock aria-hidden="true" />
+        <span>
+          <strong>
+            {c.title}
+            <span className="scheduled-summary__assistant-verb"> {mobileAssistantHomeCopy.action.scheduled}</span>
+            {active.length > 0 && <span className="scheduled-summary__count">{` · ${copy.home.scheduledEnabledCount(active.length)}`}</span>}
+          </strong>
+          <small>
+            {latestFailure
+              ? "확인할 실행 결과가 있어요."
+              : active[0]
+                ? `다음 실행 ${date(active[0].nextRunAt)}`
+                : c.description}
+          </small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+      <dialog
+        ref={dialog}
+        className="scheduled-dialog work-dialog work-dialog--scheduled"
+        aria-labelledby="scheduled-title"
+        aria-busy={!!busy}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}
+      >
+        <header className="scheduled-heading work-dialog__header">
+          <div>
+            <h2 id="scheduled-title">{c.title}</h2>
+            <p>{c.description}</p>
+          </div>
+          <button
+            type="button"
+            className="scheduled-icon"
+            aria-label="예약 업무 닫기"
+            disabled={!!busy}
+            onClick={close}
+          >
+            <X />
+          </button>
+        </header>
+        {content}
       </dialog>
     </>
   );

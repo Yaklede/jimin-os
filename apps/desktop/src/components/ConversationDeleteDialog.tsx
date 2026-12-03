@@ -98,7 +98,7 @@ export function ConversationDeleteDialog({
             </p>
           )}
         </div>
-        <footer className="work-dialog__footer">
+        <footer className="work-dialog__footer dialog-action-pair">
           <button
             type="button"
             ref={cancel}

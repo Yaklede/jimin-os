@@ -2829,7 +2829,7 @@ async fn insert_promoted_task(
             status, priority, due_at, work_kind
          ) VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, $8, $9)
          RETURNING id, project_id, title, notes, assignee_name,
-            status, priority, due_at, completed_at, work_kind, workflow_state, waiting_reason, version",
+            status, priority, due_at, completed_at, work_kind, workflow_state, waiting_reason, created_at, version",
     )
     .bind(command.task_id)
     .bind(command.user_id)
@@ -3058,6 +3058,7 @@ struct PromotedTaskRow {
     work_kind: String,
     workflow_state: String,
     waiting_reason: Option<String>,
+    created_at: OffsetDateTime,
     version: i64,
 }
 
@@ -3081,6 +3082,7 @@ impl PromotedTaskRow {
             completion_note: None,
             workflow_state: self.workflow_state,
             waiting_reason: self.waiting_reason,
+            created_at: self.created_at,
             version: self.version,
         })
     }
