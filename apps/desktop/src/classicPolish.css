@@ -61,6 +61,10 @@ body {
 .project-goals-drawer > summary:is(:hover, :focus-visible) {
   background: var(--surface-hover);
 }
+.project-goals-drawer[open] .goals-panel {
+  margin: 0;
+  padding: 4px 16px 16px 14px;
+}
 
 /* Meetings: with nothing recorded yet, one empty state across the page instead of two. */
 .meetings-layout[data-empty="true"] {
@@ -251,6 +255,10 @@ body {
     padding-inline: 10px;
     font-size: 13px;
   }
+  /* The two-column grouping was drawn for a full-width pane; in the rail each person or day gets the whole width. */
+  .home-page--classic .home-board__rail .home-direct-tasks__groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .home-board__rail .home-delivery-attention {
   width: 100%;
@@ -265,23 +273,34 @@ body {
 .home-board__rail .home-delivery-attention > svg:first-child { color: var(--warning); }
 .home-board__rail .home-delivery-attention > svg:last-child { margin-inline-start: auto; }
 
-/* ── Calendar: on a wide window the month and the chosen day read side by side. ── */
-@media (min-width: 1200px) {
-  .planning-page:has(> .planning-calendar) {
+/* ── Calendar: on a wide window the month and the chosen day read side by side. ──
+   Month view only: the week view needs all seven columns at full width. From 1400px so day cells keep about 100px for their entries. */
+@media (min-width: 1400px) {
+  .planning-page:has(> .planning-calendar:not(.planning-week)) {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
     grid-template-rows: auto auto auto auto auto 1fr auto;
     column-gap: 24px;
     row-gap: 16px;
     align-items: start;
   }
-  .planning-page:has(> .planning-calendar) > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
     grid-column: 1 / -1;
   }
-  .planning-page:has(> .planning-calendar) > .planning-calendar { grid-column: 1; grid-row: 3 / span 4; }
-  .planning-page:has(> .planning-calendar) > .planning-selected-date { grid-column: 2; grid-row: 3; margin: 0; }
-  .planning-page:has(> .planning-calendar) > .planning-tasks { grid-column: 2; grid-row: 4; }
-  .planning-page:has(> .planning-calendar) > .planning-schedule { grid-column: 2; grid-row: 5; }
-  .planning-page:has(> .planning-calendar) > .planning-archive-grid { grid-row: 7; margin-block-start: 16px; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-calendar { grid-column: 1; grid-row: 3 / span 4; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-selected-date { grid-column: 2; grid-row: 3; margin: 0; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks { grid-column: 2; grid-row: 4; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-schedule { grid-column: 2; grid-row: 5; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-archive-grid { grid-row: 7; margin-block-start: 16px; }
+  /* In the rail a task's due label goes under its title, as on a phone, so the title and notes keep the width. */
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list li {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto;
+    column-gap: 6px;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list__complete { grid-row: 1 / 3; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list li > div:not(.task-selection-control) { grid-column: 2; grid-row: 1; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list time { grid-column: 2; grid-row: 2; justify-self: start; margin: 2px 0 0; }
+  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-row-edit { grid-column: 3; grid-row: 1 / 3; }
 }
 
 /* Calendar days: quiet when empty, a surface when something is planned, a ring for today. */
@@ -352,6 +371,7 @@ body {
   .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__period { grid-area: period; color: var(--muted); font-size: 13px; }
   .projects-page--work-first[data-project-selected="false"] .project-weekly-overview--disclosure > summary > svg { grid-area: arrow; }
   .projects-page--work-first[data-project-selected="false"] .project-weekly-overview .project-weekly-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__projects { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Settings: long rows read better at a measured width. ── */

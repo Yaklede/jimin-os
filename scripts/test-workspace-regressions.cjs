@@ -1244,6 +1244,34 @@ test("late-company-directory-does-not-overwrite-personal", async (page) => {
   assert.equal(await page.locator(".project-list > li").count(), 0);
 }, { review: "project-parity" });
 
+// Panels placed in a side rail on wide windows must lay out for the rail's width, in every view they offer.
+test("wide-rails-keep-every-view-readable", async (page) => {
+  const tasks = page.locator(".home-board__rail .home-direct-tasks");
+  await tasks.waitFor();
+  for (const view of ["담당자별", "일자별"]) {
+    await tasks.getByRole("button", { name: view, exact: true }).click();
+    const widths = await tasks.locator(".mobile-task-group").evaluateAll(groups => groups.map(g => g.getBoundingClientRect().width));
+    assert(widths.length > 1, `${view}: groups shown`);
+    assert(Math.min(...widths) >= 300, `${view}: each group keeps the rail's width (${widths.map(Math.round)})`);
+  }
+  await button(page, "일정").click();
+  await page.locator(".planning-page [class*=range-tabs] button").nth(1).click();
+  const week = page.locator(".planning-week__scroll");
+  await week.waitFor();
+  assert(await week.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the week view shows all seven days without scrolling");
+  await button(page, "프로젝트").click();
+  await page.locator(".project-weekly-overview--disclosure > summary").click();
+  const name = page.locator(".project-weekly-overview__projects button strong").first();
+  await name.waitFor();
+  assert((await name.boundingBox()).width >= 80, "the project name stays readable in the weekly report");
+  await page.locator(".project-goals-drawer > summary").click();
+  const offsets = await page.locator(".project-goals-drawer").evaluate(drawer => {
+    const left = el => el.getBoundingClientRect().left;
+    return [left(drawer.querySelector("summary strong")), left(drawer.querySelector(".goals-panel h2, .goals-panel h3"))];
+  });
+  assert(Math.abs(offsets[0] - offsets[1]) <= 2, `goal content lines up with its summary (${offsets})`);
+}, {}, { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+
 async function run() {
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
