@@ -1346,6 +1346,29 @@ test("phone-touch-targets-reach-44px", async (page) => {
   assert.deepEqual(small, [], "no target below 44px");
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
+// Phone AI home: the new-request chip opens the whole list, the chip row folds while scrolling
+// down and returns on the way up, and the conversation button says what it opens.
+test("phone-home-list-and-folding-chips", async (page) => {
+  await page.getByRole("button", { name: "대화 목록" }).getByText("대화", { exact: true }).waitFor();
+  await page.locator("#mobile-assistant-new").tap();
+  const rows = page.locator(".home-inflow-review__queue-item:visible");
+  await rows.nth(2).waitFor();
+  const bar = page.locator(".home-focus-bar");
+  const feed = page.locator(".mobile-report-body:visible");
+  // Touch scrolling moves a few pixels per frame.
+  const scrollBy = (step, frames) => feed.evaluate(async (el, [step, frames]) => {
+    for (let i = 0; i < frames; i++) {
+      el.scrollTop += step;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  }, [step, frames]);
+  await scrollBy(4, 20);
+  await page.waitForTimeout(450);
+  assert(!(await bar.isVisible()), `the chip row folds while scrolling down (${await feed.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight, document.querySelector(".home-page").dataset.chipsTucked])})`);
+  await scrollBy(-4, 20);
+  await bar.waitFor();
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+
 // On a wide window the to-do list sits below the requests, not beside them, and every view stays readable.
 test("wide-rails-keep-every-view-readable", async (page) => {
   const tasks = page.locator(".home-board__rail .home-direct-tasks");

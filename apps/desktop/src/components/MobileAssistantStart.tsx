@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarClock, CheckCheck, Inbox, ListTodo, AlignLeft } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CheckCheck, Inbox, ListTodo, MessagesSquare } from "lucide-react";
 import { useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { mobileAssistantHomeCopy as c } from "../copy/mobileAssistantHome";
@@ -14,7 +14,8 @@ export function MobileAssistantHeader({ onHistory, mode }: { onHistory(): void; 
   const toolbar = <div className="mobile-assistant-header">
     <button type="button" id="home-chat-history" className="mobile-assistant-header__history focus-visible-control"
       aria-label={homeChatEntryCopy.history} title={homeChatEntryCopy.history} onClick={onHistory}>
-      <AlignLeft aria-hidden="true" />
+      {/* A labelled control: a bare three-line icon reads as the app menu, but this opens past conversations. */}
+      <MessagesSquare aria-hidden="true" /><span aria-hidden="true">{homeChatEntryCopy.historyShort}</span>
     </button>
     <span className="mobile-assistant-header__name">{c.name}</span>
     {mode}

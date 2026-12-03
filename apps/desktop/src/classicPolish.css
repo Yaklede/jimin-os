@@ -633,3 +633,19 @@ body {
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
+
+/* Phone AI home: the chip row folds away while scrolling down and returns on the way up
+   or when a keyboard user moves focus into it. */
+@media (max-width: 720px) {
+  :root .home-page.home-page--focused[data-mobile-assistant][data-chips-tucked] .home-focus-bar:not(:has(:focus-visible)) {
+    display: none;
+  }
+}
+
+/* Phone top bar on the classic home: a short "질문" label instead of a cut-off
+   placeholder, and no stray date line under the controls (the AI home shows neither). */
+@media (max-width: 720px) {
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__full { display: none; }
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact { display: inline; }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__date { display: none; }
+}

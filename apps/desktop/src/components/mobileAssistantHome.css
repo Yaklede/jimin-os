@@ -25,18 +25,22 @@
     min-width: 0;
   }
   .mobile-assistant-header__history {
-    display: grid;
-    place-items: center;
-    width: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 44px;
     height: 44px;
-    padding: 0;
+    padding: 0 10px 0 8px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
     border: 0;
     border-radius: var(--radius-control);
     background: transparent;
     color: var(--text);
     cursor: pointer;
   }
-  .mobile-assistant-header__history svg { width: 22px; height: 22px; }
+  .mobile-assistant-header__history svg { width: 20px; height: 20px; flex: none; }
   .mobile-assistant-header__name { margin-inline-end: auto; font-size: 18px; font-weight: 600; color: var(--text-strong); }
   .mobile-assistant-header .home-appearance-switch { padding-inline: 8px; gap: 6px; }
   .mobile-assistant-header .home-appearance-switch__label { display: none; }

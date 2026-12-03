@@ -256,6 +256,36 @@ export function HomeWorkspace({
   const mobile = useMobileLayout();
   const mobileAssistant = mobile && focused;
   const [phoneReport, setPhoneReport] = useState<AssistantShortcut | "chat" | Exclude<HomeWorkView, "today" | "requests">>();
+  // On the phone the chip row folds while the reader scrolls down a list and comes back on
+  // the way up, so the fixed controls above the composer don't crowd out the content.
+  const [chipsTucked, setChipsTucked] = useState(false);
+  useEffect(() => {
+    setChipsTucked(false);
+    if (!mobileAssistant) return;
+    const last = new WeakMap<object, number>();
+    let tucked = false;
+    let settleUntil = 0;
+    const onScroll = (event: Event) => {
+      const target = event.target === document ? document.scrollingElement : event.target;
+      if (!(target instanceof HTMLElement) || target.closest(".home-focus-bar, .home-assistant-entry")) return;
+      const top = target.scrollTop;
+      const anchor = last.get(target);
+      // Touch scrolling arrives a few pixels at a time, so distance is measured from where the
+      // current direction began. Folding the row resizes the list and can nudge its scroll
+      // position; that echo is ignored so the row doesn't flap.
+      if (anchor === undefined || performance.now() < settleUntil) { last.set(target, top); return; }
+      const delta = top - anchor;
+      if (tucked ? delta > 0 : delta < 0) { last.set(target, top); return; }
+      const next = !tucked && delta >= 16 && top > 48 ? true : tucked && (delta <= -24 || top <= 8) ? false : tucked;
+      if (next === tucked) return;
+      last.set(target, top);
+      tucked = next;
+      settleUntil = performance.now() + 400;
+      setChipsTucked(next);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [mobileAssistant, phoneReport]);
   const mobileStart = mobileAssistant && !phoneReport;
   const hasChat = Boolean(inlineConversation);
   useLayoutEffect(() => { onInlineChatSelected?.(mobileAssistant && phoneReport === "chat"); }, [onInlineChatSelected, mobileAssistant, phoneReport]);
@@ -278,7 +308,8 @@ export function HomeWorkspace({
   useLayoutEffect(() => { if (reportBody.current) reportBody.current.scrollTop = 0; }, [phoneReport]);
   const [phoneGroup, setPhoneGroup] = useState<{ kind: "new" | "existing" | "uncertain"; count: number }>({ kind: "new", count: 0 });
   const changePhoneGroup = useCallback((kind: "new" | "existing" | "uncertain", count: number) => setPhoneGroup(old => old.kind === kind && old.count === count ? old : { kind, count }), []);
-  const [phoneListOpen, setPhoneListOpen] = useState(false);
+  // The new-request chip opens the full list; the two-item summary is one tap away ("요약만 보기").
+  const [phoneListOpen, setPhoneListOpen] = useState(true);
   const [phoneTabRequest, setPhoneTabRequest] = useState<{ tab: "new" | "completion"; sequence: number }>();
   const [queueTodayCount, setQueueTodayCount] = useState<number>();
   const phoneReturnId = useRef("mobile-assistant-new");
@@ -360,7 +391,7 @@ export function HomeWorkspace({
   }
   function openPhoneWork(key: AssistantShortcut) {
     clearLinkedTask();
-    if (key === "new") setPhoneListOpen(false);
+    if (key === "new") setPhoneListOpen(true);
     phoneReturnId.current = `mobile-assistant-${key}`;
     setPhoneReport(key);
     setBriefReviewRequest(undefined);
@@ -1082,6 +1113,7 @@ export function HomeWorkspace({
       data-home-appearance={appearance}
       data-mobile-assistant={mobileAssistant ? "start" : undefined}
       data-mobile-report={mobileAssistant ? phoneReport : undefined}
+      data-chips-tucked={mobileAssistant && chipsTucked || undefined}
       data-overview-panels={Number(Boolean(nextSchedule) || showingSkeleton) + Number(showTaskPanel)}
       data-assistant-state={focused && !mobileStart && reviewing && workView === "requests" ? "review" : "overview"}
       aria-busy={loading}
