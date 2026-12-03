@@ -105,6 +105,8 @@ export type MarkInflowsSeen = (
 export type HomeAssignmentFeedback = {
   item: ProjectInflowItem;
   replaceForm: boolean;
+  /** Approved on screen and waiting a few seconds before anything is written. */
+  holding?: boolean;
   working: boolean;
   result: ReactNode;
 };

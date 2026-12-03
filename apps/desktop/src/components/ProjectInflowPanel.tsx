@@ -1,3 +1,4 @@
+import { isApprovalUndone } from "../approvalHold";
 import { requestStudioCopy as studio } from "../copy/requestStudio";
 import { workspaceScrollport } from "../workspaceScroll";
 import {
@@ -1087,8 +1088,9 @@ export function InflowItemRow({
       setEditing(false);
       setHasDraft(false);
       clearInflowDraft(conversationId);
-    } catch {
-      setPromotionError(copy.projects.inflowDecisionProblem);
+    } catch (error) {
+      // Taking an approval back keeps the form as it was, with no error.
+      if (!isApprovalUndone(error)) setPromotionError(copy.projects.inflowDecisionProblem);
     } finally {
       submittingPromotion.current = false;
       setPromoting(false);

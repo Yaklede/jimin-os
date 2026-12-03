@@ -1,5 +1,11 @@
 export const assignmentReceiptCopy = {
   heading: "배정 결과",
+  /** While an approval waits a few seconds before anything is written. */
+  holding: (assignee?: string) => (assignee ? `${assignee}에게 배정할게요` : "할 일로 등록할게요"),
+  holdingDetail: (seconds: number) => `${seconds}초 뒤에 반영해요. 그 전에 되돌릴 수 있어요.`,
+  undo: "되돌리기",
+  sendNow: "지금 반영하기",
+  undone: "배정을 되돌렸어요. 내용은 그대로 남아 있어요.",
   registrationHeading: "등록 결과",
   openDetails: "반영 상태",
   openRegistrationDetails: "등록 상태",

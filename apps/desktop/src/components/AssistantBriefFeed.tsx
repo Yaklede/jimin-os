@@ -1,3 +1,4 @@
+import { isApprovalUndone } from "../approvalHold";
 import { Check, ChevronRight, CheckCheck } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -29,6 +30,8 @@ export type AssistantBriefFeedProps = {
   footer?: ReactNode;
   /** What must not slip: shown right under the briefing, before any card. */
   attention?: ReactNode;
+  /** The request whose approval is waiting a few seconds and can still be taken back. */
+  heldItemId?: string;
   attentionCounts?: { failures: number; overdue: number; connections: number };
 };
 
@@ -45,7 +48,7 @@ let briefStreamed = false;
 
 export function AssistantBriefFeed({
   mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
-  attention, attentionCounts,
+  attention, attentionCounts, heldItemId,
 }: AssistantBriefFeedProps) {
   const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
@@ -114,7 +117,7 @@ export function AssistantBriefFeed({
         {(cards.length > 0 || completion > 0) && <h2 className="assistant-feed__section">{c.section}</h2>}
         <div className={mode === "phone" ? "assistant-deck" : "assistant-stack"}>
         {cards.map((card, index) => <AssistantActionCard key={card.item.id} card={card} index={index} now={now}
-          open={openItemId === card.item.id} onOpen={() => onOpen(card.item)}
+          open={openItemId === card.item.id} held={heldItemId === card.item.id} onOpen={() => onOpen(card.item)}
           onPromote={async (input) => {
             await onPromote(card.item, input);
             clearSavedInflowDraft(card.item);
@@ -173,11 +176,12 @@ function dueLabel(iso: string | null | undefined, now: Date) {
   return `${date.getMonth() + 1}월 ${date.getDate()}일 ${time}`;
 }
 
-function AssistantActionCard({ card, index, now, open, onOpen, onPromote }: {
+function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }: {
   card: AssistantCard;
   index: number;
   now: Date;
   open: boolean;
+  held: boolean;
   onOpen(): void;
   onPromote(input: PromoteInflowInput): Promise<void>;
 }) {
@@ -204,8 +208,8 @@ function AssistantActionCard({ card, index, now, open, onOpen, onPromote }: {
     setFailed(false);
     try {
       await onPromote(input);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(!isApprovalUndone(error));
       setWorking(false);
     }
   }
@@ -232,7 +236,7 @@ function AssistantActionCard({ card, index, now, open, onOpen, onPromote }: {
           <span aria-hidden="true">{name.slice(0, 1)}</span>{name}
         </button>)}
       </div>}
-      {working ? <AssistantLoadingMeter label={c.working(input?.assigneeName)} /> : <div className="assistant-card__actions">
+      {working ? <AssistantLoadingMeter label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName)} /> : <div className="assistant-card__actions">
         <button type="button" className="text-button focus-visible-control" aria-expanded={open} onClick={onOpen}>
           {c.evidence}<ChevronRight aria-hidden="true" />
         </button>

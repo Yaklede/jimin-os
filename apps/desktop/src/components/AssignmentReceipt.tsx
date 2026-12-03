@@ -6,6 +6,7 @@ import {
   CircleAlert,
   Clock3,
   RefreshCw,
+  Undo2,
   X,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -26,6 +27,10 @@ export type AssignmentReceiptActions = {
   close(restoreFocus?: boolean): void;
   openTask(taskId: string): Promise<void>;
   retry(target: "source" | AssignmentDelivery): Promise<void>;
+  /** Take back an approval that is still waiting; nothing has been written yet. */
+  undo?(): void;
+  /** Skip the rest of the wait. */
+  sendNow?(): void;
 };
 
 function statusView(state: SourceDeliveryState | AssignmentDelivery["status"]) {
@@ -45,7 +50,58 @@ function statusView(state: SourceDeliveryState | AssignmentDelivery["status"]) {
   }
 }
 
-export function AssignmentReceipt({
+type AssignmentReceiptProps = {
+  receipt: SubmittedAssignment;
+  actions: AssignmentReceiptActions;
+  waitForReflection?: boolean;
+  showExecution?: boolean;
+  expandedDetails?: boolean;
+  onExpandedDetailsChange?(expanded: boolean): void;
+};
+
+export function AssignmentReceipt(props: AssignmentReceiptProps) {
+  return props.receipt.phase === "holding"
+    ? <HeldAssignment receipt={props.receipt} actions={props.actions} />
+    : <SubmittedAssignmentReceipt {...props} />;
+}
+
+/** The few seconds after an approval: what is about to happen, and a way to take it back. */
+function HeldAssignment({ receipt, actions }: Pick<AssignmentReceiptProps, "receipt" | "actions">) {
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const remaining = () => Math.max(1, Math.ceil(((receipt.holdUntil ?? Date.now()) - Date.now()) / 1000));
+  const [seconds, setSeconds] = useState(remaining);
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds(remaining()), 250);
+    return () => window.clearInterval(timer);
+  });
+  useEffect(() => {
+    // The approve button was replaced by this notice; keep keyboard focus next to the way back.
+    if (!receipt.focusOnConfirmation) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) undoButton.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [receipt.focusOnConfirmation]);
+  return (
+    <section className="assignment-receipt assignment-receipt--holding" data-state="holding"
+      aria-label={receipt.intent === "registration" ? text.registrationHeading : text.heading}>
+      <div className="assignment-receipt__hold">
+        <p role="status">
+          <strong>{text.holding(receipt.assigneeName)}</strong>
+          <span>{text.holdingDetail(seconds)}</span>
+        </p>
+        <div className="assignment-receipt__hold-actions">
+          <button ref={undoButton} type="button" className="secondary-button focus-visible-control" onClick={actions.undo}>
+            <Undo2 aria-hidden="true" />{text.undo}
+          </button>
+          <button type="button" className="text-button focus-visible-control" onClick={actions.sendNow}>{text.sendNow}</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SubmittedAssignmentReceipt({
   receipt,
   actions,
   waitForReflection = false,

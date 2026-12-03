@@ -1252,6 +1252,24 @@ test("late-company-directory-does-not-overwrite-personal", async (page) => {
   assert.equal(await page.locator(".project-list > li").count(), 0);
 }, { review: "project-parity" });
 
+// An approval waits on screen before anything is written: it can be taken back, or sent right away.
+test("approval-waits-and-can-be-undone", async (page) => {
+  const card = page.locator(".assistant-card").first();
+  await card.waitFor();
+  const title = await card.locator(".assistant-card__title").innerText();
+  await card.locator(".primary-button").first().click();
+  const hold = page.getByRole("region", { name: "배정 결과" });
+  await hold.getByText(/초 뒤에 반영해요/).waitFor();
+  await card.getByText(/잠시 뒤 .*배정해요/).waitFor();
+  await hold.getByRole("button", { name: "되돌리기" }).click();
+  await page.getByText("배정을 되돌렸어요. 내용은 그대로 남아 있어요.").waitFor();
+  assert.equal(await page.locator(".assistant-card__error").count(), 0, "taking it back is not shown as a failure");
+  assert.equal(await page.locator(".assistant-card__title").first().innerText(), title, "the request stays where it was");
+  await page.locator(".assistant-card").first().locator(".primary-button").first().click();
+  await hold.getByRole("button", { name: "지금 반영하기" }).click();
+  await page.locator(".assignment-receipt--holding").waitFor({ state: "detached" });
+}, { review: "receipt", "preview-home": "assistant", "approval-hold": "on" });
+
 // The must-not-miss notice can be folded for today, stays folded after a reload, and opens again.
 test("home-attention-hides-for-today-and-reopens", async (page) => {
   const notice = page.getByRole("region", { name: "놓치면 안 되는 일" });
@@ -1310,7 +1328,8 @@ async function run() {
       if (process.argv[2] && !process.argv[2].split(",").includes(name))
         continue;
       const target = new URL(url);
-      for (const [key, value] of Object.entries(query))
+      // Approvals wait 5 seconds before writing; older flows skip the wait, one test below covers it.
+      for (const [key, value] of Object.entries({ "approval-hold": "0", ...query }))
         target.searchParams.set(key, value);
       const page = await browser.newPage({
         viewport: { width: 1280, height: 850 },

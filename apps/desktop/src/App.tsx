@@ -1,3 +1,4 @@
+import { ApprovalUndone, approvalHoldMs, createApprovalHolds } from "./approvalHold";
 import { executeDeckMutation } from "./open-deck-mutations";
 import {
   useOpenDeckBridge,
@@ -735,6 +736,7 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
     lastRegisteredHomeTaskId.current = undefined;
     setRegisteredHomeTasks([]);
   }, [tokens]);
+  const [approvalHolds] = useState(createApprovalHolds);
   const assignment = useAssignmentReceipt({
     base: apiBaseUrl,
     authenticate: withAuthenticatedSession,
@@ -3041,10 +3043,15 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
     void loadGmailAccounts();
   }, [destination, loadGmailAccounts]);
 
-  // A broken calendar or mail connection is something the owner must not miss, so the home checks both once.
+  // A broken calendar or mail connection is something the owner must not miss. The home checks both each
+  // time it is opened, so a connection fixed in settings clears the notice on the way back.
   const homeConnectionsChecked = useRef(false);
   useEffect(() => {
-    if (destination !== "home" || !tokens || homeConnectionsChecked.current) return;
+    if (destination !== "home") {
+      homeConnectionsChecked.current = false;
+      return;
+    }
+    if (!tokens || homeConnectionsChecked.current) return;
     homeConnectionsChecked.current = true;
     void loadGoogleCalendarConnection();
     void loadGmailAccounts();
@@ -5042,6 +5049,7 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
     input: PromoteInflowInput,
   ): Promise<void> {
     const origin = destination === "home" || destination === "projects" ? destination : undefined;
+    const holdMs = approvalHoldMs();
     if (origin) clearWorkFeedback();
     const receiptKey = origin
       ? assignment.start(
@@ -5054,8 +5062,20 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
               ? "dialog.inflow-promotion-dialog form :focus-visible"
               : ".home-inflow-review__detail form :focus-visible",
           ),
+          holdMs,
+          input.assigneeName?.trim() || undefined,
         )
       : undefined;
+    // Nothing is written while the approval waits on screen; "되돌리기" ends it here.
+    if (receiptKey !== undefined && holdMs > 0) {
+      const proceed = await approvalHolds.hold(receiptKey);
+      if (!proceed) {
+        assignment.close(receiptKey);
+        setDeliveryNotice({ message: assignmentReceiptCopy.undone, failed: false });
+        throw new ApprovalUndone();
+      }
+      assignment.release(receiptKey);
+    }
     let registered = false;
     setInflowSaving(true);
     setInflowError(undefined);
@@ -5939,6 +5959,8 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
           assignment.close(receipt.key);
         },
         hideFeedback: () => assignment.hideFeedback(receipt.key),
+        undo: () => approvalHolds.undo(receipt.key),
+        sendNow: () => approvalHolds.sendNow(receipt.key),
         refresh: assignment.refresh,
         openTask: async (id) => {
           await openTaskFromAssistant({ id, projectId: receipt.item.projectId });
@@ -5975,6 +5997,7 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
     ? {
         item: receipt.item,
         replaceForm: receipt.phase !== "error" || Boolean(receipt.taskId ?? receipt.data?.taskId),
+        holding: receipt.phase === "holding",
         working: receipt.phase === "submitting" || Boolean(receipt.data?.deliveries.some(({ status }) => ["queued", "sending", "retry_wait"].includes(status)) || receipt.data?.reaction === "pending" || receipt.data?.reply === "pending"),
         result: assignmentResult,
       }

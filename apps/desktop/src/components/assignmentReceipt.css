@@ -305,6 +305,11 @@ body:not(:has(dialog[open])):has(
     inline-size: auto;
   }
 
+  /* The phone AI home keeps a shortcut row and a composer at the bottom; feedback sits above both. */
+  :root:has(.home-page--focused .home-assistant-entry) .workspace-feedback-stack {
+    inset-block-end: calc(212px + max(8px, var(--safe-area-bottom, 0px)));
+  }
+
   .assignment-receipt__body:not([hidden]) {
     max-block-size: min(44dvh, 320px);
   }
@@ -333,4 +338,41 @@ body:not(:has(dialog[open])):has(
   margin: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+/* An approval waiting a few seconds before it is written: what will happen, and the way back. */
+.assignment-receipt--holding {
+  inline-size: min(360px, 100%);
+}
+.assignment-receipt__hold {
+  display: grid;
+  gap: 8px;
+  padding: 12px 12px 8px 16px;
+}
+.assignment-receipt__hold p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.assignment-receipt__hold strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.assignment-receipt__hold span {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.assignment-receipt__hold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.assignment-receipt__hold-actions > button {
+  min-height: 44px;
+}
+.assignment-receipt__hold-actions svg {
+  width: 16px;
+  height: 16px;
 }

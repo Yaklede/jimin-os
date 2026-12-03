@@ -1140,7 +1140,7 @@ export function HomeWorkspace({
         {mobileStart && <div className="mobile-assistant-feed">
           <AssistantBriefFeed mode="phone" brief={assistantBrief} loading={loading && !snapshot} now={scheduleNow}
             completionCount={completionReviewCountLabel}
-            onPromote={onPromoteInflow}
+            onPromote={onPromoteInflow} heldItemId={assignmentFeedback?.holding ? assignmentFeedback.item.id : undefined}
             onOpen={item => openPhoneItem(item.id, "mobile-assistant-new")}
             onOpenAll={() => { openPhoneWork("new"); setPhoneListOpen(true); }}
             onOpenCompletion={() => openPhoneWork("completion")}
@@ -1199,7 +1199,7 @@ export function HomeWorkspace({
             <AssistantBriefFeed mode="desk" brief={assistantBrief} loading={loading && !snapshot} now={scheduleNow}
               completionCount={completionReviewCountLabel}
               openItemId={deskCanvas && workView === "requests" ? briefReviewRequest?.itemId : undefined}
-              onPromote={onPromoteInflow}
+              onPromote={onPromoteInflow} heldItemId={assignmentFeedback?.holding ? assignmentFeedback.item.id : undefined}
               onOpen={openDeskItem}
               onOpenAll={() => openDeskTab("new")}
               onOpenCompletion={() => openDeskTab("completion")}

@@ -13,7 +13,10 @@ export type SubmittedAssignment = {
   title: string;
   intent: "assignment" | "registration";
   focusOnConfirmation?: boolean;
-  phase: "submitting" | "accepted" | "error";
+  /** "holding": approved on screen, waiting a few seconds so it can be taken back; nothing sent yet. */
+  phase: "holding" | "submitting" | "accepted" | "error";
+  holdUntil?: number;
+  assigneeName?: string;
   taskId?: string;
   data?: AssignmentReceiptData;
   readError?: boolean;
@@ -49,7 +52,7 @@ export function useAssignmentReceipt({
   }, [sessionActive]);
 
   useEffect(() => {
-    if (key === undefined || !projectId || !itemId) return;
+    if (key === undefined || !projectId || !itemId || phase === "holding") return;
     const controller = new AbortController();
     const source = { projectId, id: itemId };
     let timer: number | undefined;
@@ -105,6 +108,8 @@ export function useAssignmentReceipt({
       title: string,
       intent: SubmittedAssignment["intent"],
       focusOnConfirmation = false,
+      holdMs = 0,
+      assigneeName?: string,
     ) {
       const key = ++serial.current;
       setReceipt({
@@ -114,9 +119,19 @@ export function useAssignmentReceipt({
         title,
         intent,
         focusOnConfirmation,
-        phase: "submitting",
+        phase: holdMs > 0 ? "holding" : "submitting",
+        holdUntil: holdMs > 0 ? Date.now() + holdMs : undefined,
+        assigneeName,
       });
       return key;
+    },
+    /** The wait is over: the approval is now being written. */
+    release(key: number) {
+      setReceipt((current) =>
+        current?.key === key && current.phase === "holding"
+          ? { ...current, phase: "submitting", holdUntil: undefined }
+          : current,
+      );
     },
     finish(key: number, item?: ProjectInflowItem) {
       setReceipt((current) =>
