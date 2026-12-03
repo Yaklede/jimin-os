@@ -1,0 +1,367 @@
+/*
+ * Detail pass for the classic screens. Loaded last so each fix stays in one reviewable place;
+ * it adjusts paint and small layouts only, never what a screen shows or does.
+ */
+
+/* The dark palette is neutral gray; a few control tokens leaned blue and read as off-palette. */
+:root[data-preview-theme="dark"] {
+  --assignee-neutral-background: #545454;
+  --edit-surface: #474747;
+  --field-surface: #353535;
+  --control-contrast: #4a4a4a;
+}
+
+/* Korean breaks between words, so a line never ends on a lone syllable ("보 / 세요"). */
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/*
+ * Buttons sit on the page; they don't float. In dark mode a drop shadow on a #2a2a2a button
+ * was its only edge, so give it the raised surface instead.
+ */
+:root[data-preview-theme="dark"] :is(.secondary-button, .workspace-tabs, .workspace-tabs__button, .planning-range-tabs, .destructive-button) {
+  box-shadow: none;
+}
+:root[data-preview-theme="dark"] .secondary-button {
+  background: var(--surface-subtle);
+}
+:root[data-preview-theme="dark"] .secondary-button:hover {
+  background: var(--surface-hover);
+}
+
+/* Request detail: the evidence and conversation disclosures are siblings; only one floated. */
+.project-inflow-item__evidence {
+  box-shadow: none;
+}
+
+/* Projects: the weekly report and goals read as rows of the same list as the projects. */
+.project-list__item {
+  row-gap: 4px;
+  align-content: center;
+  min-height: 60px;
+}
+.project-weekly-overview--disclosure .project-weekly-overview__summary strong {
+  font-size: 14px;
+}
+.project-goals-drawer {
+  border-bottom: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.project-goals-drawer > summary {
+  min-height: 60px;
+  padding: 10px 16px 10px 14px;
+  border-radius: var(--radius-control);
+}
+.project-goals-drawer > summary strong {
+  font-weight: 600;
+}
+.project-goals-drawer > summary:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+
+/* Meetings: with nothing recorded yet, one empty state across the page instead of two. */
+.meetings-layout[data-empty="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.meetings-layout[data-empty="true"] > .meeting-detail {
+  display: none;
+}
+.meetings-layout[data-empty="true"] .meetings-list__empty {
+  justify-items: center;
+  padding-block: 48px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  /* Projects: title on its own line, both actions side by side under it. */
+  .projects-page--work-first .projects-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    justify-items: stretch;
+    gap: 12px;
+  }
+  .projects-page--work-first .projects-heading__actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+  }
+  .projects-page--work-first .projects-heading__actions > * {
+    width: 100%;
+  }
+
+  /* Calendar: view and "today" share the first row, the period control gets the second. */
+  .planning-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "range-tabs actions"
+      "range-navigation range-navigation";
+    gap: 10px;
+  }
+  .planning-toolbar__actions {
+    width: auto;
+  }
+}
+
+
+/* ── "더 보기" menu: size to its labels, never to the narrow button it hangs from. ── */
+.home-focus-bar__more-items {
+  width: max-content;
+  min-width: 168px;
+  max-width: min(280px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+}
+.home-focus-bar__more-items > button {
+  width: 100%;
+  white-space: nowrap;
+}
+
+/* ── Home: one page bar both homes share, so the AI switch never moves. ── */
+.home-pagebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+.home-pagebar__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.home-page--focused .home-pagebar__label { visibility: hidden; }
+.home-page:not([data-mobile-assistant]) .home-greeting { flex-wrap: wrap; row-gap: 8px; align-items: flex-start; align-content: flex-start; padding-block-start: 0; }
+.home-page .home-greeting .home-appearance-heading { gap: 4px 12px; }
+.home-page--focused:not([data-mobile-assistant]) > .home-greeting { grid-column: 1 / -1; justify-content: stretch; }
+.home-page .home-greeting .home-appearance-switch { margin-inline-start: auto; }
+
+/* ── Home, urgent bug: an alert card rather than a page title. ── */
+@media (min-width: 901px) {
+  .home-page .home-greeting.home-work-brief {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    align-items: stretch;
+    gap: 8px 16px;
+  }
+}
+@media all {
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message {
+    position: relative;
+    padding: 18px 20px 16px 22px;
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border));
+    border-radius: var(--radius-panel);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--danger-tint) 80%, var(--surface)) 0%, var(--surface) 70%);
+  }
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message::before {
+    content: "";
+    position: absolute;
+    inset: 16px auto 16px 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--danger);
+  }
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__reason strong {
+    color: var(--danger);
+  }
+}
+@media (min-width: 901px) {
+  /* The two shortcuts stack as tiles the height of the alert. */
+  .home-page .home-greeting.home-work-brief .home-quick-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    grid-auto-rows: 1fr;
+    align-content: stretch;
+    gap: 8px;
+  }
+  .home-page .home-greeting.home-work-brief .home-quick-actions > *,
+  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) {
+    justify-content: flex-start;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    text-align: start;
+  }
+  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) > :is(span, div):not(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* ── Home board: the inbox leads, everything that only informs sits in a rail beside it. ── */
+.home-page--classic .home-board {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.home-board__main,
+.home-board__rail,
+.home-board__composer {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 1200px) {
+  .home-page--classic .home-board {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto auto 1fr auto;
+    gap: 16px 24px;
+  }
+  .home-page--classic .home-board__main { grid-column: 1; grid-row: 1; }
+  .home-page--classic .home-board__composer { grid-column: 1; grid-row: 2; }
+  /* Spanning into the flexible row lets a long task list grow without stretching the inbox rows. */
+  .home-page--classic .home-board__rail:not(.home-board__rail--more) { grid-column: 2; grid-row: 1 / span 3; }
+  .home-page--classic .home-board__rail--more { grid-column: 2; grid-row: 4; }
+}
+/* Reading one request needs the width: the rail steps below until the request is closed. */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .home-page--classic .home-board:has(.home-inflow-review__selection[data-has-selection="true"]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .home-page--classic .home-board:has(.home-inflow-review__selection[data-has-selection="true"]) > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+/* ── Home rail details ── */
+@media (min-width: 1200px) {
+  .home-board__rail .home-direct-tasks__tools button {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+.home-board__rail .home-delivery-attention {
+  width: 100%;
+  min-height: 48px;
+  justify-content: flex-start;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--warning-tint);
+  color: var(--text-strong);
+}
+.home-board__rail .home-delivery-attention > svg:first-child { color: var(--warning); }
+.home-board__rail .home-delivery-attention > svg:last-child { margin-inline-start: auto; }
+
+/* ── Calendar: on a wide window the month and the chosen day read side by side. ── */
+@media (min-width: 1200px) {
+  .planning-page:has(> .planning-calendar) {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto auto auto auto auto 1fr auto;
+    column-gap: 24px;
+    row-gap: 16px;
+    align-items: start;
+  }
+  .planning-page:has(> .planning-calendar) > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
+    grid-column: 1 / -1;
+  }
+  .planning-page:has(> .planning-calendar) > .planning-calendar { grid-column: 1; grid-row: 3 / span 4; }
+  .planning-page:has(> .planning-calendar) > .planning-selected-date { grid-column: 2; grid-row: 3; margin: 0; }
+  .planning-page:has(> .planning-calendar) > .planning-tasks { grid-column: 2; grid-row: 4; }
+  .planning-page:has(> .planning-calendar) > .planning-schedule { grid-column: 2; grid-row: 5; }
+  .planning-page:has(> .planning-calendar) > .planning-archive-grid { grid-row: 7; margin-block-start: 16px; }
+}
+
+/* Calendar days: quiet when empty, a surface when something is planned, a ring for today. */
+.planning-calendar__day:not([data-selected="true"]) {
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.planning-calendar__day:not([data-selected="true"]):not(:has(.planning-calendar__entries)) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.planning-calendar__day[data-outside="true"] {
+  opacity: 0.45;
+}
+.planning-calendar__day:not([disabled]):not([data-selected="true"]):hover {
+  background: var(--surface-hover);
+}
+.planning-calendar__day[data-today="true"]:not([data-selected="true"]) {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.planning-calendar__weekdays > :nth-last-child(-n + 2) {
+  color: var(--faint);
+}
+
+/* ── Projects: projects as tiles; the schedule, weekly report and goals in a rail on wide windows. ── */
+.projects-page[data-project-selected="false"] .projects-list .projects-surface {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.projects-page[data-project-selected="false"] .project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.projects-page[data-project-selected="false"] .project-list li + li { border-top: 0; }
+.projects-page[data-project-selected="false"] .project-list__item {
+  height: 100%;
+  min-height: 96px;
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.projects-page[data-project-selected="false"] .project-list__item:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+.projects-page[data-project-selected="false"] .project-list__main strong { font-size: 15px; }
+.projects-page[data-project-selected="false"] .project-list__meta { color: var(--muted); font-size: 13px; }
+@media (min-width: 1200px) {
+  .projects-page--work-first[data-project-selected="false"] {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 24px;
+    align-items: start;
+  }
+  .projects-page--work-first[data-project-selected="false"] > :is(.projects-heading, .workspace-tabs, .workspace-notice) { grid-column: 1 / -1; }
+  .projects-page--work-first[data-project-selected="false"] > .projects-layout { grid-column: 1; grid-row: 3 / span 3; }
+  .projects-page--work-first[data-project-selected="false"] > .scheduled-summary { grid-column: 2; grid-row: 3; }
+  .projects-page--work-first[data-project-selected="false"] > .projects-secondary-tools__body { grid-column: 2; grid-row: 4; padding-block-start: 0; }
+  /* In the rail the report period moves under its summary instead of squeezing it. */
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview--disclosure > summary {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    grid-template-areas: "summary arrow" "period arrow";
+    row-gap: 4px;
+  }
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__summary { grid-area: summary; }
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__period { grid-area: period; color: var(--muted); font-size: 13px; }
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview--disclosure > summary > svg { grid-area: arrow; }
+  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview .project-weekly-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Settings: long rows read better at a measured width. ── */
+@media (min-width: 1200px) {
+  .settings-page { max-width: 960px; margin-inline: 0; }
+}
+
+/* An older focused layout pinned the header to a narrow first column; the page bar needs the full row. */
+@media (min-width: 1001px) {
+  .home-page.home-page--focused:not([data-mobile-assistant]):has([data-decision-inbox]) > .home-greeting {
+    grid-area: auto / 1 / auto / -1;
+  }
+}

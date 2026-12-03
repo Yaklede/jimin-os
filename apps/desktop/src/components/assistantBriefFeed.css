@@ -473,3 +473,6 @@
 
 /* Classic home shares the desk tree so mode switches keep panes mounted; the wrappers add no layout. */
 .home-classic-flow { display: contents; }
+/* In the AI home the board's columns dissolve into the canvas, keeping the panes in one tree. */
+.assistant-desk__canvas > :is(.home-board__main, .home-board__rail, .home-board__composer) { display: contents; }
+.home-page .home-focus-panel[hidden] { display: none; }

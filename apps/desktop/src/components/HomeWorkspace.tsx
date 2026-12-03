@@ -1066,12 +1066,16 @@ export function HomeWorkspace({
         className={!focused && urgentBug ? "home-greeting home-work-brief" : "home-greeting"}
         data-home-brief={urgentBug && !focused ? "urgent-bug" : "greeting"}
       >
+        {/* The switch sits in the same corner in both homes, so toggling never moves it. */}
+        <div className="home-pagebar">
+          <p className="home-pagebar__label" aria-hidden={focused || undefined}>{copy.navigation.home}</p>
+          {modeSwitch}
+        </div>
         <div className="home-work-brief__message">
           <div className="home-appearance-heading">
           <h1 id="home-overview-title" className={focused ? "sr-only" : undefined} tabIndex={-1}>
             {focused ? copy.navigation.home : urgentBug?.suggestedTaskTitle ?? greeting}
           </h1>
-          {modeSwitch}
           </div>
           {!focused && (urgentBug ? <>
             <p className="home-work-brief__reason"><strong>{workBriefText.reason}</strong> · {urgentBug.urgentBugEvidence?.productionImpact.quote}</p>
@@ -1194,7 +1198,7 @@ export function HomeWorkspace({
               </p>
             </div>
           </div>}
-          <section className={focused ? "assistant-desk__canvas" : "home-classic-flow"} aria-label={focused ? briefText.canvasLabel : undefined} hidden={focused && !deskCanvas}
+          <section className={focused ? "assistant-desk__canvas" : "home-board"} aria-label={focused ? briefText.canvasLabel : undefined} hidden={focused && !deskCanvas}
             onKeyDown={(event) => {
               if (!focused || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
               if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true], details[open]")) return;
@@ -1207,7 +1211,11 @@ export function HomeWorkspace({
                 <X aria-hidden="true" />
               </button>
             </div>}
-            {requestPane}{taskPane}{!focused && composer}{!focused && deliveryAttention}{secondaryPanes}
+            {/* DOM order stays inbox → tasks → composer → the rest (reading and Tab order); the grid places them. */}
+            <div className="home-board__main">{requestPane}</div>
+            <div className="home-board__rail">{taskPane}</div>
+            {!focused && <div className="home-board__composer">{composer}</div>}
+            <div className="home-board__rail home-board__rail--more">{!focused && deliveryAttention}{secondaryPanes}</div>
           </section>
         </div>}
     </section>

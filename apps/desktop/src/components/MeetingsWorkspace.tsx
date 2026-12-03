@@ -442,7 +442,7 @@ export function MeetingsWorkspace({
         </div>
       )}
 
-      <div className="meetings-layout">
+      <div className="meetings-layout" data-empty={!loading && meetings.length === 0 || undefined}>
         <aside
           className="meetings-list"
           aria-label={copy.meetings.listLabel}
@@ -451,7 +451,7 @@ export function MeetingsWorkspace({
           <div className="meetings-section-heading">
             <h2>{copy.meetings.recent}</h2>
             <span>{copy.meetings.count(meetings.length)}</span>
-            <button
+            {meetings.length > 0 && <button
               className="meetings-list__mobile-toggle focus-visible-control"
               type="button"
               aria-expanded={mobileListOpen}
@@ -461,7 +461,7 @@ export function MeetingsWorkspace({
                 ? copy.meetings.collapseList
                 : copy.meetings.openList}
               <ChevronDown aria-hidden="true" />
-            </button>
+            </button>}
           </div>
           {loading && meetings.length === 0 && (
             <SkeletonGroup
@@ -475,7 +475,7 @@ export function MeetingsWorkspace({
             </SkeletonGroup>
           )}
           {!loading && meetings.length === 0 ? (
-            <EmptyMeetings onCreate={() => setShowComposer(true)} />
+            <EmptyMeetings />
           ) : (
             <div className="meetings-list__items" ref={meetingListRef}>
               {meetings.map((meeting) => (
@@ -1944,16 +1944,13 @@ function MeetingStatusLabel({ status }: { status: Meeting["status"] }) {
   );
 }
 
-function EmptyMeetings({ onCreate }: { onCreate(): void }) {
+// The page header's primary button is the one way to start; the empty state only explains.
+function EmptyMeetings() {
   return (
     <div className="meetings-list__empty">
       <FileAudio aria-hidden="true" />
       <strong>{copy.meetings.emptyTitle}</strong>
       <p>{copy.meetings.emptyDescription}</p>
-      <button className="secondary-button" type="button" onClick={onCreate}>
-        <Plus aria-hidden="true" />
-        {copy.meetings.newMeeting}
-      </button>
     </div>
   );
 }

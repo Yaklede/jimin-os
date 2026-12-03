@@ -6,6 +6,7 @@ import { initializeAppearance } from "./appearance-preferences";
 import "./styles.css";
 import "./mobileWorkspace.css";
 import "./components/workDialog.css";
+import "./classicPolish.css";
 
 const root = document.getElementById("root");
 
