@@ -1,5 +1,5 @@
 export const requestStudioCopy = {
-  "shortMode": "AI 홈",
+  "shortMode": "AI 비서 홈",
   "unread": "미확인 요청",
   "ask": "이 건에 질문",
   "questionLabel": "이 요청에 질문",

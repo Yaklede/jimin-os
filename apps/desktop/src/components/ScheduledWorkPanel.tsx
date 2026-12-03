@@ -979,7 +979,7 @@ export function ScheduledWorkPanel({
                   <small id="scheduled-message-detail-help">
                     {definition.messageDetail === "title_and_details"
                       ? "제목과 마감일에 설명, 처리할 내용, 참고 링크를 함께 보내요."
-                      : "담당자별로 할 일 제목과 마감일만 보내요."}
+                      : "담당자별로 일감 제목과 마감일만 보내요."}
                   </small>
                 </label>
                 {definition.destination === "google_chat" && (
@@ -1081,14 +1081,14 @@ export function ScheduledWorkPanel({
                     )}
                     <label className="scheduled-check">
                       <input
-                        aria-label="할 일의 현재 담당자 멘션"
+                        aria-label="일감의 현재 담당자 멘션"
                         type="checkbox"
                         checked={definition.mentionAssignees}
                         onChange={(event) =>
                           update({ mentionAssignees: event.target.checked })
                         }
                       />
-                      할 일의 현재 담당자 멘션
+                      일감의 현재 담당자 멘션
                     </label>
                     <fieldset>
                       <legend>추가로 멘션할 사람</legend>

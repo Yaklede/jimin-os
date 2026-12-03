@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { registerMobileBackHandler } from "../mobileBack";
 
 export const inflowPromotionDialogCopy = {
-  title: "할 일로 등록하기",
+  title: "일감으로 등록하기",
   description: "내용과 담당자, 마감일을 확인하고 등록해 주세요.",
   close: "등록 화면 닫기",
   discardTitle: "작성한 내용을 버릴까요?",

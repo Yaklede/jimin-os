@@ -8,7 +8,7 @@ export const shortcutCopy = {
     quick: "빠른 작업 열기",
     inbox: "새 업무 요청 보기",
     today: "오늘 할 일 보기",
-    homeMode: "기존 홈 · AI 비서 홈 전환",
+    homeMode: "기본 홈 · AI 비서 홈 전환",
     taskEdit: "선택한 일감 수정",
     taskComplete: "선택한 일감 완료 확인",
   },

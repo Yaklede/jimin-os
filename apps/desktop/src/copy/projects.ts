@@ -205,7 +205,7 @@ export const projectCopy = {
   keepProject: "프로젝트 유지",
   deleteProjectTitle: "이 프로젝트를 삭제할까요?",
   deleteProjectDescription:
-    "할 일은 프로젝트 연결만 해제되고, 웹훅 연결은 함께 삭제돼요. 프로젝트는 화면에서 복구할 수 없어요.",
+    "일감은 프로젝트 연결만 해제되고, 웹훅 연결은 함께 삭제돼요. 프로젝트는 화면에서 복구할 수 없어요.",
   projectDeleteNotice:
     "프로젝트를 삭제하지 못했어요. 최신 상태를 불러온 뒤 다시 시도해 주세요.",
   completedProjectNotice:
@@ -302,11 +302,11 @@ export const projectCopy = {
   inflowDismissReplyPending: "업무 아님으로 저장했어요. 답글을 보내고 있어요.",
   inflowDismissReplyRetry: "사유 답글 다시 보내기",
   inflowDescription:
-    "Chat 대화를 맥락별로 묶어 보여드려요. 해야 할 행동이 있는 대화만 할 일로 정리해요.",
+    "Chat 대화를 맥락별로 묶어 보여드려요. 해야 할 행동이 있는 대화만 일감으로 정리해요.",
   inflowHomeEyebrow: "새로 들어온 업무",
   inflowHomeTitle: "새로운 업무 요청을 정리했어요",
   inflowHomeDescription:
-    "Google Chat에서 AI가 찾은 업무 후보예요. 할 일인지 확인하고 담당자와 마감일을 정해 등록해 주세요.",
+    "Google Chat에서 AI가 찾은 업무 후보예요. 일감으로 등록할지 확인하고 담당자와 마감일을 정해 주세요.",
   inflowHomeViews: "업무 요청 보기",
   inflowHomeListView: "목록",
   inflowHomeCalendarView: "받은 날짜",
@@ -376,11 +376,11 @@ export const projectCopy = {
   inflowRecentHomeEyebrow: "최근 처리 결과",
   inflowRecentHomeTitle: "Chat에도 처리 결과를 남기고 있어요",
   inflowRecentHomeDescription:
-    "할 일 등록과 원문 표시, 마감일 답글 상태를 함께 확인할 수 있어요.",
+    "일감 등록과 원문 표시, 마감일 답글 상태를 함께 확인할 수 있어요.",
   inflowNoSource: "아직 확인할 Chat 공간을 연결하지 않았어요.",
-  inflowPromote: "할 일로 정리하기",
+  inflowPromote: "일감으로 등록하기",
   inflowRegister: "등록하기",
-  inflowPromoteAndNotify: "할 일로 정리하고 알리기",
+  inflowPromoteAndNotify: "일감으로 등록하고 알리기",
   inflowPromoting: "등록하는 중",
   inflowDismiss: "업무 아님",
   inflowAnalyzing: "대화 맥락을 읽고 업무 내용을 정리하고 있어요.",
@@ -393,9 +393,9 @@ export const projectCopy = {
   inflowAnalysisRetry: "다시 정리하기",
   inflowAnalysisSummary: "AI가 정리한 요청",
   inflowPromotionNotReady:
-    "최신 대화 정리가 끝난 뒤 할 일로 등록할 수 있어요. 잠시 후 다시 확인해 주세요.",
+    "최신 대화 정리가 끝난 뒤 일감으로 등록할 수 있어요. 잠시 후 다시 확인해 주세요.",
   inflowPromotionNotActionable:
-    "현재 대화는 새 할 일로 분류되지 않았어요. 다시 정리하거나 업무 아님으로 닫아 주세요.",
+    "현재 대화는 새 일감으로 분류되지 않았어요. 다시 정리하거나 업무 아님으로 닫아 주세요.",
   inflowPromotionContextMissing:
     "최신 분석 정보를 확인하지 못했어요. 대화를 다시 정리한 뒤 등록해 주세요.",
   inflowPromotionStale:
@@ -426,9 +426,9 @@ export const projectCopy = {
   inflowItsmChooseHelp:
     "연결할 티켓을 하나 선택하거나 ITSM 함께 반영하기를 꺼 주세요.",
   inflowItsmSyncHelp:
-    "선택한 티켓의 마감일도 바꿔요. 시간은 이 앱에서 관리해요. 같은 티켓에 연결된 할 일을 모두 완료하면 ITSM도 완료로 바꿔요. 처음 기한 없이 등록하면 기존 ITSM 마감일은 유지해요.",
+    "선택한 티켓의 마감일도 바꿔요. 시간은 이 앱에서 관리해요. 같은 티켓에 연결된 일감을 모두 완료하면 ITSM도 완료로 바꿔요. 처음 기한 없이 등록하면 기존 ITSM 마감일은 유지해요.",
   inflowTaskNotesHint:
-    "이 내용으로 할 일을 저장하고 Chat에도 공유해요. 비공개 메모와 계정 정보는 넣지 마세요.",
+    "이 내용으로 일감을 저장하고 Chat에도 공유해요. 비공개 메모와 계정 정보는 넣지 마세요.",
   inflowAssignmentPreviewTitle: "Chat 전송 내용 미리보기",
   inflowAssignmentPreviewHint:
     "원문 답글과 연결된 배정 알림에 보낼 내용이에요. 수정하면 바로 바뀌고, 등록할 때 함께 저장해요. 멘션은 알림 연결 설정에 따라 추가돼요.",
@@ -464,7 +464,7 @@ export const projectCopy = {
     `원문 대화 ‘${source}’에도 등록 결과를 남겨요.`,
   inflowAssignmentItsm: (id: string) => `ITSM #${id}에도 결과를 남겨요.`,
   inflowAssignmentNoItsm: "ITSM에는 남기지 않아요.",
-  inflowRegistrationSaved: "할 일을 등록했어요.",
+  inflowRegistrationSaved: "일감을 등록했어요.",
   inflowSummaryNoAssignee: "미지정",
   inflowSummaryNoDeadline: "기한 없음",
   inflowSummaryChooseDeadline: "선택 필요",
@@ -479,13 +479,13 @@ export const projectCopy = {
   inflowAssigneeWillBeNotified: (name: string) =>
     `등록하면 ${name}님을 Google Chat에서 멘션해 알려드려요.`,
   inflowAssigneeNotificationOff:
-    "별도의 담당자 배정 알림은 보내지 않아요. 프로젝트 설정에서 할 일 알림 연결을 켜 주세요. 원문 대화에는 등록 결과를 남겨요.",
-  inflowPromoted: "할 일로 정리했어요",
+    "별도의 담당자 배정 알림은 보내지 않아요. 프로젝트 설정에서 일감 알림 연결을 켜 주세요. 원문 대화에는 등록 결과를 남겨요.",
+  inflowPromoted: "일감으로 등록했어요",
   inflowDismissed: "업무 아님으로 정리했어요",
   inflowCompletionSent: "✅ 원문 표시와 마감일 답글을 남겼어요.",
   inflowCompletionPending: "Chat에 처리 결과를 남기고 있어요.",
   inflowCompletionRetrying:
-    "할 일은 저장됐어요. 아래 Chat 반영 상태를 확인해 주세요.",
+    "일감은 저장됐어요. 아래 Chat 반영 상태를 확인해 주세요.",
   inflowCompletionRetry: "Chat에 다시 반영하기",
   inflowReactionDone: "✅ 표시 완료",
   inflowReplyDone: "마감일 답글 완료",
@@ -503,7 +503,7 @@ export const projectCopy = {
   inflowHistoryClose: "접기",
   inflowFollowUpTitle: "기존 일감에 새 답장이 왔어요",
   inflowFollowUpDescription:
-    "새 할 일을 만들 필요 없이, 연결된 일감에서 새 내용을 확인하면 돼요.",
+    "새 일감을 만들 필요 없이, 연결된 일감에서 새 내용을 확인하면 돼요.",
   inflowFollowUpOpenTask: "기존 일감 열기",
   inflowFollowUpDone: "확인 완료",
   inflowDecisionProblem:

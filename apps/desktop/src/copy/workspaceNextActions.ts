@@ -31,5 +31,5 @@ export const workspaceNextActionCopy = {
   starterInflowPrompt: (project: string, title: string) =>
     `${project ? `‘${project}’ 프로젝트의 ` : ""}새 업무 요청 ‘${title}’에서 지금 확인할 것과 배정 전에 빠진 정보를 정리해 줘. 조회만 하고 배정하거나 전송하지 마.`,
   starterDeadlinePrompt: (title: string) =>
-    `할 일 ‘${title}’의 기한과 현재 상태를 확인하고 다음에 할 일을 제안해 줘. 조회만 하고 일감을 바꾸거나 전송하지 마.`,
+    `일감 ‘${title}’의 기한과 현재 상태를 확인하고 다음에 할 일을 제안해 줘. 조회만 하고 일감을 바꾸거나 전송하지 마.`,
 };

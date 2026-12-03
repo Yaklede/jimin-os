@@ -338,7 +338,7 @@ test("assistant-home-shortcut-customization", async (page) => {
   const old = await mode.getAttribute("aria-keyshortcuts");
   const custom = old.split("+")[0] + "+Shift+Y";
   await button(page, "설정").click();
-  const change = page.getByRole("button", { name: /^기존 홈 · AI 비서 홈 전환 단축키 변경/ });
+  const change = page.getByRole("button", { name: /^기본 홈 · AI 비서 홈 전환 단축키 변경/ });
   await change.click();
   await change.press(custom);
   await page.getByText("단축키를 저장했어요.", { exact: true }).waitFor();
@@ -966,8 +966,8 @@ test(
 async function verifyProjectRegistrationFocus(page, beforeDialogCloses) {
   await openProject(page);
   await page.getByRole("tab", { name: /확인할 대화/ }).click();
-  await button(page, "할 일로 정리하기").click();
-  const dialog = page.getByRole("dialog", { name: "할 일로 등록하기" });
+  await button(page, "일감으로 등록하기").click();
+  const dialog = page.getByRole("dialog", { name: "일감으로 등록하기" });
   await dialog.getByRole("switch", { name: "기한 없이 등록" }).check();
   await dialog
     .getByLabel("함께 반영할 ITSM 티켓")

@@ -1,7 +1,7 @@
 export const assignmentReceiptCopy = {
   heading: "배정 결과",
   /** While an approval waits a few seconds before anything is written. */
-  holding: (assignee?: string) => (assignee ? `${assignee}에게 배정할게요` : "할 일로 등록할게요"),
+  holding: (assignee?: string) => (assignee ? `${assignee}에게 배정할게요` : "일감으로 등록할게요"),
   holdingDetail: (seconds: number) => `${seconds}초 뒤에 반영해요. 그 전에 되돌릴 수 있어요.`,
   undo: "되돌리기",
   sendNow: "지금 반영하기",
@@ -35,7 +35,7 @@ export const assignmentReceiptCopy = {
   refresh: "상태 다시 확인",
   close: "배정 결과 닫기",
   closeRegistration: "등록 결과 닫기",
-  openTask: "등록된 할 일 보기",
+  openTask: "등록된 일감 보기",
   retrySource: "아직 안 된 원문 반영 재시도",
   retryChat: "실패한 Chat 알림만 재전송",
   retryItsm: "ITSM에 다시 반영",
