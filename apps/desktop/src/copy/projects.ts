@@ -461,6 +461,8 @@ export const projectCopy = {
   inflowAssignmentNoNotify: "담당자에게 별도 Chat 알림을 보내지 않아요.",
   inflowAssignmentOriginalReply: (source: string) =>
     `원문 대화 ‘${source}’에도 등록 결과를 남겨요.`,
+  inflowAssignmentItsm: (id: string) => `ITSM #${id}에도 결과를 남겨요.`,
+  inflowAssignmentNoItsm: "ITSM에는 남기지 않아요.",
   inflowRegistrationSaved: "할 일을 등록했어요.",
   inflowSummaryNoAssignee: "미지정",
   inflowSummaryNoDeadline: "기한 없음",

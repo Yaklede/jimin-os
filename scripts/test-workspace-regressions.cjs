@@ -1257,6 +1257,7 @@ test("approval-waits-and-can-be-undone", async (page) => {
   const card = page.locator(".assistant-card").first();
   await card.waitFor();
   const title = await card.locator(".assistant-card__title").innerText();
+  await card.getByText(/^승인하면 .*Chat 알림/).waitFor();
   await card.locator(".primary-button").first().click();
   const hold = page.getByRole("region", { name: "배정 결과" });
   await hold.getByText(/초 뒤에 반영해요/).waitFor();

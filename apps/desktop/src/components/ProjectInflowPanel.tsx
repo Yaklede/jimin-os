@@ -706,7 +706,7 @@ export function InflowItemRow({
   inlinePromotion?: boolean;
   planFirst?: boolean;
   questionRequest?: { itemId: string };
-  homeAssignmentResult?: { replaceForm: boolean; working: boolean; result: ReactNode };
+  homeAssignmentResult?: { replaceForm: boolean; working: boolean; holding?: boolean; result: ReactNode };
   onDecisionDraftChange?(): void;
 }) {
   const conversationId = inflowConversationKey(item);
@@ -1333,6 +1333,9 @@ export function InflowItemRow({
     <p id={registrationSummaryId} className="inline-assignment__destination">
       {canNotifyAssignee ? copy.projects.inflowAssignmentNotify(assigneeName) : copy.projects.inflowAssignmentNoNotify}{" "}
       {copy.projects.inflowAssignmentOriginalReply(item.sourceName)}
+      {itsmCandidates.length > 0 && <>{" "}{skipItsmSync || !itsmIssueUrl
+        ? copy.projects.inflowAssignmentNoItsm
+        : copy.projects.inflowAssignmentItsm(itsmIssueUrl.split("/issues/").pop() ?? "")}</>}
     </p>
   );
   const planCommands = <div className="assignment-decision__commands">
@@ -1371,7 +1374,8 @@ export function InflowItemRow({
         <div className="inflow-work-stage" data-working={(homeStage === "analysis" && activeAnalysis || homeStage === "reflect" && homeAssignmentResult?.working) || undefined}>
           <ol className="inflow-work-stage__steps" aria-label="업무 처리 단계">
             {copy.projects.inflowWorkStages.map((label, index) => {
-              const current = homeStage === "analysis" ? 0 : homeStage === "review" ? 1 : 2;
+              // While an approval waits to be written it is still a decision, not a delivery.
+              const current = homeStage === "analysis" ? 0 : homeStage === "review" || homeAssignmentResult?.holding ? 1 : 2;
               return (
                 <li key={label} aria-current={index === current ? "step" : undefined} data-passed={index < current || undefined}>
                   <span className="inflow-work-stage__rail" aria-hidden="true" />

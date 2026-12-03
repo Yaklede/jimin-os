@@ -476,3 +476,11 @@
 /* In the AI home the board's columns dissolve into the canvas, keeping the panes in one tree. */
 .assistant-desk__canvas > :is(.home-board__main, .home-board__rail, .home-board__composer) { display: contents; }
 .home-page .home-focus-panel[hidden] { display: none; }
+
+/* Before approval: where the approval will write, in one quiet line above the buttons. */
+.assistant-card__writes {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+}

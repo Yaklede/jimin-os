@@ -75,7 +75,14 @@ export const assistantBriefCopy = {
   review: "열어서 정하기",
   evidence: "원문·근거 보기",
   holding: (name?: string) => name ? `잠시 뒤 ${name}님에게 배정해요 · 되돌릴 수 있어요` : "잠시 뒤 배정해요 · 되돌릴 수 있어요",
-  working: (name?: string) => name ? `${name}님에게 배정하고 알리는 중` : "배정하고 알리는 중",
+  working: (name: string | undefined, notify: boolean) =>
+    name ? (notify ? `${name}님에게 배정하고 알리는 중` : `${name}님에게 배정하는 중`) : "배정하는 중",
+  /** Before approval: every place the approval writes to, in one line. */
+  writes: (parts: readonly string[]) => `승인하면 ${parts.join(" · ")}`,
+  writeNotify: (name: string) => `${name}님에게 Chat 알림`,
+  writeNoNotify: "Chat 알림 없음",
+  writeReply: "원문 대화에 답글",
+  writeItsm: (id: string) => `ITSM #${id} 반영`,
   failed: "배정하지 못했어요. 원문에서 다시 확인해 주세요.",
   receipt: (title: string, name?: string) => name ? `${title} → ${name}` : title,
   receiptDone: "배정 완료",

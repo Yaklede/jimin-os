@@ -201,6 +201,13 @@ function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }
   const say = kind === "urgent" ? c.say.urgent(Boolean(input)) : kind === "ready" ? c.say.ready
     : kind === "owner" ? c.say.owner : c.say.judgment(missing || studio.fields.basis);
   const due = dueLabel(item.suggestedDueAt, now);
+  const notify = Boolean(input?.assigneeName && item.notifiableAssigneeNames?.includes(input.assigneeName));
+  const itsmId = input?.itsmIssueUrl && !input.skipItsmSync ? input.itsmIssueUrl.split("/issues/").pop() : undefined;
+  const writes = input ? c.writes([
+    notify && input.assigneeName ? c.writeNotify(input.assigneeName) : c.writeNoNotify,
+    c.writeReply,
+    ...(itsmId ? [c.writeItsm(itsmId)] : []),
+  ]) : undefined;
 
   async function approve() {
     if (!input || working) return;
@@ -236,7 +243,8 @@ function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }
           <span aria-hidden="true">{name.slice(0, 1)}</span>{name}
         </button>)}
       </div>}
-      {working ? <AssistantLoadingMeter label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName)} /> : <div className="assistant-card__actions">
+      {writes && !working && <p className="assistant-card__writes">{writes}</p>}
+      {working ? <AssistantLoadingMeter label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName, notify)} /> : <div className="assistant-card__actions">
         <button type="button" className="text-button focus-visible-control" aria-expanded={open} onClick={onOpen}>
           {c.evidence}<ChevronRight aria-hidden="true" />
         </button>
