@@ -218,7 +218,7 @@
     opacity: 1;
     transition: none;
   }
-  .os-shell:not([data-platform="desktop"]) .home-greeting h1 {
+  .os-shell:not([data-platform="desktop"]) .home-greeting :is(h1, .home-appearance-heading > h2) {
     font-size: 20px;
     line-height: 28px;
   }

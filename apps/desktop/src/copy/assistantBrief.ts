@@ -72,7 +72,7 @@ export const assistantBriefCopy = {
   choose: "선택 필요",
   noDeadline: "마감 없음",
   ai: "AI",
-  aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값",
+  aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값이에요",
   priority: (value: number | null | undefined) => typeof value === "number" ? priority[value] ?? "보통" : "선택 필요",
   pick: "담당자 선택",
   approve: "승인하고 배정하기",

@@ -1092,14 +1092,18 @@ export function HomeWorkspace({
       >
         {/* The switch sits in the same corner in both homes, so toggling never moves it. */}
         <div className="home-pagebar">
-          <p className="home-pagebar__label" aria-hidden={focused || undefined}>{copy.navigation.home}</p>
+          {/* The page heading is always 나의 하루; the classic greeting or urgent title sits under it. */}
+          <p className="home-pagebar__label" aria-hidden="true">{copy.navigation.home}</p>
           {modeSwitch}
         </div>
         <div className="home-work-brief__message">
           <div className="home-appearance-heading">
-          <h1 id="home-overview-title" className={focused ? "sr-only" : undefined} tabIndex={-1}>
-            {focused ? copy.navigation.home : urgentBug?.suggestedTaskTitle ?? greeting}
-          </h1>
+          {focused ? (
+            <h1 id="home-overview-title" className="sr-only" tabIndex={-1}>{copy.navigation.home}</h1>
+          ) : <>
+            <h1 className="sr-only">{copy.navigation.home}</h1>
+            <h2 id="home-overview-title" tabIndex={-1}>{urgentBug?.suggestedTaskTitle ?? greeting}</h2>
+          </>}
           </div>
           {!focused && (urgentBug ? <>
             <p className="home-work-brief__reason"><strong>{workBriefText.reason}</strong> · {urgentBug.urgentBugEvidence?.productionImpact.quote}</p>

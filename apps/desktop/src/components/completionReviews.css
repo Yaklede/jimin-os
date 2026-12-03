@@ -91,7 +91,7 @@
   color: var(--text-strong);
 }
 .completion-reviews h2 > span {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 14px;
 }
 .completion-reviews header p {

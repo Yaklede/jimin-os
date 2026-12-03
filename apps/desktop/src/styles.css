@@ -709,7 +709,7 @@ svg {
   transform: translateY(-4px);
 }
 
-.home-greeting h1,
+.home-greeting :is(h1, .home-appearance-heading > h2),
 .page-heading h1 {
   margin: 0;
   color: var(--text-strong);
@@ -2496,7 +2496,7 @@ svg {
 }
 
 .external-text-link {
-  color: var(--accent);
+  color: var(--accent-text);
   overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
@@ -5724,7 +5724,7 @@ svg {
 }
 
 .home-inflow-tabs > button[aria-selected="true"] {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-tint);
   border-color: var(--border);
 }
@@ -7952,7 +7952,7 @@ svg {
   border-radius: 999px;
   padding: 4px 8px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -8086,7 +8086,7 @@ svg {
 
 .project-report-document__history li small {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (max-width: 760px) {
@@ -13596,7 +13596,7 @@ svg {
     padding: 0 2px;
   }
 
-  .home-greeting h1,
+  .home-greeting :is(h1, .home-appearance-heading > h2),
   .page-heading h1 {
     font-size: 22px;
   }
@@ -15278,7 +15278,7 @@ svg {
     padding-left: 12px;
   }
 
-  .home-greeting h1,
+  .home-greeting :is(h1, .home-appearance-heading > h2),
   .page-heading h1 {
     font-size: 18px;
   }
@@ -16433,7 +16433,7 @@ svg {
 .page-heading h1,
 .projects-heading h1,
 .meetings-page__heading h1,
-.home-greeting h1 {
+.home-greeting :is(h1, .home-appearance-heading > h2) {
   font-size: var(--type-page-title);
   line-height: 40px;
   font-weight: 600;

@@ -75,7 +75,7 @@ describe("native phone layout", () => {
     )?.[1];
     expect(greeting).toContain("transform: none");
     expect(greeting).toContain("min-height: 0");
-    expect(styles).toMatch(/\.home-greeting h1 \{[^}]*line-height: 28px/);
+    expect(styles).toMatch(/\.home-greeting :is\(h1, \.home-appearance-heading > h2\) \{[^}]*line-height: 28px/);
     expect(styles).toContain("clip-path: inset(50%)");
   });
 });

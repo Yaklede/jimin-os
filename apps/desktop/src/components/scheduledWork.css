@@ -12,7 +12,7 @@
   margin: 0 0 16px;
 }
 .scheduled-summary > svg:first-child {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .scheduled-summary span {
   flex: 1;
@@ -130,7 +130,7 @@
 }
 .scheduled-dialog button[aria-pressed="true"] {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .scheduled-dialog button.primary-button {
@@ -159,7 +159,7 @@
   display: inline-block;
   font-size: 12px;
   margin-left: 8px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .scheduled-badge[data-status="failed"] {
   color: var(--danger);

@@ -91,6 +91,7 @@ export const copy = {
   },
   navigation: {
     label: "Jimin OS 탐색",
+    skipToContent: "본문으로 건너뛰기",
     home: "나의 하루",
     mobileHome: "홈",
     more: "더보기",

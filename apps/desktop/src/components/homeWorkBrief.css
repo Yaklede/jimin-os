@@ -15,7 +15,7 @@
   overflow-wrap: anywhere;
 }
 
-.home-work-brief .home-work-brief__message h1 {
+.home-work-brief .home-work-brief__message :is(h1, .home-appearance-heading > h2) {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;

@@ -270,7 +270,7 @@
 @media (max-width: 720px) {
   .home-page .home-work-brief__message { width: 100%; }
   .home-appearance-heading { justify-content: space-between; }
-  .home-appearance-heading h1 { flex: 1; min-width: 0; }
+  .home-appearance-heading :is(h1, h2) { flex: 1; min-width: 0; }
   .home-appearance-switch { padding-inline: 4px; }
 }
 

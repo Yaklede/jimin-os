@@ -43,9 +43,6 @@ function watchMotion(listener: () => void) {
 }
 const reducedMotion = () => window.matchMedia(motionQuery).matches;
 
-// The briefing is written out once per app session; later visits show it at once.
-let briefStreamed = false;
-
 export function AssistantBriefFeed({
   mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
   attention, attentionCounts, heldItemId,
@@ -58,20 +55,9 @@ export function AssistantBriefFeed({
     ...c.summary(brief.counts, brief.newCount, completion),
     ...(attentionCounts ? c.attention(attentionCounts.failures, attentionCounts.overdue, attentionCounts.connections) : []),
   ] : [];
-  const fullText = segments.map(s => s.text).join("");
-  const [shown, setShown] = useState(() => briefStreamed ? Infinity : 0);
-  useEffect(() => {
-    if (!ready || shown >= fullText.length) return;
-    if (reduced) { briefStreamed = true; setShown(Infinity); return; }
-    const timer = window.setInterval(() => setShown(n => {
-      const next = n + 2;
-      if (next >= fullText.length) { briefStreamed = true; window.clearInterval(timer); return Infinity; }
-      return next;
-    }), 22);
-    return () => window.clearInterval(timer);
-  }, [ready, reduced, fullText.length, shown]);
-  const streaming = ready && shown < fullText.length;
-  const cardsVisible = ready && !streaming;
+  // The briefing arrives whole, with a short fade: no simulated typing, and a screen
+  // reader hears it once instead of in pieces.
+  const cardsVisible = ready;
   const cards = brief?.cards ?? [];
   const feedRef = useRef<HTMLDivElement>(null);
 
@@ -90,18 +76,17 @@ export function AssistantBriefFeed({
 
   return (
     <div ref={feedRef} className="assistant-feed" data-mode={mode} aria-label={c.label} role="region" onKeyDown={moveCard}>
-      <section className="assistant-feed__brief" aria-live="polite" aria-busy={!ready || streaming}>
-        <span className="assistant-feed__portrait" data-thinking={!ready || streaming}>
+      <section className="assistant-feed__brief" aria-live="polite" aria-busy={!ready}>
+        <span className="assistant-feed__portrait" data-thinking={!ready}>
           <RepresentativeImage />
-          {(!ready || streaming) && !reduced && <span className="assistant-feed__orb"><ActivityOrb state={ready ? "composing" : "working"} /></span>}
+          {!ready && !reduced && <span className="assistant-feed__orb"><ActivityOrb state="working" /></span>}
         </span>
         <div className="assistant-feed__brief-body">
           <p className="assistant-feed__who">{c.who} · {c.briefAt(now.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }))}</p>
           {!ready ? <AssistantLoadingMeter label={mobileText.reading} /> : (
             <BriefText phone={mode === "phone"}>
               <span>{c.greeting(now.getHours())} </span>
-              {renderSegments(segments, shown)}
-              {streaming && <span className="assistant-feed__caret" aria-hidden="true" />}
+              {renderSegments(segments, Infinity)}
             </BriefText>
           )}
         </div>
@@ -260,5 +245,8 @@ function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }
 }
 
 function AiTag() {
-  return <span className="assistant-card__ai" title={c.aiHint}>{c.ai}</span>;
+  // The meaning lives in text, not a hover title, so a screen reader hears why the value is a guess.
+  return <span className="assistant-card__ai" title={c.aiHint}>
+    {" "}<span aria-hidden="true">{c.ai}</span><span className="sr-only">{c.aiHint}</span>
+  </span>;
 }

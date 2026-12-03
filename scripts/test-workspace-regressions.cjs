@@ -1306,6 +1306,46 @@ test("home-attention-hides-for-today-and-reopens", async (page) => {
   assert(await notice.locator(".home-attention__row").first().evaluate(el => el === document.activeElement), "focus returns to the first item");
 }, { review: "receipt" });
 
+// Keyboard and screen-reader basics: a skip link to the content, one page heading, and text blue that reads at AA.
+test("skip-link-heading-and-text-contrast", async (page) => {
+  await page.getByRole("region", { name: "놓치면 안 되는 일" }).waitFor();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "본문으로 건너뛰기" });
+  assert(await skip.evaluate(el => el === document.activeElement), "the first Tab lands on the skip link");
+  assert((await skip.boundingBox()).y >= 0, "the skip link shows when focused");
+  await page.keyboard.press("Enter");
+  assert(await page.evaluate(() => document.activeElement?.id === "workspace-main"), "Enter moves focus to the content");
+  const h1 = await page.locator("h1").evaluateAll(list => list.map(h => h.textContent.trim()));
+  assert.deepEqual(h1, ["나의 하루"], "the page heading is 나의 하루");
+  const ratio = await page.evaluate(() => {
+    const lum = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number).map(c => c / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent-text)";
+    document.body.append(probe);
+    const text = lum(getComputedStyle(probe).color);
+    probe.remove();
+    return 1.05 / (text + 0.05);
+  });
+  assert(ratio >= 4.5, `blue text on white reads at AA (${ratio.toFixed(2)}:1)`);
+}, { review: "receipt", theme: "light" });
+
+// Phone touch targets on the AI home are at least 44px tall, counting a chip's invisible hit area.
+test("phone-touch-targets-reach-44px", async (page) => {
+  await page.locator(".assistant-card").first().waitFor();
+  const small = await page.evaluate(() => [...document.querySelectorAll("button, a[href], [role=tab], [role=switch], summary")]
+    .filter(el => {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height || getComputedStyle(el).visibility === "hidden") return false;
+      const after = getComputedStyle(el, "::after");
+      const extra = after.content !== "none" && after.position === "absolute" ? Math.max(0, -parseFloat(after.top) * 2) : 0;
+      return box.height + extra < 44 || box.width < 44;
+    })
+    .map(el => `${(el.getAttribute("aria-label") || el.textContent).trim().slice(0, 20)} ${Math.round(el.getBoundingClientRect().height)}px`));
+  assert.deepEqual(small, [], "no target below 44px");
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+
 // On a wide window the to-do list sits below the requests, not beside them, and every view stays readable.
 test("wide-rails-keep-every-view-readable", async (page) => {
   const tasks = page.locator(".home-board__rail .home-direct-tasks");

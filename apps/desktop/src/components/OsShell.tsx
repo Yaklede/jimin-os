@@ -376,6 +376,17 @@ export function OsShell({
       data-home-chat={homeChatVisible || undefined}
       data-platform={runtimePlatform}
     >
+      <a
+        className="skip-link"
+        href="#workspace-main"
+        onClick={(event) => {
+          // Focus the content itself so the next Tab lands on its first control.
+          event.preventDefault();
+          workspaceRef.current?.focus();
+        }}
+      >
+        {copy.navigation.skipToContent}
+      </a>
       <aside className="os-sidebar" aria-label={copy.navigation.label}>
         <button
           className="os-brand focus-visible-control"
@@ -529,8 +540,10 @@ export function OsShell({
           )}
         </div>
         <main
+          id="workspace-main"
           className="os-content"
           ref={workspaceRef}
+          tabIndex={-1}
         >
           <div
             className="os-content__view"

@@ -57,14 +57,6 @@
 }
 .assistant-feed__text strong { font-weight: 650; color: var(--accent-text); }
 .assistant-feed__text:focus { outline: none; }
-.assistant-feed__caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-inline-start: 2px;
-  vertical-align: -2px;
-  background: var(--accent-text);
-}
 
 .assistant-feed__section {
   display: flex;
@@ -118,7 +110,7 @@
   background: var(--border);
 }
 .assistant-card__fields > div { min-width: 0; padding: 9px 12px; background: var(--surface-subtle); }
-.assistant-card__fields dt { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; color: var(--faint, var(--muted)); }
+.assistant-card__fields dt { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 11px; line-height: 16px; color: var(--faint, var(--muted)); }
 .assistant-card__fields dd {
   margin: 0;
   overflow: hidden;
@@ -134,10 +126,11 @@
   padding: 0 5px;
   border: 1px solid color-mix(in srgb, var(--accent-text) 40%, transparent);
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 .assistant-card__quote {
   display: flex;
@@ -242,7 +235,7 @@
 .assistant-feed__link:hover { background: var(--surface-hover); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .assistant-feed__caret { animation: assistant-caret 1s steps(1) infinite; }
+  .assistant-feed__text { animation: assistant-brief-in 280ms ease-out both; }
   .assistant-card { animation: assistant-card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--card-index, 0) * 90ms); }
   .assistant-receipt { animation: assistant-card-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .assistant-receipt::after {
@@ -255,7 +248,7 @@
     pointer-events: none;
   }
   .assistant-card[data-kind="urgent"] .assistant-card__dot { animation: assistant-pulse 1.8s ease-in-out infinite; }
-  @keyframes assistant-caret { 50% { opacity: 0; } }
+  @keyframes assistant-brief-in { from { opacity: 0; } }
   @keyframes assistant-card-in { from { opacity: 0; transform: translateY(8px); } }
   @keyframes assistant-shine { to { transform: translateX(100%); } }
   @keyframes assistant-pulse { 50% { box-shadow: 0 0 0 7px transparent; } }

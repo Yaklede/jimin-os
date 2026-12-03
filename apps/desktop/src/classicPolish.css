@@ -171,7 +171,7 @@ body {
     border-radius: 0 3px 3px 0;
     background: var(--danger);
   }
-  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message h1 {
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message :is(h1, .home-appearance-heading > h2) {
     font-size: 24px;
     line-height: 32px;
   }
@@ -519,4 +519,40 @@ body {
   color: var(--muted);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Keyboard users jump past the sidebar and toolbar straight to the page content. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px var(--focus);
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus-visible { transform: none; outline: none; }
+.os-content:focus { outline: none; }
+
+/* Phone touch targets reach 44px. The chips keep their 36px look and grow an invisible
+   hit area instead, so the fixed controls above the composer don't get taller. */
+@media (max-width: 720px) {
+  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut { position: relative; }
+  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  :root .assistant-feed[data-mode] .assistant-card__actions .text-button,
+  :root .assistant-feed .assistant-feed__link,
+  :root .home-page.home-page--focused[data-mobile-assistant] .home-focus-bar__more > summary,
+  .home-focus-bar__control { min-height: 44px; }
 }
