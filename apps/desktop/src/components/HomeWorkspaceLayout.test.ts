@@ -120,7 +120,7 @@ describe("home request-first layout", () => {
     );
   });
   it.each([false, true])(
-    "keeps scheduling and today's shortcut above the queue, then direct tasks (mobile=%s)",
+    "keeps scheduling and today's shortcut above the queue, then the composer and direct tasks (mobile=%s)",
     (mobile) => {
       layout.mobile = mobile;
       const markup = renderToStaticMarkup(
@@ -138,11 +138,12 @@ describe("home request-first layout", () => {
       expect(scheduled).toBeGreaterThan(-1);
       expect(today).toBeGreaterThan(scheduled);
       expect(incoming).toBeGreaterThan(today);
-      expect(tasks).toBeGreaterThan(incoming);
-      expect(assistant).toBeGreaterThan(tasks);
+      // The composer sits right under the requests, before the to-do list.
+      expect(assistant).toBeGreaterThan(incoming);
+      expect(tasks).toBeGreaterThan(assistant);
       expect(markup).toContain('aria-controls="home-today-task-list"');
       expect(markup).not.toContain('class="inflow-recovery"');
-      expect(markup).toContain("반영 실패 2건 확인하기");
+      expect(markup).toContain("반영 실패 2건");
       expect(markup).not.toContain("Chat 반영 확인하기");
       expect(markup).not.toContain("이 알림만 다시 보내기");
       expect(

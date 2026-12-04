@@ -466,7 +466,8 @@ body {
 .home-attention[data-compact] .home-attention__reopen {
   border-radius: 999px;
 }
-/* Under the AI briefing the sentence already explains each item, so the rows shrink to one line of pills. */
+/* On both homes the rows shrink to one line of pills; only the urgent request keeps a full card.
+   Each reason stays in the accessible name and the hover hint. */
 .home-attention[data-compact] ul {
   display: flex;
   flex-wrap: wrap;

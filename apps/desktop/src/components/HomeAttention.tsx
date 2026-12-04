@@ -12,7 +12,7 @@ export type HomeAttentionProps = {
   onOpenDelivery(): void;
   onOpenOverdue(): void;
   onOpenSettings(): void;
-  /** One line of pills under the AI briefing, which already says why each one matters. */
+  /** One line of pills; the reason for each sits in its accessible name and hover hint. */
   compact?: boolean;
 };
 
@@ -126,7 +126,7 @@ function Row({ tone, icon, title, detail, onOpen }: {
 }) {
   return (
     <li>
-      <button type="button" className="home-attention__row focus-visible-control" data-tone={tone} onClick={onOpen}>
+      <button type="button" className="home-attention__row focus-visible-control" data-tone={tone} title={detail} onClick={onOpen}>
         <span className="home-attention__icon" aria-hidden="true">{icon}</span>
         <span className="home-attention__copy">
           <strong>{title}</strong>{" "}

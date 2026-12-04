@@ -985,8 +985,9 @@ export function HomeWorkspace({
         setOverdueRequest((n) => n + 1);
     },
   };
-  const deliveryAttention = <HomeAttention key="attention" {...attentionProps} />;
-  const feedAttention = <HomeAttention key="attention" {...attentionProps} compact />;
+  // Both homes show the same one-line pills; only the urgent request keeps a full card.
+  const deliveryAttention = <HomeAttention key="attention" {...attentionProps} compact />;
+  const feedAttention = deliveryAttention;
   const secondaryPanes = (
     <Fragment key="secondary">
       {(focused || mobile) && schedulePane}
@@ -1272,10 +1273,12 @@ export function HomeWorkspace({
                 <X aria-hidden="true" />
               </button>
             </div>}
-            {/* DOM order stays inbox → tasks → composer → the rest (reading and Tab order); the grid places them. */}
+            {/* DOM order is inbox → composer → tasks → the rest (reading and Tab order). The composer sits
+                right under the requests, where "이 요청에 대해 질문 쓰기" sends its draft, instead of
+                after the whole to-do list. */}
             <div className="home-board__main">{requestPane}</div>
-            <div className="home-board__rail">{taskPane}</div>
             {!focused && <div className="home-board__composer">{composer}</div>}
+            <div className="home-board__rail">{taskPane}</div>
             <div className="home-board__rail home-board__rail--more">{secondaryPanes}</div>
           </section>
         </div>}

@@ -510,7 +510,7 @@ test("late-delivery-failure", async (page) => {
   });
   await openAssignment(page);
   await page.clock.runFor(86_000);
-  await button(page, /반영 실패 7건 확인하기/).waitFor();
+  await button(page, /반영 실패 7건/).waitFor();
   await page
     .getByRole("alert")
     .filter({ hasText: /아직 반영되지 않은|반영하지 못한|실패/ })
@@ -1291,7 +1291,7 @@ test("approval-waits-and-can-be-undone", async (page) => {
 // The must-not-miss notice can be folded for today, stays folded after a reload, and opens again.
 test("home-attention-hides-for-today-and-reopens", async (page) => {
   const notice = page.getByRole("region", { name: "놓치면 안 되는 일" });
-  await notice.getByRole("button", { name: /반영 실패 \d+건 확인하기/ }).waitFor();
+  await notice.getByRole("button", { name: /반영 실패 \d+건/ }).waitFor();
   const rows = await notice.locator(".home-attention__row").count();
   await notice.getByRole("button", { name: "오늘은 숨기기" }).click();
   const reopen = notice.getByRole("button", { name: `숨긴 알림 ${rows}개 다시 보기` });
