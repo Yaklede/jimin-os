@@ -68,3 +68,13 @@ for index in "${!test_names[@]}"; do
 done
 
 printf 'PostgreSQL integration tests passed: %s isolated scenarios.\n' "${#test_names[@]}"
+
+# These suites need a real database and deliberately never use a configured
+# production model or chat destination. Keep them in the normal PostgreSQL gate.
+database_name="jimin_test_assistant_evidence"
+docker exec "${container_name}" createdb -U "${database_user}" "${database_name}"
+evidence_database_url="${test_database_url%/*}/${database_name}"
+JIMIN_TEST_DATABASE_URL="${evidence_database_url}" \
+  cargo test --locked -p jimin-storage --test assistant_work_evidence -- --ignored --test-threads=1
+JIMIN_TEST_DATABASE_URL="${evidence_database_url}" \
+  cargo test --locked -p jimin-agent chat_reports_full_history -- --ignored --test-threads=1
