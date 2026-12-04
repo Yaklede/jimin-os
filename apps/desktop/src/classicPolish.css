@@ -668,12 +668,40 @@ body {
   }
 }
 
-/* Phone top bar on the classic home: a short "질문" label instead of a cut-off
-   placeholder, and no stray date line under the controls (the AI home shows neither). */
+/* Phone top bar: one bar on every page. The left holds the page's own entry (the AI home's
+   "대화 · 지민 · switch", elsewhere a "질문" control drawn like the "대화" one); the right is
+   always theme + "⋯", and the date, quick actions and refresh live in "⋯" on every page,
+   as they already did on the AI home. */
 @media (max-width: 720px) {
   .os-shell:not([data-platform="desktop"]) .os-command-launcher__full { display: none; }
   .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact { display: inline; }
-  .os-shell:not([data-platform="desktop"]) .os-topbar__date { display: none; }
+  .os-shell:not([data-platform="desktop"]) .os-topbar :is(.os-topbar__date, .os-quick-launcher, .os-topbar__refresh) { display: none; }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__inner { display: flex; align-items: center; gap: 4px; }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__controls { gap: 0; margin-inline-start: auto; }
+  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools { display: grid; }
+  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools time { padding: 8px 12px; font-size: 13px; color: var(--muted); }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher {
+    flex: none;
+    gap: 4px;
+    width: auto;
+    max-width: none;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px 0 8px;
+    border-radius: var(--radius-control);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher svg { width: 20px; height: 20px; flex: none; }
+  @media (hover: hover) {
+    :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:hover { background: var(--surface-hover); }
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:active { background: var(--surface-hover); }
 }
 
 /* The weight ceiling is 600. Browsers default strong, b, headings and th to bold (700);
