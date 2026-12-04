@@ -449,7 +449,8 @@ export function MeetingsWorkspace({
         >
           <div className="meetings-section-heading">
             <h2>{copy.meetings.recent}</h2>
-            <span>{copy.meetings.count(meetings.length)}</span>
+            {/* No count until the list has loaded: "0개" would read as "no meetings". */}
+            {(!loading || meetings.length > 0) && <span>{copy.meetings.count(meetings.length)}</span>}
             {meetings.length > 0 && <button
               className="meetings-list__mobile-toggle focus-visible-control"
               type="button"
@@ -504,7 +505,7 @@ export function MeetingsWorkspace({
         </aside>
 
         <main className="meeting-detail" aria-live="polite">
-          {detailLoading && detail?.id !== selectedMeetingId ? (
+          {(detailLoading && detail?.id !== selectedMeetingId) || (loading && meetings.length === 0) ? (
             <MeetingDetailSkeleton visible={skeletonVisible} />
           ) : detail ? (
             <MeetingReview

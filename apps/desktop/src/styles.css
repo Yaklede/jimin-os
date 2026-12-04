@@ -536,21 +536,6 @@ svg {
   gap: 12px;
 }
 
-.workspace-route-fallback__heading,
-.workspace-route-fallback__summary,
-.workspace-route-fallback__surface > span {
-  display: grid;
-  border-radius: 8px;
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--surface-subtle) 88%, var(--border)) 25%,
-    color-mix(in srgb, var(--surface-subtle) 58%, var(--surface)) 50%,
-    color-mix(in srgb, var(--surface-subtle) 88%, var(--border)) 75%
-  );
-  background-position: 100% 0;
-  background-size: 240% 100%;
-  animation: skeleton-shimmer 1500ms ease-in-out infinite;
-}
 
 .workspace-route-fallback__heading {
   width: min(36%, 280px);
@@ -2488,11 +2473,20 @@ svg {
   gap: 12px;
 }
 
-.decision-page__skeleton span {
+.decision-page__skeleton .content-skeleton__shape {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton--calendar-entry {
+  width: 72%;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.skeleton--card {
   height: 116px;
   border-radius: var(--radius-panel);
-  background: var(--surface-subtle);
-  animation: skeleton-pulse 1400ms ease-in-out infinite;
 }
 
 .external-text-link {

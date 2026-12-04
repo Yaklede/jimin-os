@@ -226,6 +226,23 @@ test("desk-question-is-answered-in-place", async page => {
   await page.locator(".assistant-card").first().waitFor();
 }, { "home-choice": "none" }, { viewport: { width: 1280, height: 800 } });
 
+// While a page is still loading it shows its loading shape, never its empty state.
+test("pages-do-not-show-empty-states-while-loading", async (page) => {
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = async (...args) => { await new Promise((resolve) => setTimeout(resolve, 2000)); return original(...args); };
+  });
+  await button(page, "회의").click();
+  await page.waitForTimeout(800);
+  const meetings = page.locator(".meetings-page, .meetings-layout").first();
+  assert.equal(await page.getByText("회의를 선택해 주세요", { exact: true }).filter({ visible: true }).count(), 0);
+  assert.equal(await page.locator(".meetings-section-heading span").filter({ hasText: /^0개$/ }).count(), 0);
+  assert(await meetings.locator('.content-skeleton[data-visible="true"]').count() > 0, "meetings show the loading shape");
+  await button(page, "일정").click();
+  await page.waitForTimeout(800);
+  assert(await page.locator(".planning-calendar__grid .skeleton--calendar-entry").count() > 0, "the unloaded month shows placeholder lines");
+});
+
 test("inline-home-send-recovery", async page => {
   const input = page.getByRole("textbox", {name:"새 대화 입력"});
   const form = page.locator(".home-command__form");

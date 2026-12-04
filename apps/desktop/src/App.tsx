@@ -6,6 +6,7 @@ import {
   type DeckAction,
 } from "./open-deck-bridge";
 import { useTaskCompletion } from "./components/TaskCompletionDialog";
+import { SkeletonBlock } from "./components/ContentSkeleton";
 import { retryDeliveryRecovery } from "./api/deliveryRecovery";
 import { retryWebhookDelivery } from "./api/webhooks";
 import { AssignmentReceipt } from "./components/AssignmentReceipt";
@@ -6757,12 +6758,12 @@ function LaunchSplash() {
 function WorkspaceRouteFallback() {
   return (
     <section className="workspace-route-fallback" aria-busy="true">
-      <span className="workspace-route-fallback__heading" aria-hidden="true" />
-      <span className="workspace-route-fallback__summary" aria-hidden="true" />
+      <SkeletonBlock className="workspace-route-fallback__heading" />
+      <SkeletonBlock className="workspace-route-fallback__summary" />
       <div className="workspace-route-fallback__surface" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+        <SkeletonBlock />
+        <SkeletonBlock />
+        <SkeletonBlock />
       </div>
       <span className="sr-only" role="status" aria-live="polite">
         {copy.launch.loading}

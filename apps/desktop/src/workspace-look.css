@@ -392,45 +392,6 @@
   background-color: var(--work-field);
 }
 
-/* Keep an already-loaded view stable on background refresh. The aria-busy
-   owner supplies status; this bounded marker does not imply a percentage. */
-:root[data-workspace-look="os"]
-  .os-shell
-  :is(
-    .planning-page[data-refreshing="true"] > .planning-toolbar,
-    .projects-page[data-refreshing="true"] > .projects-heading
-  ) {
-  position: relative;
-}
-
-:root[data-workspace-look="os"]
-  .os-shell
-  :is(
-    .planning-page[data-refreshing="true"] > .planning-toolbar,
-    .projects-page[data-refreshing="true"] > .projects-heading
-  )::after {
-  content: "";
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 8px;
-  inline-size: min(25%, 72px);
-  block-size: 2px;
-  border-radius: 2px;
-  background-color: var(--work-accent-ink);
-  pointer-events: none;
-}
-
-@keyframes workspace-refresh-marker {
-  from {
-    opacity: 0.48;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(100%);
-  }
-}
-
 @media (hover: hover) {
   :root[data-workspace-look="os"]
     .os-shell
@@ -454,17 +415,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-workspace-look="os"]
-    .os-shell
-    :is(
-      .planning-page[data-refreshing="true"] > .planning-toolbar,
-      .projects-page[data-refreshing="true"] > .projects-heading
-    )::after {
-    opacity: 0;
-    animation: workspace-refresh-marker 1400ms 300ms ease-in-out infinite
-      alternate;
-  }
-
   :root[data-workspace-look="os"]
     .os-shell
     :is(

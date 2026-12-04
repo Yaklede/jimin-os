@@ -56,7 +56,7 @@ import {
   assistantTurnFeedback,
 } from "./conversationResponse";
 import { AssistantMarkdown } from "./AssistantMarkdown";
-import { AssistantActivity, AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantActivity } from "./AssistantActivity";
 import { LinkifiedText } from "./ExternalTextLink";
 import { RepresentativeImage } from "./RepresentativeImage";
 import "./assistantConversation.css";
@@ -1444,7 +1444,6 @@ function LoadingConversationRows({ visible }: { visible: boolean }) {
       className="assistant-history__loading"
       label={copy.home.loadingShort}
       visible={visible}
-      visibleStatus={<AssistantLoadingMeter />}
     >
       {Array.from({ length: 3 }, (_, index) => (
         <span className="assistant-history-skeleton__row" key={index}>
@@ -1462,7 +1461,6 @@ function LoadingMessages({ visible }: { visible: boolean }) {
       className="assistant-transcript__loading"
       label={copy.home.loadingShort}
       visible={visible}
-      visibleStatus={<AssistantLoadingMeter />}
     >
       <span className="assistant-message-skeleton" data-role="user">
         <span className="assistant-message-skeleton__meta">

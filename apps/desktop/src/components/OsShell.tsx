@@ -517,10 +517,8 @@ export function OsShell({
                 onClick={onRefresh}
                 disabled={refreshing}
               >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={refreshing ? "spin" : ""}
-                />
+                {/* The bar under the top bar shows the refresh; the icon stays still. */}
+                <RefreshCw aria-hidden="true" />
               </button>
               <AppearanceControl />
               {mobileMoreMenu}

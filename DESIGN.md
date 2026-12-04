@@ -163,6 +163,15 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Approval panel: explicit action, affected service/data, approve and decline choices
 - Inline notice: bounded status-specific explanation with an accessible live region
 - Skeleton: matches the final row structure and appears after the request begins
+- Loading, one signal per situation:
+  1. First load: `SkeletonGroup` + `SkeletonBlock` only (one shimmer, color and radius; only the
+     shape follows the content). Shown 300ms after the request starts so fast loads never flash.
+     Counts and empty-state copy ("0개", "선택해 주세요", "없어요") wait until the load ends.
+  2. Refresh with content already on screen: the content stays as it is; the shell's top bar
+     (`.os-page-load`) is the only signal. No page-local marker, no dimmed rows, no spinning icon.
+  3. A pressed button working: the spinner inside that button.
+  4. The assistant working: the activity orb with its status line; while a reply has no words yet,
+     a typing bubble in the thread.
 - Buttons: one filled primary action and quiet secondary/icon actions where space is constrained.
   Four classes only: `primary-button`, `secondary-button`, `text-button`, `icon-button`, plus
   `destructive-button` (final delete or discard) and `destructive-quiet-button`. No panel keeps
@@ -183,7 +192,8 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Empty: a clear source-specific explanation and useful next action; no invented personal data.
 - Account connection: a real server state keeps the composer unavailable until the managed
   ChatGPT connection is ready; the one-time code is presented with an explicit open action.
-- Loading: content-shaped skeletons and `aria-busy`; the active action is disabled.
+- Loading: content-shaped skeletons and `aria-busy`; the active action is disabled. See the
+  four loading signals above; a view never shows its empty state while it is still loading.
 - Active request: real server-emitted processing state remains readable while navigating away.
 - Ready: result, context rows, and one accent summary marker.
 - Approval needed: action scope and the user's choices are visible together.

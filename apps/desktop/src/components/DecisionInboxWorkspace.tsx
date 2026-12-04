@@ -26,6 +26,7 @@ import {
   inflowRecoveryItems,
 } from "../inflowDeliveryState";
 import { DeliveryRecoveryPanel } from "./DeliveryRecoveryPanel";
+import { SkeletonBlock, SkeletonGroup } from "./ContentSkeleton";
 import { InflowRecoveryPanel } from "./InflowRecoveryPanel";
 import {
   GmailInflowReview,
@@ -761,10 +762,10 @@ function formatDecisionTime(value: string): string {
 
 function DecisionInboxSkeleton() {
   return (
-    <div className="decision-page__skeleton" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
+    <SkeletonGroup className="decision-page__skeleton" label={copy.home.loadingShort} visible>
+      <SkeletonBlock className="skeleton--card" />
+      <SkeletonBlock className="skeleton--card" />
+      <SkeletonBlock className="skeleton--card" />
+    </SkeletonGroup>
   );
 }

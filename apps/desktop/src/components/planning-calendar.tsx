@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { PlanningWeekCalendar } from "./planning-week-calendar";
+import { SkeletonBlock, useDelayedSkeleton } from "./ContentSkeleton";
 import {
   calendarTasksForDay,
   shouldPinCalendarPreview,
@@ -52,6 +53,9 @@ export function PlanningCalendar({
     onOpenTask,
   );
   const days = planningCalendarDays(range);
+  // The dates are known before anything loads; only their entries are not. Until the first snapshot
+  // arrives each day shows a placeholder line, so an unloaded month never reads as an empty one.
+  const entriesSkeleton = useDelayedSkeleton(loading && !snapshot && !reports);
   const restoreDateFocus = useRef(false);
   useEffect(() => {
     if (loading || !restoreDateFocus.current) return;
@@ -125,6 +129,7 @@ export function PlanningCalendar({
       <div
         className="planning-calendar__grid"
         role="group"
+        aria-busy={(loading && !snapshot) || undefined}
         aria-describedby={hintId}
         aria-label={copy.schedule.selectCalendarDate}
       >
@@ -261,6 +266,11 @@ export function PlanningCalendar({
                   {!outside && dayReports.length > 0
                     ? copy.projects.inflowHomeCalendarCount(dayReports.length)
                     : ""}
+                </span>
+              )}
+              {!outside && entriesSkeleton && entries.length === 0 && (
+                <span className="planning-calendar__entries" aria-hidden="true">
+                  <SkeletonBlock className="skeleton--calendar-entry" />
                 </span>
               )}
               {!outside && entries.length > 0 && (
