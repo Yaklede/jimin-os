@@ -616,9 +616,17 @@ body {
 }
 :root .home-page--classic .inflow-review-queues .home-inflow-review__queue-item { padding-inline: 4px; }
 
-/* Settings: grouped rows split by dividers inside the one panel, not a card per row
-   with a second card (the Gmail workspace) inside it. */
+/* Settings: one panel, one inset. Every row (shortcuts, model, connections) starts on the
+   same 24px line and is split from the next by a full-width divider; no card per row and
+   no second card (the Gmail workspace) inside one. */
+:root .settings-list { --settings-inset: 24px; }
+:root .settings-shortcuts :is(li, .settings-shortcuts__footer),
+:root .settings-model-field {
+  padding-inline: var(--settings-inset);
+}
 :root .settings-list > :is(.settings-row, .settings-gmail) {
+  margin: 0;
+  padding: 20px var(--settings-inset);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -627,12 +635,29 @@ body {
 :root .settings-list > :is(.settings-row, .settings-gmail) + :is(.settings-row, .settings-gmail) {
   border-top: 1px solid var(--border);
 }
+/* The Gmail accounts sit under the Gmail copy, as part of that row. */
+:root .settings-gmail .settings-gmail__workspace-grid { margin-inline-start: 56px; }
 :root .settings-gmail .settings-gmail__workspace {
+  border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding: 0;
+}
+:root .settings-gmail .settings-gmail__workspace > header {
+  min-height: 0;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+}
+:root .settings-gmail .settings-gmail__workspace > :is(.settings-gmail__workspace-empty, .settings-gmail__workspace-footer) {
+  padding: 0 0 12px;
+}
+:root .settings-gmail .settings-gmail__workspace > .settings-gmail__workspace-footer { padding-bottom: 0; }
+:root .settings-gmail .settings-gmail__account { padding-inline: 0; }
+@media (max-width: 720px) {
+  :root .settings-list { --settings-inset: 16px; }
+  :root .settings-gmail .settings-gmail__workspace-grid { margin-inline-start: 0; }
 }
 
 /* Phone AI home: the chip row folds away while scrolling down and returns on the way up
