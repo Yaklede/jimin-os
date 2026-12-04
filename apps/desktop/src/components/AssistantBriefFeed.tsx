@@ -73,9 +73,10 @@ export function AssistantBriefFeed({
   useEffect(() => {
     if (mode !== "desk") return;
     function moveCard(event: globalThis.KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      const key = event.key.toLowerCase();
-      if (key !== "j" && key !== "k") return;
+      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      // The physical key, as the app's other shortcuts do: with Korean input on, J arrives as "ㅓ".
+      const key = event.code === "KeyJ" ? "j" : event.code === "KeyK" ? "k" : undefined;
+      if (!key) return;
       if (editableShortcutTarget(event.target)) return;
       if (event.target instanceof Element && event.target.closest(".assistant-desk__canvas, [role=dialog], dialog[open], [aria-modal=true]")) return;
       const feed = feedRef.current;

@@ -511,6 +511,10 @@ test("brief-keys-and-receipt-settle", async (page) => {
   assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가", "J works before anything is clicked");
   await page.keyboard.press("j");
   assert.equal(await focusedTitle(), "로그인 안내 문구 개선");
+  // With Korean input on, the same keys arrive as "ㅏ"/"ㅓ"; only the physical key is stable.
+  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ㅏ", code: "KeyK", bubbles: true, cancelable: true })));
+  assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가", "K works with Korean input");
+  await page.keyboard.press("j");
   const input = page.locator("#home-assistant-command");
   await input.focus(); await page.keyboard.press("j");
   assert.equal(await input.inputValue(), "j", "typing J stays in the input");
