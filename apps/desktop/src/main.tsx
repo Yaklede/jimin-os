@@ -43,15 +43,6 @@ if (designPreview) {
         .catch(() => undefined)
     : undefined;
   installDesignPreview(snapshot);
-  if (import.meta.env.VITE_DESIGN_PREVIEW === "1") {
-    const { saveDeviceSession } = await import("./device-session");
-    await saveDeviceSession({
-      tokens: {
-        accessToken: "design-preview",
-        refreshToken: "design-preview",
-      },
-    });
-  }
 }
 
 const previewHome = designPreview ? new URLSearchParams(location.search).get("preview-home") : null;

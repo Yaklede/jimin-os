@@ -26,10 +26,18 @@ import type { CompletionReview } from "./api/completionReviews";
 import type { TicketDraftRequest, TicketDraftResponse } from "./ticket-prompt";
 import type { MeetingDetail } from "./api/meetings";
 import type { AssignmentDelivery, AssignmentReceiptData, SourceDeliveryState } from "./api/assignmentReceipt";
+import type { SessionTokens } from "./api/planning";
+import { startDesignPreviewSession } from "./device-session";
+import { createUuidV7 } from "./uuid";
+
+function issuePreviewTokens(): SessionTokens {
+  return { accessToken: createUuidV7(), refreshToken: createUuidV7() };
+}
 
 // Fixtures for local preview or an explicit design-preview build only.
 export function installDesignPreview(snapshot?: Parameters<typeof createProjectParity>[0]): void {
   const originalFetch = window.fetch.bind(window);
+  startDesignPreviewSession(issuePreviewTokens());
   const review = new URLSearchParams(window.location?.search).get("review");
   const keyboardReview = review === "keyboard";
   const homeFlow = review === "home-flow" ? createHomeFlowPreview() : undefined;
@@ -639,14 +647,20 @@ export function installDesignPreview(snapshot?: Parameters<typeof createProjectP
       input instanceof Request ? input.url : String(input),
       location.origin,
     );
-    const path = url.pathname.replace(/^\/server/, "");
+    const path = url.pathname.replace(/^\/server(?=\/|$)/, "");
     const method = (
       init?.method ?? (input instanceof Request ? input.method : "GET")
     ).toUpperCase();
     const projectId = path.startsWith("/v1/projects/") ? decodeURIComponent(path.split("/")[3]) : undefined;
     const otherParityProject = Boolean(parity && projectId && projectId !== parityProjectId);
-    if (!path.startsWith("/v1/") && !path.startsWith("/health/"))
+    if (!path.startsWith("/v1/") && !path.startsWith("/health/")) {
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      if (url.origin !== location.origin || url.pathname === "/server" || url.pathname.startsWith("/server/") ||
+          (method !== "GET" && method !== "HEAD") || headers.has("Authorization")) {
+        return json({ error: "design_preview_only" }, 400);
+      }
       return originalFetch(input, init);
+    }
     if ((keyboardReview || workspaceReview) && method === "GET") {
       if (path === "/v1/meetings") {
         const { transcript: _transcript, ...summary } = reviewMeeting;
@@ -1045,11 +1059,7 @@ export function installDesignPreview(snapshot?: Parameters<typeof createProjectP
       return json({ ok: true });
     }
     if (path === "/v1/access/session" || path === "/v1/auth/refresh")
-      return json({
-        accessToken: "design-preview",
-        refreshToken: "design-preview",
-        syncCursor: "0",
-      });
+      return json({ ...issuePreviewTokens(), syncCursor: "0" });
     if (path === "/v1/home")
       return json({
         schedule: schedules,
@@ -1700,7 +1710,7 @@ export function installDesignPreview(snapshot?: Parameters<typeof createProjectP
         schemaVersion: 1,
       });
     // Never forward preview actions or credentials to a real server.
-    if (init?.method && init.method !== "GET")
+    if (method !== "GET" && method !== "HEAD")
       return json({ error: "design_preview_only" }, 400);
     return json(list([]));
   };

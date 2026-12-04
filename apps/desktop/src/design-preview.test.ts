@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { installDesignPreview } from "./design-preview";
+import { clearDeviceSession, readDeviceSession, readOrCreateInstallationId, saveDeviceSession } from "./device-session";
 import type { ProjectInflowItem } from "./api/googleChat";
 import type { Task } from "./api/planning";
 
@@ -16,6 +17,41 @@ function setupPreview(search = "") {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("design preview API isolation", () => {
+  it("issues distinct local sessions on startup and refresh without reading or overwriting the device session", async () => {
+    const persisted = { tokens: { accessToken: crypto.randomUUID(), refreshToken: crypto.randomUUID() } };
+    const stored = {
+      getItem: vi.fn(() => JSON.stringify(persisted)),
+      setItem: vi.fn(), removeItem: vi.fn(),
+    };
+    vi.stubGlobal("sessionStorage", stored);
+    vi.stubGlobal("localStorage", stored);
+    const originalFetch = setupPreview();
+    const initial = await readDeviceSession();
+    expect(initial).not.toEqual(persisted);
+    const issue = async (path: string) => {
+      const response = await window.fetch(path, { method: "POST" });
+      expect(response.status).toBe(200);
+      const { accessToken, refreshToken, syncCursor } = await response.json();
+      expect(syncCursor).toBe("0");
+      return { accessToken, refreshToken };
+    };
+    const opened = await issue("/server/v1/access/session");
+    const renewed = await issue("/server/v1/auth/refresh");
+    expect(initial).toBeDefined();
+    const values = [...Object.values(initial!.tokens), ...Object.values(opened), ...Object.values(renewed)];
+    expect(values.every(value => typeof value === "string" && value.length > 0)).toBe(true);
+    expect(new Set(values).size).toBe(6);
+    await saveDeviceSession({ tokens: renewed });
+    expect((await readDeviceSession())?.tokens).toEqual(renewed);
+    expect(await readOrCreateInstallationId()).toEqual(await readOrCreateInstallationId());
+    await clearDeviceSession();
+    expect(await readDeviceSession()).toBeUndefined();
+    expect(stored.getItem).not.toHaveBeenCalled();
+    expect(stored.setItem).not.toHaveBeenCalled();
+    expect(stored.removeItem).not.toHaveBeenCalled();
+    expect(originalFetch).not.toHaveBeenCalled();
+  });
+
   it("keeps previous chat history separate from a new home draft and deletes only the requested conversation", async () => {
     const originalFetch = setupPreview();
     const before = await previewHome();
@@ -326,6 +362,25 @@ describe("design preview API isolation", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "design_preview_only" });
     expect(originalFetch).not.toHaveBeenCalled();
+  });
+
+  it("never forwards foreign requests, server routes, or credentialed requests but still loads local assets", async () => {
+    const originalFetch = setupPreview();
+    originalFetch.mockResolvedValue(new Response("asset"));
+    const local = location.origin;
+    const credential = (await readDeviceSession())!.tokens.accessToken;
+    for (const request of [
+      new Request("https://external.invalid/some-file"),
+      new Request(`${local}/server/nonstandard-route`),
+      new Request(`${local}/some-file`, { headers: { Authorization: `Bearer ${credential}` } }),
+      new Request(`${local}/some-file`, { method: "POST" }),
+      new Request(`${local}/server/v1/unknown-action`, { method: "POST" }),
+    ]) {
+      expect((await window.fetch(request)).status).toBe(400);
+    }
+    expect(originalFetch).not.toHaveBeenCalled();
+    expect(await (await window.fetch("/assets/app.svg")).text()).toBe("asset");
+    expect(originalFetch).toHaveBeenCalledTimes(1);
   });
 
   it("keeps completion changes inside the temporary example data", async () => {

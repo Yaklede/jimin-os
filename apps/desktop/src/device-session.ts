@@ -21,9 +21,18 @@ export interface StoredDeviceSession {
   tokens: SessionTokens;
 }
 
+// A preview can run inside the native app or on the same origin as a real session.
+// Its example device lives only for this page; it never uses the platform store.
+let previewDevice: { session?: StoredDeviceSession; installationId: string } | undefined;
+
+export function startDesignPreviewSession(tokens: SessionTokens): void {
+  previewDevice = { session: { tokens }, installationId: createUuidV7() };
+}
+
 export async function readDeviceSession(): Promise<
   StoredDeviceSession | undefined
 > {
+  if (previewDevice) return previewDevice.session;
   const raw = useNativeSecureStore
     ? await invoke<string | undefined>("read_device_session")
     : (sessionStorage.getItem(previewSessionKey) ?? undefined);
@@ -40,6 +49,10 @@ export async function readDeviceSession(): Promise<
 export async function saveDeviceSession(
   session: StoredDeviceSession,
 ): Promise<void> {
+  if (previewDevice) {
+    previewDevice.session = session;
+    return;
+  }
   const value = JSON.stringify(session);
   if (useNativeSecureStore) {
     await invoke("save_device_session", { value });
@@ -49,6 +62,10 @@ export async function saveDeviceSession(
 }
 
 export async function clearDeviceSession(): Promise<void> {
+  if (previewDevice) {
+    delete previewDevice.session;
+    return;
+  }
   if (useNativeSecureStore) {
     await invoke("clear_device_session");
     return;
@@ -57,6 +74,7 @@ export async function clearDeviceSession(): Promise<void> {
 }
 
 export async function readOrCreateInstallationId(): Promise<string> {
+  if (previewDevice) return previewDevice.installationId;
   const value = useNativeSecureStore
     ? await invoke<string>("read_or_create_installation_id")
     : readOrCreatePreviewInstallationId();

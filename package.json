@@ -29,10 +29,11 @@
     "build": "cargo build --workspace --release",
     "backend:format": "cargo fmt --all --check",
     "backend:lint": "cargo clippy --workspace --all-targets -- -D warnings",
+    "backend:quality": "node --test scripts/backend-quality-gate.test.mjs && node .opendock/harness/opendock__backend-ultrawork/check.mjs",
     "backend:test": "cargo test --workspace",
     "backend:build": "cargo build --workspace --release",
     "security:scan": "bash scripts/scan-secrets.sh",
-    "check": "pnpm backend:format && pnpm backend:lint && pnpm backend:test && pnpm frontend:format && pnpm frontend:lint && pnpm frontend:test && pnpm frontend:build && pnpm client:config:test && pnpm mobile:qa:test && pnpm security:scan"
+    "check": "pnpm backend:quality && pnpm backend:format && pnpm backend:lint && pnpm backend:test && pnpm frontend:format && pnpm frontend:lint && pnpm frontend:test && pnpm frontend:build && pnpm client:config:test && pnpm mobile:qa:test && pnpm security:scan"
   },
   "devDependencies": {
     "@mobilenext/mobile-mcp": "0.0.62",

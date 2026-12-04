@@ -5500,14 +5500,11 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         Database::connect_lazy(&SecretString::from(database_url), 1, Duration::from_secs(2))
             .expect("test database URL should be valid");
     database.migrate().await.expect("migration should succeed");
-    let provisioned = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .expect("fixture owner should exist");
+    let owner = provision_fixture_owner(&database).await;
     let task = database
         .create_task(&NewTask {
             id: Uuid::now_v7(),
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: "다시 열 일".to_owned(),
@@ -5519,14 +5516,14 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .await
         .expect("task should persist");
     let completed = database
-        .complete_task(provisioned.profile.id, task.id, task.version)
+        .complete_task(owner, task.id, task.version)
         .await
         .expect("complete should succeed")
         .expect("open task should complete");
     let reopened = database
         .update_task(&TaskUpdate {
             id: completed.id,
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: "다시 연 일".to_owned(),
@@ -5545,13 +5542,13 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
     assert_eq!(completed.created_at, task.created_at);
     assert_eq!(reopened.created_at, task.created_at);
     let open = database
-        .open_tasks_for_user(provisioned.profile.id)
+        .open_tasks_for_user(owner)
         .await
         .expect("open tasks should include their original registration times");
     assert_eq!(open[0].created_at, task.created_at);
     assert!(
         database
-            .completed_tasks_for_user(provisioned.profile.id)
+            .completed_tasks_for_user(owner)
             .await
             .expect("reopened task should leave completion history")
             .is_empty()
@@ -5560,7 +5557,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         database
             .update_task(&TaskUpdate {
                 id: completed.id,
-                user_id: provisioned.profile.id,
+                user_id: owner,
                 project_id: None,
                 parent_task_id: None,
                 title: "오래된 수정".to_owned(),
@@ -5578,7 +5575,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
     let cancelled = database
         .update_task(&TaskUpdate {
             id: reopened.id,
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: reopened.title.clone(),
@@ -6137,6 +6134,8 @@ async fn project_and_task_deletions_are_scoped_versioned_and_idempotent() {
 
 #[tokio::test]
 async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat() {
+    use jimin_storage::agent::DeleteConversationOutcome as Outcome;
+
     let Ok(database_url) = std::env::var("JIMIN_TEST_DATABASE_URL") else {
         return;
     };
@@ -6148,18 +6147,8 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
     .unwrap();
     database.migrate().await.unwrap();
     let fixture_pool = sqlx::PgPool::connect(&database_url).await.unwrap();
-    let owner = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .unwrap()
-        .profile
-        .id;
-    let other_owner = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .unwrap()
-        .profile
-        .id;
+    let owner = provision_fixture_owner(&database).await;
+    let other_owner = provision_fixture_owner(&database).await;
     let old = database
         .create_conversation(&NewConversation {
             id: Uuid::now_v7(),
@@ -6198,7 +6187,6 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
         list.iter()
             .any(|it| it.id == old.id && it.surface == ConversationSurface::Chat)
     );
-    use jimin_storage::agent::DeleteConversationOutcome as Outcome;
     assert_eq!(
         database
             .delete_conversation_for_user(other_owner, old.id)
@@ -6232,13 +6220,25 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
             .unwrap(),
         Outcome::NotFound
     );
+    assert_only_owned_chat_was_purged(&database, &fixture_pool, owner, old.id, new.id).await;
+    fixture_pool.close().await;
+    database.close().await;
+}
+
+async fn assert_only_owned_chat_was_purged(
+    database: &Database,
+    fixture_pool: &sqlx::PgPool,
+    owner: Uuid,
+    removed: Uuid,
+    retained: Uuid,
+) {
     for query in [
         "SELECT count(*) FROM messages WHERE conversation_id = $1",
         "SELECT count(*) FROM agent_jobs WHERE conversation_id = $1",
     ] {
         let count: i64 = sqlx::query_scalar(query)
-            .bind(old.id)
-            .fetch_one(&fixture_pool)
+            .bind(removed)
+            .fetch_one(fixture_pool)
             .await
             .unwrap();
         assert_eq!(count, 0);
@@ -6250,15 +6250,13 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
             .unwrap()
             .items
             .iter()
-            .any(|change| change.entity_id == old.id && change.operation == "delete")
+            .any(|change| change.entity_id == removed && change.operation == "delete")
     );
     let list = database.active_conversations_for_user(owner).await.unwrap();
     assert_eq!(
         list.into_iter().map(|it| it.id).collect::<Vec<_>>(),
-        [new.id]
+        [retained]
     );
-    fixture_pool.close().await;
-    database.close().await;
 }
 
 #[tokio::test]
@@ -12942,6 +12940,15 @@ async fn gmail_candidate_for_thread(
         .into_iter()
         .find(|candidate| candidate.provider_thread_id == thread_id)
         .expect("candidate should exist")
+}
+
+async fn provision_fixture_owner(database: &Database) -> Uuid {
+    database
+        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
+        .await
+        .expect("fixture owner should exist")
+        .profile
+        .id
 }
 
 fn provision_login_command(user_id: Uuid, installation_id: Uuid) -> ProvisionLogin {
