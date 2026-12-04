@@ -412,7 +412,7 @@ export function PlanningCreateDialog({
                 계속 작성하기
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => dialogRef.current?.close()}
               >

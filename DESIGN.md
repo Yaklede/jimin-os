@@ -163,7 +163,20 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Approval panel: explicit action, affected service/data, approve and decline choices
 - Inline notice: bounded status-specific explanation with an accessible live region
 - Skeleton: matches the final row structure and appears after the request begins
-- Buttons: one filled primary action and quiet secondary/icon actions where space is constrained
+- Buttons: one filled primary action and quiet secondary/icon actions where space is constrained.
+  Four classes only: `primary-button`, `secondary-button`, `text-button`, `icon-button`, plus
+  `destructive-button` (final delete or discard) and `destructive-quiet-button`. No panel keeps
+  its own button system.
+- Segmented controls (tabs, view switches, sort, range and filter toggles): no track; the
+  chosen item is the blue tint `--segment-selected` with accent-text at 600, the rest are
+  muted at 500. 10px radius, 14px, 44px targets.
+- Batch selection: `SelectionCheckbox` and `.selection-bar` everywhere. The mark is square;
+  a round mark means "complete this" in the to-do list and is never used for selection. The
+  bar reads [전체/표시된 N건 선택] [N건 선택] … [취소] [primary action], and the batch button
+  repeats the single action's verb ("N건 확인 처리", "N건 완료 확인"). A picked row takes
+  `--segment-selected`.
+- Section titles: 20px (18px on a phone) in text-strong for every section on a page;
+  sub-sections inside one item are 16px.
 
 ## State coverage
 
@@ -534,3 +547,18 @@ when the keyboard opens; a short window can use two columns of shortcuts.
   date and the weekly report's date range stay because they carry information.
 - Light muted text moves from #626d7b to #5c6674 so it keeps 4.5:1 on hover
   and control surfaces.
+
+## Control unification — 2026-12-04
+
+- One segmented look replaces six. On the classic home the chosen view was #f0f0f2 against
+  #f2f4f6 for the others, so only the label colour showed the choice.
+- Primary buttons use white text on every screen. The focused home no longer overrides it
+  with dark ink, which contradicted the owner's approved light-blue exception.
+- Completion reports and the request inbox share one selection checkbox and bar. Selection
+  marks are square and blue; they were green circles, the same mark as "complete".
+- The scheduled-work dialog and the completion panel drop their own button systems for the
+  shared classes; the solid red `danger-button` becomes `destructive-button`.
+- Settings "키보드 단축키", the classic home's request and to-do titles, and meeting
+  sub-sections now follow the section title scale.
+- Multi-line cards take the 16px panel radius; `--radius-card` is defined as that radius.
+

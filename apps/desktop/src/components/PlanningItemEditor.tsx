@@ -579,7 +579,7 @@ export function PlanningItemEditor({
                 계속 수정하기
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => dialogRef.current?.close()}
               >
@@ -623,7 +623,7 @@ export function PlanningItemEditor({
                 {taskTarget ? copy.actions.keepTask : copy.actions.keepSchedule}
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => void deleteItem()}
                 disabled={saving}

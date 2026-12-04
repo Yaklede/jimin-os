@@ -2,11 +2,6 @@
   grid-template-columns: minmax(0, 1fr);
   width: min(100%, 960px);
 }
-/* Keep the light blue swatch; dark ink makes small control labels legible. */
-:root[data-preview-theme="light"][data-appearance-color="blue"] .home-page--focused {
-  --on-accent: var(--text-strong);
-  --accent-text: color-mix(in srgb, var(--accent) 60%, var(--text-strong));
-}
 .home-page--focused .inflow-review-queues[hidden] { display: none; }
 
 .assistant-desk-brief {

@@ -242,7 +242,7 @@ export function PlanningWorkspace({
             {copy.actions.addTask}
           </button>
           <button
-            className="primary-button focus-visible-control"
+            className="secondary-button focus-visible-control"
             type="button"
             disabled={loading}
             onClick={() => setCreateKind("schedule")}

@@ -1,6 +1,7 @@
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
 import { requestStudioCopy as studio } from "../copy/requestStudio";
-import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Circle, ListFilter, Sparkles, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ListFilter, Sparkles, X } from "lucide-react";
+import { SelectionCheckbox, SelectionMark } from "./SelectionCheckbox";
 import {
   type ReactNode,
   useCallback,
@@ -539,7 +540,7 @@ function HomeInflowGroup({
   const [bulkFailed, setBulkFailed] = useState(0);
   const batchInFlight = useRef(false);
   const bulkTrigger = useRef<HTMLButtonElement>(null);
-  const bulkSelectAll = useRef<HTMLButtonElement>(null);
+  const bulkSelectAll = useRef<HTMLInputElement>(null);
   const bulkCancel = useRef<HTMLButtonElement>(null);
   const bulkConfirm = useRef<HTMLButtonElement>(null);
   const wasSelecting = useRef(false);
@@ -892,25 +893,26 @@ function HomeInflowGroup({
 
       {selecting ? (
         <div
-          className="home-inflow-bulk__toolbar"
+          className="home-inflow-bulk__toolbar selection-bar"
           role="group"
           aria-label={copy.projects.inflowBulkToolbar}
         >
-          <button
-            ref={bulkSelectAll}
-            className="secondary-button focus-visible-control"
-            type="button"
-            disabled={saving || !!bulkSaving}
-            onClick={() =>
-              setPicked(
-                new Set(allPicked ? [] : allItems.map(inflowReviewSnapshotKey)),
-              )
-            }
-          >
-            {allPicked
-              ? copy.projects.inflowBulkClear
-              : copy.projects.inflowBulkSelectAll(allItems.length)}
-          </button>
+          <label className="selection-bar__all">
+            <SelectionCheckbox
+              inputRef={bulkSelectAll}
+              label={copy.projects.inflowBulkSelectAll(allItems.length)}
+              checked={allItems.length > 0 && allPicked}
+              mixed={selectedForBulk.length > 0 && !allPicked}
+              disabled={saving || !!bulkSaving || !allItems.length}
+              onChange={(checked) =>
+                setPicked(new Set(checked ? allItems.map(inflowReviewSnapshotKey) : []))
+              }
+            />
+            {copy.projects.inflowBulkSelectAll(allItems.length)}
+          </label>
+          <span className="selection-bar__count" role="status">
+            {copy.projects.inflowBulkCount(selectedForBulk.length)}
+          </span>
           <button
             ref={bulkCancel}
             className="secondary-button focus-visible-control"
@@ -1092,7 +1094,6 @@ function HomeInflowGroup({
                       (selectedItem
                         ? inflowConversationKey(selectedItem)
                         : undefined);
-                  const Mark = active ? CheckCircle2 : Circle;
                   const workCue = workCueFor(item);
                   const decision = decisionInbox && workCue === "review" && !selecting ? savedHomeAssignmentDecision(item) : undefined;
                   const priority =
@@ -1133,8 +1134,8 @@ function HomeInflowGroup({
                         }}
                       >
                         {selecting && (
-                          <Mark
-                            aria-hidden="true"
+                          <SelectionMark
+                            checked={active}
                             className="home-inflow-bulk__mark"
                           />
                         )}

@@ -455,7 +455,7 @@ export function ScheduledWorkPanel({
   const content = <>
         <div className="work-dialog__body">
           {inlineReport && (fetchState === "loading" || busy) && <AssistantLoadingMeter label={busy && busy !== "reload" && busy !== "history" ? mobileAssistantHomeCopy.reflecting : mobileAssistantHomeCopy.reading} />}
-          {refreshError && <p className="inline-alert" role="alert">{refreshError} <button type="button" disabled={!!busy} onClick={() => void perform("reload", reload)}>{mobileAssistantHomeCopy.reload}</button></p>}
+          {refreshError && <p className="inline-alert" role="alert">{refreshError} <button type="button" className="text-button" disabled={!!busy} onClick={() => void perform("reload", reload)}>{mobileAssistantHomeCopy.reload}</button></p>}
           {!definition && (
             <div className="scheduled-toolbar">
               <div className="scheduled-tabs">
@@ -525,10 +525,11 @@ export function ScheduledWorkPanel({
                     : c.closeHelp}
               </p>
               <div className="scheduled-actions">
-                <button type="button" onClick={() => setConfirm(undefined)}>
+                <button type="button" className="secondary-button" onClick={() => setConfirm(undefined)}>
                   돌아가기
                 </button>
                 <button
+                  className={confirm === "run" ? "primary-button" : "destructive-button"}
                   type="button"
                   disabled={!!busy}
                   onClick={() =>
@@ -563,6 +564,7 @@ export function ScheduledWorkPanel({
                   {c.add}
                 </button>
                 <button
+                  className="secondary-button"
                   type="button"
                   disabled={workspaces.length === 0}
                   onClick={() => edit(undefined, "brief")}
@@ -604,6 +606,7 @@ export function ScheduledWorkPanel({
                   </div>
                   <div className="scheduled-actions">
                     <button
+                      className="secondary-button"
                       type="button"
                       disabled={!!busy}
                       onClick={() => edit(item)}
@@ -612,6 +615,7 @@ export function ScheduledWorkPanel({
                       수정
                     </button>
                     <button
+                      className="secondary-button"
                       type="button"
                       disabled={!!busy}
                       onClick={() => {
@@ -627,6 +631,7 @@ export function ScheduledWorkPanel({
                     {item.enabled ? (
                       <>
                         <button
+                          className="secondary-button"
                           type="button"
                           disabled={!!busy}
                           onClick={() => void action(item, "skip_once")}
@@ -635,6 +640,7 @@ export function ScheduledWorkPanel({
                           이번만 건너뛰기
                         </button>
                         <button
+                          className="secondary-button"
                           type="button"
                           disabled={!!busy}
                           onClick={() => void action(item, "pause")}
@@ -645,6 +651,7 @@ export function ScheduledWorkPanel({
                       </>
                     ) : (
                       <button
+                        className="secondary-button"
                         type="button"
                         disabled={!!busy}
                         onClick={() => edit(item)}
@@ -654,6 +661,7 @@ export function ScheduledWorkPanel({
                       </button>
                     )}
                     <button
+                      className="destructive-quiet-button scheduled-icon"
                       type="button"
                       aria-label={`${item.definition.title} 지우기`}
                       disabled={!!busy}
@@ -1224,6 +1232,7 @@ export function ScheduledWorkPanel({
                 ))}
               {runs.nextCursor && (
                 <button
+                  className="secondary-button"
                   type="button"
                   disabled={!!busy}
                   onClick={() =>
@@ -1247,6 +1256,7 @@ export function ScheduledWorkPanel({
         {tab === "list" && definition && (
           <footer className="scheduled-actions work-dialog__footer">
             <button
+              className="secondary-button"
               type="button"
               disabled={!!busy}
               onClick={() => {
@@ -1261,6 +1271,7 @@ export function ScheduledWorkPanel({
               목록으로
             </button>
             <button
+              className="secondary-button"
               type="button"
               disabled={!!busy}
               onClick={() => void save(false)}

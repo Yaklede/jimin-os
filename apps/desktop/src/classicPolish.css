@@ -725,3 +725,114 @@ body {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border), 0 1px 0 var(--border);
 }
+
+/* ---------------------------------------------------------------------------------------
+   One look per control role (2026-12-04 unification pass).
+   --------------------------------------------------------------------------------------- */
+
+/* Icon-only buttons: a quiet 44px square. Context rules that already style an icon button
+   (toolbar, goals, calendar) keep winning because this sits at zero specificity. */
+:where(.icon-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+:where(.icon-button:hover:not(:disabled)) { background: var(--surface-hover); }
+
+/* Tabs, view switches, sort and range toggles: one segmented look everywhere. No track
+   behind the group; the chosen item takes the blue tint and blue label, the rest are
+   quiet until hovered. Before this the app had six versions, and on the classic home the
+   chosen view (#f0f0f2) was nearly the same grey as the others (#f2f4f6). */
+:root {
+  --segment-selected: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+:root :is(.planning-range-tabs, .workspace-tabs, .project-detail-tabs) {
+  background: transparent;
+  box-shadow: none;
+}
+:root :is(
+  .home-inflow-tabs [role="tab"],
+  .home-inflow__view-controls > [aria-pressed],
+  .mobile-task-queue__grouping [aria-pressed],
+  .mobile-task-queue__filters [aria-pressed],
+  .planning-range-tabs [aria-pressed],
+  .workspace-tabs__button,
+  .project-detail-tabs__button,
+  .scheduled-dialog button[aria-pressed],
+  .appearance-panel__mode,
+  .home-direct-tasks__scope-tools > button
+) {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  :root :is(
+    .home-inflow-tabs [role="tab"],
+    .home-inflow__view-controls > [aria-pressed],
+    .mobile-task-queue__grouping [aria-pressed],
+    .mobile-task-queue__filters [aria-pressed],
+    .planning-range-tabs [aria-pressed],
+    .workspace-tabs__button,
+    .project-detail-tabs__button,
+    .scheduled-dialog button[aria-pressed],
+    .appearance-panel__mode,
+    .home-direct-tasks__scope-tools > button
+  ):not([aria-selected="true"], [aria-pressed="true"], [aria-expanded="true"], [data-filter-active="true"]):hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+:root :is(
+  .home-inflow-tabs [role="tab"],
+  .home-inflow__view-controls > [aria-pressed],
+  .mobile-task-queue__grouping [aria-pressed],
+  .mobile-task-queue__filters [aria-pressed],
+  .planning-range-tabs [aria-pressed],
+  .workspace-tabs__button,
+  .project-detail-tabs__button,
+  .scheduled-dialog button[aria-pressed],
+  .appearance-panel__mode,
+  .home-direct-tasks__scope-tools > button
+):is([aria-selected="true"], [aria-pressed="true"], [aria-expanded="true"], [data-filter-active="true"]) {
+  background: var(--segment-selected);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Section titles: one size and one ink for every section on a page (20px, 18px on a phone),
+   matching "다음 일정", "열린 할 일", "프로젝트 목록", "최근 회의", "처리 설정". These four had
+   drifted: 18px, body ink, 16px body ink, and meeting sub-sections at 20px beside 14px. */
+:root { --section-title-size: 20px; }
+@media (max-width: 720px) { :root { --section-title-size: 18px; } }
+:root :is(.home-inflow__heading h2, .mobile-task-queue__heading h2, .settings-shortcuts h2, .settings-list__section-heading > strong) {
+  color: var(--text-strong);
+  font-size: var(--section-title-size);
+  line-height: 1.4;
+}
+/* Inside one meeting, its parts are sub-sections: one step below the section title. */
+:root .meeting-review :is(.meeting-review__section, .meeting-review__follow-up) h3 {
+  color: var(--text-strong);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Cards: DESIGN.md gives controls 10px and bounded panels 16px. Multi-line cards that open
+   something are panels, so they all take 16px; the projects page's scheduled card (10px)
+   and the meeting list cards (12px) had drifted from the project cards beside them.
+   --radius-card was referenced but never defined; it now names the same panel radius. */
+:root { --radius-card: var(--radius-panel); }
+:root :is(.projects-page .scheduled-summary, .meeting-list-item) {
+  border-radius: var(--radius-panel);
+}
