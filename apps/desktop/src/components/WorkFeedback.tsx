@@ -16,6 +16,7 @@ import {
   settleWorkFeedback,
   type WorkFeedbackNotice,
 } from "./workFeedbackState";
+import { Spinner } from "./Spinner";
 
 export type RunWorkFeedback = <T>(
   action: WorkFeedbackAction,
@@ -99,7 +100,7 @@ export function WorkFeedbackHeading({
     >
       <span className="assignment-receipt__mark" aria-hidden="true">
         {mode === "submitting" ? (
-          <span className="button-spinner" />
+          <Spinner />
         ) : mode === "complete" ? (
           <>
             <Check className="assignment-receipt__check" />

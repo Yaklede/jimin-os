@@ -8,11 +8,12 @@ import {
   useRef,
 } from "react";
 
-import { AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantWorking } from "./AssistantActivity";
 import { copy } from "../copy";
 import { homeChatEntryCopy as c } from "../copy/homeChatEntry";
 import { mobileAssistantHomeCopy } from "../copy/mobileAssistantHome";
 import { createUuidV7 } from "../uuid";
+import { Spinner } from "./Spinner";
 
 export type HomeChatDraft = {
   text: string;
@@ -113,7 +114,7 @@ export function HomeChatEntry({
           aria-label={copy.home.commandSend}
         >
           {sending ? (
-            <span className="button-spinner" aria-hidden="true" />
+            <Spinner />
           ) : phoneStart ? <ArrowUp aria-hidden="true" /> : (
             <Send aria-hidden="true" />
           )}
@@ -124,7 +125,7 @@ export function HomeChatEntry({
           {copy.home.commandFailed}
         </p>
       )}
-      {sending && (phoneStart ? <AssistantLoadingMeter label={copy.home.requestSending} /> :
+      {sending && (phoneStart ? <AssistantWorking label={copy.home.requestSending} /> :
         <p className="assistant-turn-feedback" role="status">
           {copy.home.requestSending}
         </p>

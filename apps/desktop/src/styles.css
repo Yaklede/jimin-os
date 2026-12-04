@@ -3466,13 +3466,13 @@ svg {
   font-size: 15px;
 }
 
-.button-spinner {
+/* The one busy mark inside a working button (components/Spinner.tsx). It follows the text color
+   of its button; a more specific "button svg" size rule may resize it. */
+.spinner {
+  flex: none;
   width: 16px;
   height: 16px;
-  border: 2px solid var(--accent-tint);
-  border-top-color: var(--accent-text);
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
+  animation: spin 800ms linear infinite;
 }
 
 .page-heading {
@@ -6499,10 +6499,6 @@ svg {
 
 .gmail-inflow--state button {
   margin-top: 12px;
-}
-
-.gmail-inflow__spinner {
-  animation: spin 850ms linear infinite;
 }
 
 .project-inflow__heading,
@@ -10594,10 +10590,6 @@ svg {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 15px;
-}
-
-.spin {
-  animation: spin 900ms linear infinite;
 }
 
 @keyframes skeleton-shimmer {
@@ -15502,8 +15494,7 @@ svg {
     transition-duration: 0ms;
   }
 
-  .spin,
-  .button-spinner {
+  .spinner {
     animation-duration: 0ms;
     animation-iteration-count: 1;
   }

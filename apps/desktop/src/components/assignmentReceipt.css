@@ -184,7 +184,7 @@ body:not(:has(dialog[open])):has(
     :is(
       .assignment-receipt__check,
       .assignment-receipt__spark,
-      .button-spinner
+      .spinner
     ) {
     animation: none;
   }

@@ -69,7 +69,7 @@ import {
   useDelayedSkeleton,
 } from "./ContentSkeleton";
 import { LinkifiedText } from "./ExternalTextLink";
-import { AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantWorking } from "./AssistantActivity";
 import { HomeChatEntry, type HomeChatDraft } from "./HomeChatEntry";
 import { HomeInflowReview, isNewHomeInflow, type HomeAssignmentFeedback, type HomeBriefReviewRequest, type MarkInflowsSeen } from "./HomeInflowReview";
 import { AssistantBriefFeed } from "./AssistantBriefFeed";
@@ -88,6 +88,7 @@ import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import "./homeWorkBrief.css";
 import "./homeFocusWorkspace.css";
 import "./mobileAssistantHome.css";
+import { Spinner } from "./Spinner";
 
 type HomeWorkView = "requests" | "today" | "schedule" | "mail" | "reports" | "decisions";
 
@@ -757,7 +758,7 @@ export function HomeWorkspace({
   );
   const requestPane = (
       <div key="requests" id="home-focus-requests" className="home-focus-panel home-inflow-primary" hidden={mobileAssistant ? phoneReport !== "new" && phoneReport !== "completion" : focused && workView !== "requests"}>
-        {mobileAssistant && (loading || inflowSaving) && <AssistantLoadingMeter label={inflowSaving ? mobileText.reflecting : mobileText.reading} />}
+        {mobileAssistant && (loading || inflowSaving) && <AssistantWorking label={inflowSaving ? mobileText.reflecting : mobileText.reading} />}
         {showingSkeleton && !mobileAssistant ? (
           <SkeletonGroup className="home-focus-loading" label={copy.home.loadingShort} visible={skeletonVisible}>
             <SkeletonBlock />
@@ -902,7 +903,7 @@ export function HomeWorkspace({
                         aria-label={`${task.title} 선택`}
                       >
                         {completingTaskId === task.id ? (
-                          <span className="button-spinner" aria-hidden="true" />
+                          <Spinner />
                         ) : selectedTaskIds.includes(task.id) ? (
                           <CheckCircle2 aria-hidden="true" />
                         ) : (
@@ -1187,7 +1188,7 @@ export function HomeWorkspace({
         <section id="mobile-assistant-report" aria-label={mobileText.reportLabel} hidden={mobileStart}>
           <div className="mobile-report-body" ref={reportBody}>
             {phoneReport && <div key={`intro-${phoneReport}`} className="mobile-report-intro">
-              <span className="assistant-load-meter__rail mobile-report-reveal" aria-hidden="true" />
+              <span className="mobile-report-reveal" aria-hidden="true" />
               <div><h2 aria-live="polite">{phoneReport === "new" ? phoneGroup.kind === "existing" ? mobileText.existingTitle(phoneGroup.count) : phoneGroup.kind === "uncertain" ? mobileText.uncertainTitle(phoneGroup.count) : mobileText.newTitle(newPhoneRequests?.length)
                 : phoneReport === "today" ? mobileText.todayTitle
                 : phoneReport === "completion" ? mobileText.completionTitle(completionReviewCountLabel)
@@ -1208,11 +1209,11 @@ export function HomeWorkspace({
             {linked && <section className="mobile-linked-task" aria-label={mobileText.linkedTask}>
               <button type="button" className="text-button focus-visible-control" onClick={clearLinkedTask}>{mobileText.backToRequest}</button>
               {linked.failed ? <p role="alert">{mobileText.taskLoadError} <button type="button" onClick={() => void readLinkedTask(linked.id)}>{mobileText.retry}</button></p>
-                : !latestLinkedTask ? <AssistantLoadingMeter label={mobileText.readingLinked} /> : <>
+                : !latestLinkedTask ? <AssistantWorking label={mobileText.readingLinked} /> : <>
                 <h3>{latestLinkedTask.title}</h3><p>{latestLinkedTask.assigneeName || mobileText.noAssignee}{latestLinkedTask.dueAt && ` · ${new Date(latestLinkedTask.dueAt).toLocaleString("ko-KR")}`}</p>
                 {latestLinkedTask.notes && <p><LinkifiedText text={latestLinkedTask.notes} /></p>}
                 {latestLinkedTask.status === "completed" && <p role="status">{mobileText.taskDone}</p>}
-                {completingTaskId === linked.id && <AssistantLoadingMeter label={mobileText.completing} />}
+                {completingTaskId === linked.id && <AssistantWorking label={mobileText.completing} />}
                 <div className="mobile-linked-task__actions">
                   <button className="secondary-button focus-visible-control" type="button" disabled={Boolean(completingTaskId)} onClick={() => onEditTask(latestLinkedTask)}>{mobileText.editTask}</button>
                   {latestLinkedTask.status === "open" && <button className="primary-button focus-visible-control" type="button" disabled={Boolean(completingTaskId)} onClick={async () => {
@@ -1447,7 +1448,7 @@ function NowBrief({
                   onClick={() => void decide(recommendation, "approve")}
                 >
                   {pending && (
-                    <span className="button-spinner" aria-hidden="true" />
+                    <Spinner />
                   )}
                   {copy.home.recommendationConfirm}
                 </button>

@@ -13,7 +13,7 @@ export const completionReviewCopy = {
   reject: "재작업 요청",
   reason: "재작업 요청 사유",
   reasonHelp: "담당자에게 전달할 내용을 적어 주세요.",
-  processing: "반영 중이에요…",
+  processing: "반영하고 있어요",
   failed: "완료 확인 목록을 불러오지 못했어요. 다시 불러와 주세요.",
   saveNotice:
     "결정을 저장하지 못했어요. 입력한 내용을 확인하고 다시 시도해 주세요.",

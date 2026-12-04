@@ -8,7 +8,6 @@ import {
   FileAudio,
   FolderKanban,
   ListChecks,
-  LoaderCircle,
   Mic,
   Pencil,
   Plus,
@@ -60,6 +59,7 @@ export {
   groupTranscriptSegments,
   type MeetingTranscriptGroup,
 } from "./MeetingTranscriptPanel";
+import { Spinner } from "./Spinner";
 
 const RECORDER_METER_WEIGHTS = [
   0.42, 0.68, 0.9, 0.58, 1, 0.76, 0.48, 0.82, 0.62, 0.94, 0.7, 0.46,
@@ -1157,7 +1157,7 @@ function MeetingComposer({
                 onClick={() => void startRecording()}
               >
                 {recordingBusy ? (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 ) : (
                   <Mic aria-hidden="true" />
                 )}
@@ -1196,7 +1196,7 @@ function MeetingComposer({
                 onClick={() => void saveRecordingAndClose()}
               >
                 {recordingBusy && (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 )}
                 {recordingBusy
                   ? copy.meetings.savingRecording
@@ -1218,7 +1218,7 @@ function MeetingComposer({
                 disabled={!canSubmit || saving}
                 onClick={() => void submit()}
               >
-                {saving && <LoaderCircle className="spin" aria-hidden="true" />}
+                {saving && <Spinner />}
                 {saving ? copy.meetings.queuing : copy.meetings.analyze}
               </button>
             </>
@@ -1265,7 +1265,7 @@ function MeetingComposer({
                   onClick={() => void saveRecordingAndClose()}
                 >
                   {recordingBusy && (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   )}
                   {copy.meetings.saveAndExitRecording}
                 </button>
@@ -1419,7 +1419,7 @@ function MeetingReview({
     return (
       <div className="meeting-analysis-state" role="status">
         <span className="meeting-analysis-state__mark">
-          <LoaderCircle className="spin" aria-hidden="true" />
+          <Spinner />
         </span>
         <div>
           <MeetingStatusLabel status={detail.status} />
@@ -1477,7 +1477,7 @@ function MeetingReview({
             disabled={retrying}
             onClick={onRetry}
           >
-            {retrying && <LoaderCircle className="spin" aria-hidden="true" />}
+            {retrying && <Spinner />}
             {retrying ? copy.meetings.retrying : copy.meetings.retryAnalysis}
           </button>
         </section>
@@ -1567,7 +1567,7 @@ function MeetingReview({
               onClick={() => void onDelete()}
             >
               {deleting ? (
-                <LoaderCircle className="spin" aria-hidden="true" />
+                <Spinner />
               ) : (
                 <Trash2 aria-hidden="true" />
               )}
@@ -1658,7 +1658,7 @@ function MeetingReview({
                   onClick={onApplyRemaining}
                 >
                   {bulkApplying && (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   )}
                   {bulkApplying
                     ? copy.meetings.applyingRemaining
@@ -1880,7 +1880,7 @@ function MeetingActionCard({
               onClick={() => void save()}
             >
               {saving ? (
-                <LoaderCircle className="spin" aria-hidden="true" />
+                <Spinner />
               ) : (
                 <Save aria-hidden="true" />
               )}
@@ -1915,7 +1915,7 @@ function MeetingActionCard({
             onClick={() => onDecide(item, "approve")}
           >
             {busy ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
             ) : item.kind === "schedule" ? (
               <CalendarPlus aria-hidden="true" />
             ) : (

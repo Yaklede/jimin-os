@@ -208,7 +208,7 @@
   box-shadow: none;
 }
 
-.inflow-work-outcome .assignment-receipt__mark:has(.button-spinner) {
+.inflow-work-outcome .assignment-receipt__mark:has(.spinner) {
   display: none;
 }
 

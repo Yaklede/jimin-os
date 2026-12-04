@@ -23,6 +23,7 @@ import {
   scheduleTaskOptionLabel,
   type ScheduleProjectReference,
 } from "./scheduleLinkage";
+import { Spinner } from "./Spinner";
 
 export type PlanningCreateKind = "task" | "schedule";
 
@@ -436,7 +437,7 @@ export function PlanningCreateDialog({
               disabled={saving || !title.trim()}
             >
               {saving ? (
-                <span className="button-spinner" aria-hidden="true" />
+                <Spinner />
               ) : null}
               {saving
                 ? copy.actions.saving

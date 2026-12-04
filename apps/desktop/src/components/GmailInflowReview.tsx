@@ -4,7 +4,6 @@ import {
   ExternalLink,
   Inbox,
   Link2,
-  LoaderCircle,
   Mail,
   RefreshCw,
   UserRound,
@@ -24,6 +23,7 @@ import {
   seoulLocalDateTimeToIso,
 } from "./DeadlinePicker";
 import { LinkifiedText, SafeExternalLink } from "./ExternalTextLink";
+import { Spinner } from "./Spinner";
 
 export interface PromoteGmailInflowInput {
   workKind?: TaskWorkKind;
@@ -114,7 +114,7 @@ export function GmailInflowReview({
         aria-labelledby="gmail-inflow-title"
         aria-busy="true"
       >
-        <LoaderCircle className="gmail-inflow__spinner" aria-hidden="true" />
+        <Spinner />
         <div>
           <h2 id="gmail-inflow-title">{copy.gmailInflow.title}</h2>
           <p>{copy.gmailInflow.loading}</p>

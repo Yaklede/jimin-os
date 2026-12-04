@@ -2,7 +2,6 @@ import {
   CalendarDays,
   Circle,
   CircleAlert,
-  LoaderCircle,
   Mic,
   SendHorizontal,
   X,
@@ -22,6 +21,7 @@ import {
   startNativeVoiceDictation,
   stopNativeVoiceDictation,
 } from "../mobile-capabilities";
+import { Spinner } from "./Spinner";
 
 type RecognitionState =
   | "listening"
@@ -443,7 +443,7 @@ export function VoiceCommandSheet({
           aria-hidden="true"
         >
           {isRecordingState(state) || commandIsProcessing ? (
-            <LoaderCircle className="spin" />
+            <Spinner />
           ) : (
             <Mic />
           )}
@@ -525,7 +525,7 @@ export function VoiceCommandSheet({
         <div className="voice-sheet__actions">
           {commandIsProcessing ? (
             <button className="primary-button" type="button" disabled>
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.voice.processingCommandAction}
             </button>
           ) : commandOutcome?.kind === "handled" ||
@@ -595,7 +595,7 @@ export function VoiceCommandSheet({
             </>
           ) : state === "finalizing" ? (
             <button className="primary-button" type="button" disabled>
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.voice.finalizingAction}
             </button>
           ) : (

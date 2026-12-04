@@ -19,11 +19,12 @@ import {
   type MobileTaskFilter,
   type MobileTaskGrouping,
 } from "../mobileTaskView";
-import { AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantWorking } from "./AssistantActivity";
 import { LinkifiedText } from "./ExternalTextLink";
 import { TaskTicketPrompt } from "./TicketPromptDraft";
 import { workspaceActionCopy as text } from "../copy/workspaceActions";
 import "./homeTaskQueue.css";
+import { Spinner } from "./Spinner";
 
 type Props = {
   inlineReport?: boolean;
@@ -239,7 +240,7 @@ export function MobileTaskQueue({
       className="mobile-task-queue home-direct-tasks"
       aria-labelledby="mobile-task-queue-title"
     >
-      {inlineReport && (pending || fetching || loading) && <AssistantLoadingMeter label={pending ? mobileText.completing : mobileText.loadingTasks} />}
+      {inlineReport && (pending || fetching || loading) && <AssistantWorking label={pending ? mobileText.completing : mobileText.loadingTasks} />}
       <header className="mobile-task-queue__heading">
         <h2 ref={heading} tabIndex={-1} id="mobile-task-queue-title">
           할 일{" "}
@@ -353,7 +354,7 @@ export function MobileTaskQueue({
           disabled={fetching}
           onClick={() => { void reload(); void checkIns.refresh(); }}
         >
-          <RefreshCw className={fetching ? "spin" : ""} aria-hidden="true" />{" "}
+          {fetching ? <Spinner /> : <RefreshCw aria-hidden="true" />}{" "}
           다시 불러오기
         </button>
         {checkIns.unavailable && <p role="status">{deadlineFollowupCopy.loadProblem}</p>}
@@ -471,7 +472,7 @@ export function MobileTaskQueue({
                         }
                       >
                         {pending === task.id ? (
-                          <span className="button-spinner" aria-hidden="true" />
+                          <Spinner />
                         ) : (
                           <span
                             className="mobile-task-row__circle"

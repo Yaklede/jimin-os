@@ -523,7 +523,7 @@
     transition: none;
   }
 
-  .assistant-conversation .assistant-job-state .spin {
+  .assistant-conversation .assistant-job-state .spinner {
     animation: none;
   }
 }

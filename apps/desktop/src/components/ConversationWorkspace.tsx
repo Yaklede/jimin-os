@@ -8,7 +8,6 @@ import {
   CircleAlert,
   Clipboard,
   ExternalLink,
-  LoaderCircle,
   Plus,
   SendHorizontal,
   Sparkles,
@@ -60,6 +59,7 @@ import { AssistantActivity } from "./AssistantActivity";
 import { LinkifiedText } from "./ExternalTextLink";
 import { RepresentativeImage } from "./RepresentativeImage";
 import "./assistantConversation.css";
+import { Spinner } from "./Spinner";
 
 export { assistantResponseAfterLatestRequest } from "./conversationResponse";
 
@@ -1257,7 +1257,7 @@ function AssistantAuthenticationGate({
           </AuthenticationHeading>
           <p>{copy.authentication.prepareDescription}</p>
           <p className="assistant-auth-gate__status" role="status">
-            <LoaderCircle aria-hidden="true" className="spin" />
+            <Spinner />
             {copy.authentication.preparing}
           </p>
         </>

@@ -143,7 +143,7 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Motion style: silk-snap.
 - Durations: 160ms for color and control feedback, 180ms for content changes, 240ms for sheets and overlays.
 - Product surfaces animate opacity and short spatial transitions only.
-- Repeating motion is reserved for active loading and live microphone feedback. Conversation activity may use one small orb after a sustained wait, and chat data loading may use one indeterminate rail in place of skeleton shimmer. Stop the effect when the underlying state ends; microphone feedback requires a real recording state.
+- Repeating motion is reserved for active loading and live microphone feedback. Conversation activity may use one small orb after a sustained wait, and no indeterminate rail is used for loading. Stop the effect when the underlying state ends; microphone feedback requires a real recording state.
 - `prefers-reduced-motion` removes shimmer and shortens transitions to 0ms.
 
 ## Components
@@ -169,9 +169,14 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
      Counts and empty-state copy ("0개", "선택해 주세요", "없어요") wait until the load ends.
   2. Refresh with content already on screen: the content stays as it is; the shell's top bar
      (`.os-page-load`) is the only signal. No page-local marker, no dimmed rows, no spinning icon.
-  3. A pressed button working: the spinner inside that button.
-  4. The assistant working: the activity orb with its status line; while a reply has no words yet,
-     a typing bubble in the thread.
+  3. A pressed button working: `<Spinner />` (one 16px `LoaderCircle`, class `.spinner`) inside
+     that button; a refresh icon is swapped for it rather than spun.
+  4. The assistant working: `AssistantWorking` (outside a turn) or `AssistantActivity` (in a
+     turn), one line: a dot that becomes the orb after 2s, and a sentence. No progress rail.
+     While a reply has no words yet, a typing bubble in the thread.
+- Loading copy: a status sentence says what is happening in 해요체, "~을 불러오고/확인하고/
+  저장하고/반영하고 있어요"; never "~는 중이에요" or a trailing "…". Only a short label inside a
+  busy button may use "~ 중" ("보내는 중").
 - Buttons: one filled primary action and quiet secondary/icon actions where space is constrained.
   Four classes only: `primary-button`, `secondary-button`, `text-button`, `icon-button`, plus
   `destructive-button` (final delete or discard) and `destructive-quiet-button`. No panel keeps

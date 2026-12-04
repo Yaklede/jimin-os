@@ -101,6 +101,7 @@ import { GoogleChatAccountSettings } from "./ProjectChatAccounts";
 import type { GoogleChatAuthFeedback } from "../googleChatRecovery";
 import "./weeklyReportDisclosure.css";
 import "./projectWorkspaceLayout.css";
+import { Spinner } from "./Spinner";
 
 type ProjectDetailTab =
   "tasks" | "weekly" | "inflow" | "integrations" | "activity";
@@ -1296,10 +1297,7 @@ export function ProjectsWorkspace({
                           }
                         >
                           {creatingTask && (
-                            <span
-                              className="button-spinner"
-                              aria-hidden="true"
-                            />
+                            <Spinner />
                           )}
                           {creatingTask
                             ? actionCopy.directSaving
@@ -2878,7 +2876,7 @@ function ProjectEditForm({
               onClick={() => void removeProject()}
             >
               {deleting ? (
-                <span className="button-spinner" aria-hidden="true" />
+                <Spinner />
               ) : (
                 <Trash2 aria-hidden="true" />
               )}
@@ -3289,7 +3287,7 @@ function TaskEditForm({
               onClick={() => void removeTask()}
             >
               {deleting ? (
-                <span className="button-spinner" aria-hidden="true" />
+                <Spinner />
               ) : (
                 <Trash2 aria-hidden="true" />
               )}

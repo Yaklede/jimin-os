@@ -560,7 +560,7 @@
   .home-command--compact button {
     transition: none;
   }
-  .home-command--compact .button-spinner {
+  .home-command--compact .spinner {
     animation: none;
   }
 }

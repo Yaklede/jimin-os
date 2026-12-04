@@ -7,7 +7,6 @@ import {
   Clipboard,
   ExternalLink,
   Link2,
-  LoaderCircle,
   Mail,
   Plus,
   RefreshCw,
@@ -46,6 +45,7 @@ import {
 import { DesktopInflowNotificationSettings } from "./DesktopInflowNotificationSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { type Shortcuts } from "../keyboardShortcuts";
+import { Spinner } from "./Spinner";
 
 export type GmailSettingsAction =
   | { kind: "authorizing"; workspaceId: string; accountId?: string }
@@ -563,7 +563,7 @@ export function SettingsWorkspace({
               onClick={() => void saveModel()}
             >
               {modelsSaving ? (
-                <LoaderCircle className="spin" aria-hidden="true" />
+                <Spinner />
               ) : null}
               {modelsSaving
                 ? copy.settings.modelSaving
@@ -626,7 +626,7 @@ export function SettingsWorkspace({
             ) : failed ? (
               <CircleAlert />
             ) : waiting ? (
-              <LoaderCircle className="spin" />
+              <Spinner />
             ) : (
               <Link2 />
             )}
@@ -702,7 +702,7 @@ export function SettingsWorkspace({
         >
           <span className="settings-row__icon" aria-hidden="true">
             {calendarBusy ? (
-              <LoaderCircle className="spin" />
+              <Spinner />
             ) : calendarReady && !calendarHasSyncProblem ? (
               <CheckCircle2 />
             ) : calendarUnavailable ||
@@ -747,7 +747,7 @@ export function SettingsWorkspace({
                     onClick={() => void onSyncCalendar()}
                   >
                     {calendarAction === "syncing" ? (
-                      <LoaderCircle className="spin" aria-hidden="true" />
+                      <Spinner />
                     ) : (
                       <RefreshCw aria-hidden="true" />
                     )}
@@ -780,7 +780,7 @@ export function SettingsWorkspace({
                         onClick={() => void confirmCalendarDisconnect()}
                       >
                         {calendarAction === "disconnecting" ? (
-                          <LoaderCircle className="spin" aria-hidden="true" />
+                          <Spinner />
                         ) : (
                           <Unlink aria-hidden="true" />
                         )}
@@ -821,7 +821,7 @@ export function SettingsWorkspace({
                 onClick={() => void onStartCalendarConnection()}
               >
                 {calendarAction === "authorizing" ? (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 ) : null}
                 {calendarAction === "authorizing"
                   ? copy.settings.calendarOpening
@@ -844,7 +844,7 @@ export function SettingsWorkspace({
         >
           <div className="settings-gmail__heading">
             <span className="settings-row__icon" aria-hidden="true">
-              {gmailBusy ? <LoaderCircle className="spin" /> : <Mail />}
+              {gmailBusy ? <Spinner /> : <Mail />}
             </span>
             <div>
               <strong>{copy.settings.gmailTitle}</strong>
@@ -857,7 +857,7 @@ export function SettingsWorkspace({
             </div>
             {gmailLoading ? (
               <span className="settings-row__state" role="status">
-                <LoaderCircle className="spin" aria-hidden="true" />
+                <Spinner />
                 {copy.settings.gmailChecking}
               </span>
             ) : !gmailAvailable ? (
@@ -923,7 +923,7 @@ export function SettingsWorkspace({
                     </header>
                     {authorizationPending ? (
                       <div className="settings-gmail__pending" role="status">
-                        <LoaderCircle className="spin" aria-hidden="true" />
+                        <Spinner />
                         <div>
                           <strong>{copy.settings.gmailAwaitingTitle}</strong>
                           <p>{copy.settings.gmailAwaitingDescription}</p>
@@ -1040,10 +1040,7 @@ export function SettingsWorkspace({
                                       }
                                     >
                                       {disconnecting ? (
-                                        <LoaderCircle
-                                          className="spin"
-                                          aria-hidden="true"
-                                        />
+                                        <Spinner />
                                       ) : (
                                         <Unlink aria-hidden="true" />
                                       )}
@@ -1069,10 +1066,7 @@ export function SettingsWorkspace({
                                       }
                                     >
                                       {syncing ? (
-                                        <LoaderCircle
-                                          className="spin"
-                                          aria-hidden="true"
-                                        />
+                                        <Spinner />
                                       ) : (
                                         <RefreshCw aria-hidden="true" />
                                       )}
@@ -1098,10 +1092,7 @@ export function SettingsWorkspace({
                                       }
                                     >
                                       {accountAuthorizing ? (
-                                        <LoaderCircle
-                                          className="spin"
-                                          aria-hidden="true"
-                                        />
+                                        <Spinner />
                                       ) : (
                                         <RefreshCw aria-hidden="true" />
                                       )}
@@ -1156,7 +1147,7 @@ export function SettingsWorkspace({
                         }
                       >
                         {authorizing ? (
-                          <LoaderCircle className="spin" aria-hidden="true" />
+                          <Spinner />
                         ) : (
                           <Plus aria-hidden="true" />
                         )}
@@ -1184,7 +1175,7 @@ export function SettingsWorkspace({
         >
           <span className="settings-row__icon" aria-hidden="true">
             {deviceSignalsLoading || deviceSignalSettingsOpening ? (
-              <LoaderCircle className="spin" />
+              <Spinner />
             ) : deviceSignalsError ||
               nativeCallLogPermission?.status === "denied" ? (
               <CircleAlert />
@@ -1225,7 +1216,7 @@ export function SettingsWorkspace({
                 onClick={() => void openPhoneCallLogSettings()}
               >
                 {deviceSignalSettingsOpening ? (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 ) : (
                   <Smartphone aria-hidden="true" />
                 )}
@@ -1266,7 +1257,7 @@ export function SettingsWorkspace({
             <span className="settings-row__icon" aria-hidden="true">
               {notificationPermissionLoading ||
               notificationPermissionRequesting ? (
-                <LoaderCircle className="spin" />
+                <Spinner />
               ) : notificationPermissionError ||
                 reminderSyncError ||
                 remoteReminderStatus === "error" ||
@@ -1318,7 +1309,7 @@ export function SettingsWorkspace({
                   onClick={() => void refreshNotificationPermission()}
                 >
                   {notificationPermissionLoading ? (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   ) : (
                     <RefreshCw aria-hidden="true" />
                   )}
@@ -1340,7 +1331,7 @@ export function SettingsWorkspace({
                     {reminderSyncStatus === "syncing" ||
                     reminderSyncStatus === "idle" ||
                     remoteReminderStatus === "syncing" ? (
-                      <LoaderCircle className="spin" aria-hidden="true" />
+                      <Spinner />
                     ) : (
                       <CheckCircle2 aria-hidden="true" />
                     )}
@@ -1361,7 +1352,7 @@ export function SettingsWorkspace({
                   onClick={() => void askForNotificationPermission()}
                 >
                   {notificationPermissionRequesting ? (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   ) : (
                     <BellRing aria-hidden="true" />
                   )}
@@ -1377,7 +1368,7 @@ export function SettingsWorkspace({
                   onClick={() => void openPhoneNotificationSettings()}
                 >
                   {notificationSettingsOpening ? (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   ) : (
                     <BellRing aria-hidden="true" />
                   )}

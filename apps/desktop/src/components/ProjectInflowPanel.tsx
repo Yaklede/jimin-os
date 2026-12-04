@@ -11,7 +11,6 @@ import {
   Inbox,
   Link2,
   ListFilter,
-  LoaderCircle,
   Pencil,
   RefreshCw,
   Trash2,
@@ -69,6 +68,7 @@ import {
   InflowPromotionDialog,
   inflowPromotionDialogCopy,
 } from "./InflowPromotionDialog";
+import { Spinner } from "./Spinner";
 
 const registrationDeadlineFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -457,7 +457,7 @@ export function ProjectInflowPanel({
                 disabled={!accountId || !spaceName || saving}
               >
                 {saving ? (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 ) : (
                   <Link2 aria-hidden="true" />
                 )}
@@ -489,7 +489,7 @@ export function ProjectInflowPanel({
         <div className="project-inflow__items" aria-busy={loading}>
           {loading && items.length === 0 ? (
             <p className="project-inflow__empty">
-              <LoaderCircle className="spin" aria-hidden="true" /> 새 메시지를
+              <Spinner /> 새 메시지를
               확인하고 있어요.
             </p>
           ) : items.length === 0 ? (
@@ -1323,7 +1323,7 @@ export function InflowItemRow({
       disabled={!title.trim() || saving || promoting || itsmSelectionRequired || !promotionReadiness.canPromote ||
         (showSourcesAfterPlan && (!priorityChosen || !deadline || hasNewReplies || Boolean(assigneeName && !assigneeOptions.includes(assigneeName))))}
       aria-describedby={promotionProblem ? `${registrationSummaryId} inflow-promotion-problem-${item.id}` : registrationSummaryId}>
-      {promoting ? <span className="button-spinner" aria-hidden="true" /> : <Check aria-hidden="true" />}
+      {promoting ? <Spinner /> : <Check aria-hidden="true" />}
       {promoting ? copy.projects.inflowPromoting : assignmentDraft
         ? assigneeName ? copy.projects.inflowApproveAssignment : showSourcesAfterPlan ? studio.noAssignee : copy.projects.inflowApproveRegistration
         : canNotifyAssignee ? inflowPromotionDialogCopy.registerAndNotify : copy.projects.inflowRegister}
@@ -1525,7 +1525,7 @@ export function InflowItemRow({
         >
           {!homeStage && (
             <p>
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.projects.inflowAnalyzing}
             </p>
           )}

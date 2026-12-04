@@ -97,13 +97,13 @@ async function run() {
       };
     });
     await reviews.locator("header button").click();
-    await reviews.locator(".assistant-load-meter[role=status]").waitFor();
-    await reviews.locator(".assistant-load-meter__label > *").first().waitFor();await pause();
+    await reviews.locator(".assistant-working[role=status]").waitFor();
+    await reviews.locator(".assistant-working .assistant-activity__marker > *").first().waitFor();await pause();
     await capture(p,"after-loading");
     await p.evaluate(()=>window.releaseFixture());
     await reviews.getByRole("alert").waitFor();
     await reviews.locator("header button").click();await reviews.getByRole("alert").waitFor({state:"hidden"});
-    await reviews.locator(".assistant-load-meter").waitFor({state:"hidden"});
+    await reviews.locator(".assistant-working").waitFor({state:"hidden"});
     await p.locator("#home-assistant-command").fill("오늘 마감할 일을 정리해 줘");
     await p.locator("#home-assistant-command").press("Enter");
     await p.locator('[data-mobile-report="chat"] #agent-message').waitFor();await pause();

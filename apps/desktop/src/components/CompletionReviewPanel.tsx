@@ -1,5 +1,5 @@
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
-import { AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantWorking } from "./AssistantActivity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCheck,
@@ -292,7 +292,7 @@ export function CompletionReviewPanel({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {inlineReport && (working || fetching || loadingMore) && <AssistantLoadingMeter label={working ? mobileText.savingReview : c.loading} />}
+      {inlineReport && (working || fetching || loadingMore) && <AssistantWorking label={working ? mobileText.savingReview : c.loading} />}
       {!inlineReport && !loaded && !error && <p role="status">{c.loading}</p>}
       {loaded && !pendingCountLabel && !error && <p>{c.empty}</p>}
       {items.length > 0 && (

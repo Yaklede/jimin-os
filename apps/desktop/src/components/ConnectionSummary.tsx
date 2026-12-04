@@ -1,6 +1,7 @@
 import { CheckCircle2, CircleAlert, CircleX, LoaderCircle } from "lucide-react";
 
 import { copy } from "../copy";
+import { Spinner } from "./Spinner";
 
 export type ConnectionMode = "checking" | "ready" | "attention" | "unavailable";
 
@@ -40,7 +41,7 @@ export function ConnectionSummary({ mode }: ConnectionSummaryProps) {
       aria-labelledby="status-title"
     >
       <div className="connection-summary__icon" aria-hidden="true">
-        <Icon className={mode === "checking" ? "spin" : undefined} />
+        {mode === "checking" ? <Spinner /> : <Icon />}
       </div>
       <div>
         <h1 id="status-title">{title}</h1>

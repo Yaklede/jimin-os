@@ -2,7 +2,6 @@ import {
   CircleAlert,
   CornerDownRight,
   CornerUpLeft,
-  LoaderCircle,
   Save,
   Scissors,
   Sparkles,
@@ -48,6 +47,7 @@ import {
   updateMeetingTranscriptSegment,
   type MeetingTranscriptDraft,
 } from "./meetingTranscriptDraft";
+import { Spinner } from "./Spinner";
 
 type TranscriptSaveState =
   | "idle"
@@ -699,7 +699,7 @@ export function MeetingTranscriptEditor({
           saveState === "reanalyze_failed" ? (
             <CircleAlert aria-hidden="true" />
           ) : saveState === "saving" || saveState === "reloading" ? (
-            <LoaderCircle className="spin" aria-hidden="true" />
+            <Spinner />
           ) : (
             <Save aria-hidden="true" />
           )}
@@ -731,7 +731,7 @@ export function MeetingTranscriptEditor({
             onClick={() => void saveNow()}
           >
             {saveState === "saving" && (
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
             )}
             {copy.meetings.saveTranscriptNow}
           </button>
@@ -742,7 +742,7 @@ export function MeetingTranscriptEditor({
             onClick={() => void reanalyze()}
           >
             {reanalyzing ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
             ) : (
               <Sparkles aria-hidden="true" />
             )}

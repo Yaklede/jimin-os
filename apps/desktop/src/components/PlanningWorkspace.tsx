@@ -52,6 +52,7 @@ import {
   type PlanningScheduleCreateInput,
   type PlanningTaskCreateInput,
 } from "./PlanningCreateDialog";
+import { Spinner } from "./Spinner";
 
 type PlanningWorkspaceProps = {
   keyboardFocusRequest?: number;
@@ -636,7 +637,7 @@ export function PlanningWorkspace({
                     >
                       {pendingTask?.id === task.id &&
                       pendingTask.action === "restore" ? (
-                        <span className="button-spinner" aria-hidden="true" />
+                        <Spinner />
                       ) : (
                         <RotateCcw aria-hidden="true" />
                       )}

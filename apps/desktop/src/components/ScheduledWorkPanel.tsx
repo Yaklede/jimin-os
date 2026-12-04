@@ -47,8 +47,9 @@ import {
 } from "../scheduledWorkState";
 import { ScheduledWorkCloseConfirmation } from "./ScheduledWorkCloseConfirmation";
 import type { RunWorkFeedback } from "./WorkFeedback";
-import { AssistantLoadingMeter } from "./AssistantActivity";
+import { AssistantWorking } from "./AssistantActivity";
 import "./scheduledWork.css";
+import { Spinner } from "./Spinner";
 
 interface Props {
   inlineReport?: boolean;
@@ -454,7 +455,7 @@ export function ScheduledWorkPanel({
       .users ?? {};
   const content = <>
         <div className="work-dialog__body">
-          {inlineReport && (fetchState === "loading" || busy) && <AssistantLoadingMeter label={busy && busy !== "reload" && busy !== "history" ? mobileAssistantHomeCopy.reflecting : mobileAssistantHomeCopy.reading} />}
+          {inlineReport && (fetchState === "loading" || busy) && <AssistantWorking label={busy && busy !== "reload" && busy !== "history" ? mobileAssistantHomeCopy.reflecting : mobileAssistantHomeCopy.reading} />}
           {refreshError && <p className="inline-alert" role="alert">{refreshError} <button type="button" className="text-button" disabled={!!busy} onClick={() => void perform("reload", reload)}>{mobileAssistantHomeCopy.reload}</button></p>}
           {!definition && (
             <div className="scheduled-toolbar">
@@ -485,9 +486,7 @@ export function ScheduledWorkPanel({
                 disabled={!!busy}
                 onClick={() => void perform("reload", reload)}
               >
-                <RefreshCw
-                  className={busy === "reload" ? "scheduled-spin" : ""}
-                />
+                {busy === "reload" ? <Spinner /> : <RefreshCw aria-hidden="true" />}
               </button>
             </div>
           )}

@@ -361,7 +361,7 @@
   box-shadow: var(--work-rim);
 }
 
-:root[data-workspace-look="os"] .os-shell .assistant-load-meter {
+:root[data-workspace-look="os"] .os-shell .assistant-working {
   background-color: var(--work-field);
   box-shadow: var(--work-rim);
 }

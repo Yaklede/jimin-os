@@ -33,14 +33,14 @@
   overflow-wrap: anywhere;
 }
 
-.assistant-load-meter {
+.assistant-working {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(32px, 72px);
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  max-width: 100%;
-  margin-block-end: 12px;
-  padding: 8px;
+  min-height: 36px;
+  margin: 0 0 12px;
+  padding: 4px 8px;
   border-radius: var(--radius-control);
   background: var(--surface-subtle);
   color: var(--text);
@@ -48,26 +48,22 @@
   line-height: 20px;
 }
 
-.assistant-load-meter__rail {
-  display: block;
+/* A one-shot trace under a freshly opened mobile report; it plays once and is gone. */
+/* Shown only by mobileAssistantHome.css, when motion is allowed. */
+.mobile-report-reveal {
   overflow: hidden;
   block-size: 4px;
   border-radius: 4px;
   background: var(--border-strong);
 }
 
-.assistant-load-meter__rail::after {
+.mobile-report-reveal::after {
   content: "";
   display: block;
   inline-size: 40%;
   block-size: 100%;
   border-radius: inherit;
   background: var(--accent-text);
-  animation: assistant-loading-rail 1400ms ease-in-out infinite alternate;
-}
-
-.assistant-load-meter + .content-skeleton__shape .skeleton {
-  animation: none;
 }
 
 @keyframes assistant-loading-rail {
@@ -79,8 +75,3 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .assistant-load-meter__rail::after {
-    animation: none;
-  }
-}

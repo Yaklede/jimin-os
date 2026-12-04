@@ -86,12 +86,19 @@ export function AssistantActivity({
   );
 }
 
-export function AssistantLoadingMeter({ label }: { label?: string } = {}) {
-  const showOrb = useDelayedSkeleton(Boolean(label), ORB_DELAY_MS, 0);
+/**
+ * The one "the assistant is working on this" line outside a conversation turn: the same
+ * marker and sentence as a turn's status, never a progress rail. The marker becomes the
+ * orb only when the work outlasts ORB_DELAY_MS, so a quick save never animates.
+ */
+export function AssistantWorking({ label }: { label: string }) {
+  const showOrb = useDelayedSkeleton(true, ORB_DELAY_MS, 0);
   return (
-    <div className="assistant-load-meter" aria-hidden={label ? undefined : true} role={label ? "status" : undefined}>
-      <span className="assistant-load-meter__label">{label && showOrb && <ActivityOrb state="working" />}{label ?? copy.home.loadingShort}</span>
-      <span className="assistant-load-meter__rail" />
-    </div>
+    <p className="assistant-activity assistant-working" data-tone="busy" role="status" aria-live="polite">
+      <span className="assistant-activity__marker" aria-hidden="true">
+        {showOrb ? <ActivityOrb state="working" /> : <i />}
+      </span>
+      <span className="assistant-activity__label">{label}</span>
+    </p>
   );
 }

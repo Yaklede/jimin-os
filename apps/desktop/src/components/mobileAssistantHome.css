@@ -320,7 +320,6 @@
   .home-page[data-mobile-report="new"][data-assistant-state="review"] .mobile-report-intro { padding-block: 0; }
   .home-page[data-mobile-report="new"][data-assistant-state="review"] .mobile-report-intro h2 { font-size: 16px; line-height: 24px; }
   .home-page[data-mobile-report="new"][data-assistant-state="review"] .mobile-report-intro p { display: none; }
-  .assistant-load-meter__label { display: flex; align-items: center; gap: 6px; min-width: 0; }
   @media (prefers-reduced-motion: no-preference) {
     .mobile-report-intro { animation: mobile-report-appear 200ms ease-out; }
     .mobile-report-reveal { display: block; position: absolute; inset: 0 0 auto; height: 2px; pointer-events: none; opacity: 0; animation: mobile-report-trace 360ms ease-out; }

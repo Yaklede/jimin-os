@@ -37,6 +37,7 @@ import {
   inflowConversationKey,
   type PromoteInflowInput,
 } from "./ProjectInflowPanel";
+import { Spinner } from "./Spinner";
 
 type DecisionInboxWorkspaceProps = {
   mode?: "page" | "home" | "history";
@@ -412,7 +413,7 @@ function ItsmConfirmationSection({
                 onClick={() => void onConfirm(candidate)}
               >
                 {confirmingId === candidate.connection.id && (
-                  <span className="button-spinner" aria-hidden="true" />
+                  <Spinner />
                 )}
                 {copy.decisions.confirmItsm}
               </button>
@@ -681,7 +682,7 @@ function DecisionCard({
               void onDecide(recommendation, "approve");
             }}
           >
-            {pending && <span className="button-spinner" aria-hidden="true" />}
+            {pending && <Spinner />}
             {conversationDecision
               ? copy.decisions.openConversation
               : copy.decisions.approve}
@@ -696,7 +697,7 @@ function DecisionCard({
             disabled={interactionLocked}
             onClick={() => void onRetryAnalysis(recommendation)}
           >
-            {pending && <span className="button-spinner" aria-hidden="true" />}
+            {pending && <Spinner />}
             {copy.decisions.retryAnalysis}
           </button>
         </div>

@@ -252,7 +252,7 @@
   .home-direct-tasks .deadline-followup textarea { font-size: 16px; min-height: 10rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-direct-tasks :is(.spin, .button-spinner) {
+  .home-direct-tasks .spinner {
     animation: none;
   }
 }

@@ -9,7 +9,7 @@ import { requestStudioCopy as studio } from "../copy/requestStudio";
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
 import { formatHomeInflowAge } from "../home-inflow-dates";
 import { editableShortcutTarget } from "../keyboardShortcuts";
-import { ActivityOrb, AssistantLoadingMeter } from "./AssistantActivity";
+import { ActivityOrb, AssistantWorking } from "./AssistantActivity";
 import { clearSavedInflowDraft, quickPromotionInput, type PromoteInflowInput } from "./ProjectInflowPanel";
 import { RepresentativeImage } from "./RepresentativeImage";
 import "./assistantBriefFeed.css";
@@ -81,7 +81,7 @@ export function AssistantBriefFeed({
         </span>
         <div className="assistant-feed__brief-body">
           <p className="assistant-feed__who">{c.who} · {c.briefAt(now.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }))}</p>
-          {!ready ? <AssistantLoadingMeter label={mobileText.reading} /> : (
+          {!ready ? <AssistantWorking label={mobileText.reading} /> : (
             <BriefText phone={mode === "phone"}>
               <span>{c.greeting(now.getHours())} </span>
               {renderSegments(segments, Infinity)}
@@ -228,7 +228,7 @@ function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }
         </button>)}
       </div>}
       {writes && !working && <p className="assistant-card__writes">{writes}</p>}
-      {working ? <AssistantLoadingMeter label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName, notify)} /> : <div className="assistant-card__actions">
+      {working ? <AssistantWorking label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName, notify)} /> : <div className="assistant-card__actions">
         <button type="button" className="text-button focus-visible-control" aria-expanded={open} onClick={onOpen}>
           {c.evidence}<ChevronRight aria-hidden="true" />
         </button>

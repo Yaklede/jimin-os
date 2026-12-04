@@ -21,6 +21,7 @@ import {
 
 import type { ScheduleSlot } from "../workspaceNextActions";
 import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
+import { Spinner } from "./Spinner";
 
 export type PlanningEditTarget =
   { kind: "task"; item: Task } | { kind: "schedule"; item: ScheduleEntry; proposed?: ScheduleSlot };
@@ -629,7 +630,7 @@ export function PlanningItemEditor({
                 disabled={saving}
               >
                 {saving ? (
-                  <span className="button-spinner" aria-hidden="true" />
+                  <Spinner />
                 ) : (
                   <Trash2 aria-hidden="true" />
                 )}
@@ -667,7 +668,7 @@ export function PlanningItemEditor({
               disabled={saving || !title.trim()}
             >
               {saving ? (
-                <span className="button-spinner" aria-hidden="true" />
+                <Spinner />
               ) : null}
               {saving ? copy.actions.saving : copy.actions.saveChanges}
             </button>
