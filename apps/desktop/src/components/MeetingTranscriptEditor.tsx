@@ -2,7 +2,6 @@ import {
   CircleAlert,
   CornerDownRight,
   CornerUpLeft,
-  LoaderCircle,
   Save,
   Scissors,
   Sparkles,
@@ -48,6 +47,7 @@ import {
   updateMeetingTranscriptSegment,
   type MeetingTranscriptDraft,
 } from "./meetingTranscriptDraft";
+import { Spinner } from "./Spinner";
 
 type TranscriptSaveState =
   | "idle"
@@ -439,7 +439,6 @@ export function MeetingTranscriptEditor({
     >
       <header className="meeting-transcript-editor__header">
         <div>
-          <span>{copy.meetings.transcriptEditorEyebrow}</span>
           <h3 id={`meeting-transcript-editor-${meetingId}`}>
             {copy.meetings.transcriptEditorTitle}
           </h3>
@@ -700,7 +699,7 @@ export function MeetingTranscriptEditor({
           saveState === "reanalyze_failed" ? (
             <CircleAlert aria-hidden="true" />
           ) : saveState === "saving" || saveState === "reloading" ? (
-            <LoaderCircle className="spin" aria-hidden="true" />
+            <Spinner />
           ) : (
             <Save aria-hidden="true" />
           )}
@@ -731,9 +730,7 @@ export function MeetingTranscriptEditor({
             disabled={!dirty || !valid || busy}
             onClick={() => void saveNow()}
           >
-            {saveState === "saving" && (
-              <LoaderCircle className="spin" aria-hidden="true" />
-            )}
+            {saveState === "saving" && <Spinner />}
             {copy.meetings.saveTranscriptNow}
           </button>
           <button
@@ -742,11 +739,7 @@ export function MeetingTranscriptEditor({
             disabled={!valid || busy}
             onClick={() => void reanalyze()}
           >
-            {reanalyzing ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
-            ) : (
-              <Sparkles aria-hidden="true" />
-            )}
+            {reanalyzing ? <Spinner /> : <Sparkles aria-hidden="true" />}
             {reanalyzing
               ? copy.meetings.reanalyzingTranscript
               : copy.meetings.reanalyzeTranscript}

@@ -35,7 +35,8 @@ export interface WebhookDelivery {
   id: string;
   webhookId: string;
   eventType: string;
-  status: "queued" | "sending" | "retry_wait" | "delivered" | "failed";
+  status:
+    "queued" | "sending" | "retry_wait" | "delivered" | "failed" | "skipped";
   attemptCount: number;
   responseCode: number | null;
   errorCode: string | null;

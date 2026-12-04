@@ -8,6 +8,9 @@ const readFailures = [];
 const traversalFailures = [];
 const maxWalkEntries = 20000;
 const maxWalkDepth = 32;
+// A closed, argument-free call contains no embedded value. An expression with
+// a literal argument, concatenation or fallback is not a bare call.
+const bareCall = String.raw`[ \t]*[\w$]+(?:\.[\w$]+)*\([ \t]*\)[ \t]*[,;}]`;
 const config = {
   "title": "Backend Ultrawork",
   "focus": "backend API and service quality gates",
@@ -52,6 +55,17 @@ const config = {
         "**/*.properties"
       ],
       "pattern": "(?i)(password|secret|token|api[_-]?key)\\s*[:=]\\s*[\"\\']?[^\"\\'\\n]{8,}",
+      // `: string,` declares a parameter. `: string = ...` can still contain a secret.
+      "scriptPattern": String.raw`(?i)(password|secret|token|api[_-]?key)["']?\s*` +
+        String.raw`(?:=|:(?![ \t]*string[ \t]*[,;)]))(?!${bareCall})\s*["']?[^"'\n]{8,}`,
+      "message": "Hardcoded secret-like value."
+    },
+    {
+      "id": "hardcoded-secret",
+      "globs": ["**/*.tsx", "**/*.jsx"],
+      // JSX `prop={session.value}` is a runtime binding. A literal in a prop,
+      // object property or typed initializer is credential material to review.
+      "pattern": String.raw`(?i)(?:password|secret|token|api[_-]?key)["']?\s*(?::\s*string\s*)?[:=]\s*(?:\{\s*)?(["'\x60])(?:(?!\1)[^\r\n]){8,}\1`,
       "message": "Hardcoded secret-like value."
     },
     {
@@ -70,10 +84,14 @@ const config = {
       "globs": [
         "**/*.ts",
         "**/*.js",
+        "**/*.tsx",
+        "**/*.jsx",
         "**/*.kt",
         "**/*.java"
       ],
       "pattern": "(?i)(select|insert|update|delete)[^\\n]*(\\+|\\$\\{)",
+      // SQL verbs are whole words; `select: (title) => ...` is a JS property, not a verb.
+      "scriptPattern": String.raw`(?i)\b(select|insert|update|delete)\b(?![ \t]*:[ \t]*\()[^\n]*(\+|\$\{)`,
       "message": "SQL string interpolation or concatenation needs review."
     },
     {
@@ -259,9 +277,11 @@ function run() {
       continue;
     }
     const re = compilePattern(rule.pattern);
+    const scriptRe = rule.scriptPattern && compilePattern(rule.scriptPattern);
     for (const file of files) {
       if (!matchesAny(file.rel, rule.globs)) continue;
-      if (re.test(file.text)) failures.push({ rule: rule.id, file: file.rel, detail: rule.message });
+      const fileRe = scriptRe && /\.[jt]sx?$/.test(file.rel) ? scriptRe : re;
+      if (fileRe.test(file.text)) failures.push({ rule: rule.id, file: file.rel, detail: rule.message });
     }
   }
 

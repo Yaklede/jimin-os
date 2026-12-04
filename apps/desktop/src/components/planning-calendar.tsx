@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { PlanningWeekCalendar } from "./planning-week-calendar";
+import { SkeletonBlock, useDelayedSkeleton } from "./ContentSkeleton";
 import {
   calendarTasksForDay,
   shouldPinCalendarPreview,
@@ -8,6 +9,7 @@ import {
 import type { ScheduleEntry, Task, PlanningSnapshot } from "../api/planning";
 import { copy } from "../copy";
 import {
+  monthCalendarFocusIndex,
   planningCalendarDays,
   samePlanningDay,
   scheduleOverlapsPlanningDay,
@@ -51,6 +53,9 @@ export function PlanningCalendar({
     onOpenTask,
   );
   const days = planningCalendarDays(range);
+  // The dates are known before anything loads; only their entries are not. Until the first snapshot
+  // arrives each day shows a placeholder line, so an unloaded month never reads as an empty one.
+  const entriesSkeleton = useDelayedSkeleton(loading && !snapshot && !reports);
   const restoreDateFocus = useRef(false);
   useEffect(() => {
     if (loading || !restoreDateFocus.current) return;
@@ -71,36 +76,32 @@ export function PlanningCalendar({
   const inRange = (date: Date) => date >= range.from && date < range.to;
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[
-      event.key
-    ];
-    const target =
-      event.key === "Home"
-        ? index - (index % 7)
-        : event.key === "End"
-          ? index + 6 - (index % 7)
-          : offset !== undefined
-            ? index + offset
-            : undefined;
-    if (target === undefined) return;
-    event.preventDefault();
-    const direction =
-      event.key === "Home"
-        ? 1
-        : event.key === "End"
-          ? -1
-          : target >= index
-            ? 1
-            : -1;
-    let candidate = target;
-    while (
-      candidate >= 0 &&
-      candidate < days.length &&
-      !inRange(days[candidate])
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
     )
-      candidate += direction;
-    if (candidate >= 0 && candidate < days.length)
-      buttons.current[candidate]?.focus();
+      return;
+    if (
+      ![
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "End",
+      ].includes(event.key)
+    )
+      return;
+    // The grid owns these keys even at its edges; Tab still leaves the grid.
+    event.preventDefault();
+    const target = monthCalendarFocusIndex(index, event.key, days.map(inRange));
+    if (target === undefined) return;
+    const button = buttons.current[target];
+    if (!button || button.disabled) return;
+    button.focus();
   }
 
   if (range.mode === "week")
@@ -138,6 +139,7 @@ export function PlanningCalendar({
       <div
         className="planning-calendar__grid"
         role="group"
+        aria-busy={(loading && !snapshot) || undefined}
         aria-describedby={hintId}
         aria-label={copy.schedule.selectCalendarDate}
       >
@@ -274,6 +276,11 @@ export function PlanningCalendar({
                   {!outside && dayReports.length > 0
                     ? copy.projects.inflowHomeCalendarCount(dayReports.length)
                     : ""}
+                </span>
+              )}
+              {!outside && entriesSkeleton && entries.length === 0 && (
+                <span className="planning-calendar__entries" aria-hidden="true">
+                  <SkeletonBlock className="skeleton--calendar-entry" />
                 </span>
               )}
               {!outside && entries.length > 0 && (

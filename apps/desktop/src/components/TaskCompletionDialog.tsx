@@ -96,16 +96,20 @@ export function TaskCompletionDialog({
           <small>{note.length} / 2,000</small>
           {error && <p role="alert">{error}</p>}
           {busy && <p role="status">{taskCompletionCopy.busy}</p>}
-          <div className="task-completion-form__actions">
+          <div className="task-completion-form__actions dialog-action-pair">
             <button
               type="button"
-              className="secondary-button"
+              className="secondary-button focus-visible-control"
               disabled={busy}
               onClick={requestClose}
             >
               {taskCompletionCopy.cancel}
             </button>
-            <button type="submit" className="primary-button" disabled={busy}>
+            <button
+              type="submit"
+              className="primary-button focus-visible-control"
+              disabled={busy}
+            >
               {taskCompletionCopy.complete}
             </button>
           </div>

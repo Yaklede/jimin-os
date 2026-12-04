@@ -9,6 +9,7 @@ import {
 } from "./ConversationWorkspace";
 import { commandStatus } from "./HomeWorkspace";
 import { assistantTurnFeedback } from "./conversationResponse";
+import { assistantOrbState } from "./AssistantActivity";
 
 function message(
   id: string,
@@ -43,6 +44,25 @@ function job(state: AgentJob["state"]): AgentJob {
 }
 
 describe("assistant response terminal state", () => {
+  it("animates the real reply stage and stops for approval and terminal states", () => {
+    const reply = message("draft", "assistant", "한 줄", "streaming");
+    const blank = message("blank", "assistant", " ", "streaming");
+    expect(assistantOrbState("queued", undefined)).toBe("breathing");
+    expect(assistantOrbState("running", undefined)).toBe("working");
+    expect(assistantOrbState("running", blank)).toBe("working");
+    expect(assistantOrbState("running", reply)).toBe("composing");
+    expect(assistantOrbState("retry_wait", reply)).toBe("working");
+    for (const state of [
+      "waiting_approval",
+      "completed",
+      "failed",
+      "cancelled",
+      "declined",
+    ] as const) {
+      expect(assistantOrbState(state, reply)).toBeUndefined();
+    }
+  });
+
   it("shows durable request stages without treating drafting or approval as completion", () => {
     expect(assistantTurnFeedback(job("queued"), undefined)?.label).toBe(
       copy.conversations.preparing,

@@ -8,26 +8,62 @@
     --mobile-nav-height: calc(80px + max(8px, var(--safe-area-bottom)));
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The dock occupies its own track. A floating button with end padding on
+     the document still intercepts controls halfway through a long page. */
+  .os-shell:not([data-platform="desktop"])[data-destination] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: var(--mobile-viewport-height, 100dvh);
+    padding-block-start: var(--safe-area-top);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-workspace::before {
+    /* A painted strip concealed the first line after jumping to a tab. */
+    content: none;
+  }
+  .os-shell:not([data-platform="desktop"])[data-destination] .os-workspace {
+    grid-row: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .os-shell:not([data-platform="desktop"]):is(
+      [data-destination="chat"],
+      [data-home-chat="true"]
+    )
+    .os-workspace {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    overflow: hidden;
+  }
   .os-shell:not([data-platform="desktop"]) .os-topbar {
     position: relative;
     z-index: 30;
-    margin-top: var(--mobile-top-clearance);
+    margin-top: max(
+      0px,
+      calc(var(--mobile-top-clearance) - var(--safe-area-top))
+    );
   }
   .os-shell:not([data-platform="desktop"]) .os-topbar__inner {
     gap: 4px 8px;
   }
-  .os-shell:not([data-platform="desktop"]) .os-content {
+  .os-shell:not([data-platform="desktop"])[data-destination] .os-content {
     min-height: 0;
     padding-inline: 16px;
     padding-top: 12px;
-    padding-bottom: calc(var(--mobile-nav-height) + 56px);
-    scroll-padding-bottom: calc(var(--mobile-nav-height) + 56px);
+    padding-bottom: 16px;
+    scroll-padding-bottom: 16px;
   }
   .os-shell:not([data-platform="desktop"]) .os-content__view {
     min-height: 0;
     animation: mobile-content-arrive 120ms ease-out;
   }
   .os-shell:not([data-platform="desktop"]) .os-mobile-nav {
+    grid-row: 2;
+    position: relative;
+    inset: auto;
+    margin: 0;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     height: var(--mobile-nav-height);
     min-height: var(--mobile-nav-height);
@@ -101,7 +137,7 @@
   }
   .os-shell:not([data-platform="desktop"]) .os-mobile-nav__assistant {
     position: absolute;
-    top: -40px;
+    top: 4px;
     left: 50%;
     grid-column: auto;
     grid-row: auto;
@@ -122,6 +158,12 @@
   }
   .os-shell:not([data-platform="desktop"]) .os-mobile-nav__assistant:active {
     transform: translateX(-50%) scale(0.96);
+  }
+  .os-shell:not([data-platform="desktop"]) .appearance-panel {
+    max-height: calc(
+      var(--mobile-viewport-height, 100dvh) - var(--mobile-top-clearance) -
+        68px - var(--mobile-nav-height)
+    );
   }
   .os-shell:not([data-platform="desktop"]) .os-mobile-more__items {
     top: calc(100% + 8px);
@@ -186,7 +228,9 @@
     opacity: 1;
     transition: none;
   }
-  .os-shell:not([data-platform="desktop"]) .home-greeting h1 {
+  .os-shell:not([data-platform="desktop"])
+    .home-greeting
+    :is(h1, .home-appearance-heading > h2) {
     font-size: 20px;
     line-height: 28px;
   }
@@ -473,11 +517,13 @@
     display: none;
   }
   /* Focus and deep links must land below the sticky tab strip. */
-  .os-shell:not([data-platform="desktop"]) .project-detail :is(
-    .project-completed-tasks,
-    .project-completed-tasks :focus-visible,
-    .project-task-list--completed > li
-  ) {
+  .os-shell:not([data-platform="desktop"])
+    .project-detail
+    :is(
+      .project-completed-tasks,
+      .project-completed-tasks :focus-visible,
+      .project-task-list--completed > li
+    ) {
     scroll-margin-block-start: calc(
       var(--project-tab-target) + 2 * var(--project-tab-inset)
     );
@@ -612,7 +658,10 @@
     font-size: 16px;
     min-height: 48px;
   }
-  html[data-mobile-layout="true"] .deadline-picker .deadline-picker__inputs :is(input, select) {
+  html[data-mobile-layout="true"]
+    .deadline-picker
+    .deadline-picker__inputs
+    :is(input, select) {
     font-size: 16px;
   }
   html[data-mobile-layout="true"] .planning-editor__actions,

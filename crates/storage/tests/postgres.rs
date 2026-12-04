@@ -1554,6 +1554,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: Some(1),
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: vec![InflowReferenceDocument {
                         provider: "itsm".to_owned(),
                         url: "https://itsm.example.test/issues/3876".to_owned(),
@@ -1665,13 +1667,34 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: Some(1),
+                    assignment_evidence: Some(
+                        jimin_storage::inflow_analysis::InflowAssignmentEvidence {
+                            priority: Some(jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "개발 범위".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            }),
+                            ..Default::default()
+                        },
+                    ),
+                    urgent_bug_evidence: Some(
+                        jimin_storage::inflow_analysis::InflowUrgentBugEvidence {
+                            production_impact: jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "운영 결제가 실패해 주문을 접수하지 못합니다.".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            },
+                            immediate_fix: jimin_storage::inflow_analysis::InflowAssignmentQuote {
+                                quote: "지금 바로 결제 오류를 복구해 주세요.".to_owned(),
+                                itsm_issue_id: Some("3876".to_owned()),
+                            },
+                        },
+                    ),
                     reference_documents: vec![InflowReferenceDocument {
                         provider: "itsm".to_owned(),
                         url: "https://itsm.example.test/issues/3876".to_owned(),
                         external_id: "3876".to_owned(),
                         title: Some("회사 요청 개발 범위 확인".to_owned()),
                         original_content: Some(
-                            "내부 원문과 비공개 저널은 외부 전송 본문에 포함되면 안 된다."
+                            "개발 범위. 내부 원문과 비공개 저널은 외부 전송 본문에 포함되면 안 된다. 운영 결제가 실패해 주문을 접수하지 못합니다. 지금 바로 결제 오류를 복구해 주세요."
                                 .to_owned(),
                         ),
                         error_code: None,
@@ -1691,6 +1714,21 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert_eq!(stored_initial_analysis.state, InflowAnalysisState::Ready);
     assert_eq!(stored_initial_analysis.source_revision, 2);
     assert_eq!(stored_initial_analysis.analyzed_revision, Some(2));
+    assert_eq!(
+        stored_initial_analysis
+            .urgent_bug_evidence
+            .as_ref()
+            .map(|evidence| evidence.immediate_fix.quote.as_str()),
+        Some("지금 바로 결제 오류를 복구해 주세요.")
+    );
+    assert_eq!(
+        stored_initial_analysis
+            .assignment_evidence
+            .as_ref()
+            .and_then(|draft| draft.priority.as_ref())
+            .and_then(|quote| quote.itsm_issue_id.as_deref()),
+        Some("3876"),
+    );
     assert_eq!(
         stored_initial_analysis.classification,
         Some(InflowClassification::NewTask)
@@ -1839,6 +1877,42 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
         .expect("owned inflow should promote")
         .expect("pending inflow should still be available");
     assert_eq!(promoted.status, ProjectInflowStatus::Promoted);
+    let receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .expect("receipt query should succeed")
+        .expect("the selected owner can read the receipt");
+    assert_eq!(receipt.task_id, promoted.promoted_task_id);
+    assert_eq!(receipt.registration, "promoted");
+    assert_eq!(receipt.reaction, "pending");
+    assert_eq!(receipt.reply, "pending");
+    assert_eq!(receipt.deliveries.len(), 2);
+    assert!(
+        receipt
+            .deliveries
+            .iter()
+            .any(|step| step.kind == "itsm" && step.status == "queued")
+    );
+    assert!(
+        receipt
+            .deliveries
+            .iter()
+            .any(|step| step.kind == "webhook" && step.status == "queued")
+    );
+    assert!(
+        database
+            .assignment_receipt(other_owner.profile.id, first_project.id, pending[0].id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        database
+            .assignment_receipt(owner.profile.id, second_project.id, pending[0].id)
+            .await
+            .unwrap()
+            .is_none()
+    );
     let promoted_group = database
         .project_inflow_items(
             owner.profile.id,
@@ -1986,6 +2060,14 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert!(selected_completion.completion_reply_at.is_none());
     assert!(selected_completion.completion_delivery_error_code.is_some());
     assert_eq!(selected_completion.completion_delivery_attempt_count, 1);
+    let partial_receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(partial_receipt.reaction, "done");
+    assert_eq!(partial_receipt.reply, "failed");
+    assert_eq!(partial_receipt.task_id, Some(promoted_task_id));
     assert_eq!(
         database
             .unsettled_project_inflow_for_user(owner.profile.id)
@@ -2023,6 +2105,13 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
     assert!(retried.completion_reaction_at.is_some());
     assert!(retried.completion_reply_at.is_none());
     assert_eq!(retried.completion_delivery_attempt_count, 0);
+    let retried_receipt = database
+        .assignment_receipt(owner.profile.id, first_project.id, pending[0].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(retried_receipt.reaction, "done");
+    assert_eq!(retried_receipt.reply, "pending");
     let retry_deliveries = database
         .pending_google_chat_completion_deliveries(source.id, Some(retried.id), 20)
         .await
@@ -2317,6 +2406,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: None,
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: Vec::new(),
                 },
             )
@@ -2426,6 +2517,8 @@ async fn company_chat_accounts_ingest_once_and_keep_project_decisions_scoped() {
                     suggested_assignee_name: None,
                     suggested_due_at: None,
                     suggested_priority: None,
+                    assignment_evidence: None,
+                    urgent_bug_evidence: None,
                     reference_documents: Vec::new(),
                 },
             )
@@ -5407,14 +5500,11 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         Database::connect_lazy(&SecretString::from(database_url), 1, Duration::from_secs(2))
             .expect("test database URL should be valid");
     database.migrate().await.expect("migration should succeed");
-    let provisioned = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .expect("fixture owner should exist");
+    let owner = provision_fixture_owner(&database).await;
     let task = database
         .create_task(&NewTask {
             id: Uuid::now_v7(),
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: "다시 열 일".to_owned(),
@@ -5426,14 +5516,14 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .await
         .expect("task should persist");
     let completed = database
-        .complete_task(provisioned.profile.id, task.id, task.version)
+        .complete_task(owner, task.id, task.version)
         .await
         .expect("complete should succeed")
         .expect("open task should complete");
     let reopened = database
         .update_task(&TaskUpdate {
             id: completed.id,
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: "다시 연 일".to_owned(),
@@ -5449,9 +5539,16 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .expect("current task should update");
     assert_eq!(reopened.status, TaskStatus::Open);
     assert!(reopened.completed_at.is_none());
+    assert_eq!(completed.created_at, task.created_at);
+    assert_eq!(reopened.created_at, task.created_at);
+    let open = database
+        .open_tasks_for_user(owner)
+        .await
+        .expect("open tasks should include their original registration times");
+    assert_eq!(open[0].created_at, task.created_at);
     assert!(
         database
-            .completed_tasks_for_user(provisioned.profile.id)
+            .completed_tasks_for_user(owner)
             .await
             .expect("reopened task should leave completion history")
             .is_empty()
@@ -5460,7 +5557,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         database
             .update_task(&TaskUpdate {
                 id: completed.id,
-                user_id: provisioned.profile.id,
+                user_id: owner,
                 project_id: None,
                 parent_task_id: None,
                 title: "오래된 수정".to_owned(),
@@ -5478,7 +5575,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
     let cancelled = database
         .update_task(&TaskUpdate {
             id: reopened.id,
-            user_id: provisioned.profile.id,
+            user_id: owner,
             project_id: None,
             parent_task_id: None,
             title: reopened.title.clone(),
@@ -5493,6 +5590,7 @@ async fn task_update_reopens_soft_deletes_and_rejects_stale_versions() {
         .expect("soft delete should succeed")
         .expect("current task should cancel");
     assert_eq!(cancelled.status, TaskStatus::Cancelled);
+    assert_eq!(cancelled.created_at, task.created_at);
     database.close().await;
 }
 
@@ -6036,6 +6134,8 @@ async fn project_and_task_deletions_are_scoped_versioned_and_idempotent() {
 
 #[tokio::test]
 async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat() {
+    use jimin_storage::agent::DeleteConversationOutcome as Outcome;
+
     let Ok(database_url) = std::env::var("JIMIN_TEST_DATABASE_URL") else {
         return;
     };
@@ -6047,18 +6147,8 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
     .unwrap();
     database.migrate().await.unwrap();
     let fixture_pool = sqlx::PgPool::connect(&database_url).await.unwrap();
-    let owner = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .unwrap()
-        .profile
-        .id;
-    let other_owner = database
-        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
-        .await
-        .unwrap()
-        .profile
-        .id;
+    let owner = provision_fixture_owner(&database).await;
+    let other_owner = provision_fixture_owner(&database).await;
     let old = database
         .create_conversation(&NewConversation {
             id: Uuid::now_v7(),
@@ -6097,7 +6187,6 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
         list.iter()
             .any(|it| it.id == old.id && it.surface == ConversationSurface::Chat)
     );
-    use jimin_storage::agent::DeleteConversationOutcome as Outcome;
     assert_eq!(
         database
             .delete_conversation_for_user(other_owner, old.id)
@@ -6131,13 +6220,25 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
             .unwrap(),
         Outcome::NotFound
     );
+    assert_only_owned_chat_was_purged(&database, &fixture_pool, owner, old.id, new.id).await;
+    fixture_pool.close().await;
+    database.close().await;
+}
+
+async fn assert_only_owned_chat_was_purged(
+    database: &Database,
+    fixture_pool: &sqlx::PgPool,
+    owner: Uuid,
+    removed: Uuid,
+    retained: Uuid,
+) {
     for query in [
         "SELECT count(*) FROM messages WHERE conversation_id = $1",
         "SELECT count(*) FROM agent_jobs WHERE conversation_id = $1",
     ] {
         let count: i64 = sqlx::query_scalar(query)
-            .bind(old.id)
-            .fetch_one(&fixture_pool)
+            .bind(removed)
+            .fetch_one(fixture_pool)
             .await
             .unwrap();
         assert_eq!(count, 0);
@@ -6149,15 +6250,13 @@ async fn new_home_draft_preserves_history_and_delete_purges_only_the_owned_chat(
             .unwrap()
             .items
             .iter()
-            .any(|change| change.entity_id == old.id && change.operation == "delete")
+            .any(|change| change.entity_id == removed && change.operation == "delete")
     );
     let list = database.active_conversations_for_user(owner).await.unwrap();
     assert_eq!(
         list.into_iter().map(|it| it.id).collect::<Vec<_>>(),
-        [new.id]
+        [retained]
     );
-    fixture_pool.close().await;
-    database.close().await;
 }
 
 #[tokio::test]
@@ -12841,6 +12940,15 @@ async fn gmail_candidate_for_thread(
         .into_iter()
         .find(|candidate| candidate.provider_thread_id == thread_id)
         .expect("candidate should exist")
+}
+
+async fn provision_fixture_owner(database: &Database) -> Uuid {
+    database
+        .provision_login(&provision_login_command(Uuid::now_v7(), Uuid::now_v7()))
+        .await
+        .expect("fixture owner should exist")
+        .profile
+        .id
 }
 
 fn provision_login_command(user_id: Uuid, installation_id: Uuid) -> ProvisionLogin {

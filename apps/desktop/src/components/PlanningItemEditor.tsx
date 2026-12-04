@@ -19,8 +19,13 @@ import {
   type ScheduleProjectReference,
 } from "./scheduleLinkage";
 
+import type { ScheduleSlot } from "../workspaceNextActions";
+import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
+import { Spinner } from "./Spinner";
+
 export type PlanningEditTarget =
-  { kind: "task"; item: Task } | { kind: "schedule"; item: ScheduleEntry };
+  | { kind: "task"; item: Task }
+  | { kind: "schedule"; item: ScheduleEntry; proposed?: ScheduleSlot };
 
 type TaskEditInput = {
   workflowState?: Task["workflowState"];
@@ -155,10 +160,14 @@ export function PlanningItemEditor({
     setPriority(target.kind === "task" ? target.item.priority : 1);
     setDueAt(target.kind === "task" ? isoToLocalInput(target.item.dueAt) : "");
     setStartsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.item.startsAt) : "",
+      target.kind === "schedule"
+        ? isoToLocalInput(target.proposed?.startsAt ?? target.item.startsAt)
+        : "",
     );
     setEndsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.item.endsAt) : "",
+      target.kind === "schedule"
+        ? isoToLocalInput(target.proposed?.endsAt ?? target.item.endsAt)
+        : "",
     );
     setLinkedTaskId(
       target.kind === "schedule" ? (target.item.taskId ?? "") : "",
@@ -484,6 +493,11 @@ export function PlanningItemEditor({
               </>
             ) : (
               <>
+                {activeTarget.kind === "schedule" && activeTarget.proposed && (
+                  <p className="planning-row-context" role="status">
+                    {assignmentReceiptCopy.scheduleDraftDescription}
+                  </p>
+                )}
                 <div className="planning-editor__field-grid">
                   <DeadlinePicker
                     className="planning-editor__field"
@@ -571,7 +585,7 @@ export function PlanningItemEditor({
                 계속 수정하기
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => dialogRef.current?.close()}
               >
@@ -615,16 +629,12 @@ export function PlanningItemEditor({
                 {taskTarget ? copy.actions.keepTask : copy.actions.keepSchedule}
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => void deleteItem()}
                 disabled={saving}
               >
-                {saving ? (
-                  <span className="button-spinner" aria-hidden="true" />
-                ) : (
-                  <Trash2 aria-hidden="true" />
-                )}
+                {saving ? <Spinner /> : <Trash2 aria-hidden="true" />}
                 {saving
                   ? copy.actions.deleting
                   : taskTarget
@@ -658,9 +668,7 @@ export function PlanningItemEditor({
               type="submit"
               disabled={saving || !title.trim()}
             >
-              {saving ? (
-                <span className="button-spinner" aria-hidden="true" />
-              ) : null}
+              {saving ? <Spinner /> : null}
               {saving ? copy.actions.saving : copy.actions.saveChanges}
             </button>
           </footer>

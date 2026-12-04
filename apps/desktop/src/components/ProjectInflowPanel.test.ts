@@ -42,9 +42,19 @@ describe("project inflow deadline", () => {
       suggestedAssigneeName: "김경주",
       assigneeOptions: ["김경주"],
       notifiableAssigneeNames: ["김경주"],
+      suggestedPriority: 0,
+      assignmentEvidence: {
+        assignee: { quote: "김경주님이 담당합니다.", itsmIssueId: null },
+        priority: { quote: "후순위로 진행", itsmIssueId: "42" },
+        deadline: null,
+      },
     });
     expect(ready).toContain('data-inline="true"');
-    expect(ready).toContain(copy.projects.inflowInlineAssignment);
+    expect(ready).toContain(copy.projects.inflowAiAssignment);
+    expect(ready).toContain(copy.projects.inflowApproveAssignment);
+    expect(ready).toContain("후순위로 진행");
+    expect(ready).toContain("ITSM #42");
+    expect(ready).toContain('<option value="0" selected="">낮음</option>');
     expect(ready).toContain(copy.projects.inflowAssignmentNotify("김경주"));
     expect(ready).toContain('class="inline-assignment__details"');
     expect(ready).not.toContain("<dialog");
@@ -102,6 +112,7 @@ describe("project inflow deadline", () => {
 
   it("offers independent collection and delivery purposes without treating a reporting room as acknowledged inflow", () => {
     const markup = renderPanel({
+      view: "connections",
       sources: [{ ...googleChatSource(), purpose: "delivery" }],
       onUpdateSourcePurpose: async () => undefined,
     });
@@ -351,15 +362,17 @@ describe("project inflow attention", () => {
     expect(markup).toContain(copy.projects.inflowEmpty);
   });
 
-  it("shows account recovery instead of a generic load error", () => {
+  it("offers affected-room recovery in the inbox without showing room settings", () => {
     const markup = renderPanel({
       accounts: [googleChatAccount("reauth_required")],
       problemMessage: copy.projects.inflowLoadProblem,
     });
 
-    expect(markup).toContain(copy.projects.inflowReconnectProblem);
-    expect(markup).toContain(copy.projects.inflowReconnectAction);
-    expect(markup).not.toContain(copy.projects.inflowLoadProblem);
+    expect(markup).toContain(copy.projects.inflowLoadProblem);
+    expect(markup).toContain("Google Chat 계정 연결이 끊겼어요");
+    expect(markup).toContain("다시 연결하기");
+    expect(markup).not.toContain("다른 Google 계정 연결하기");
+    expect(markup).not.toContain("project-inflow__source-form");
   });
 
   it("offers cleanup for a known-unused account only and keeps recovery visible", () => {
@@ -386,6 +399,7 @@ describe("project inflow attention", () => {
       connectedSpaceCount: undefined,
     };
     const markup = renderPanel({
+      view: "connections",
       accounts: [unused, company, elsewhere, unknown],
       onDisconnectAccount: async () => undefined,
     });
@@ -396,7 +410,7 @@ describe("project inflow attention", () => {
     expect(markup).toContain(
       "company@example.com 계정으로 다시 연결해 주세요.",
     );
-    expect(markup).toContain(copy.projects.inflowReconnectAction);
+    expect(markup).toContain("다시 연결하기");
     expect(markup).toContain('<option value="" disabled="" selected="">');
   });
 
@@ -407,7 +421,10 @@ describe("project inflow attention", () => {
       id: "personal",
       email: "wrong@example.test",
     };
-    const markup = renderPanel({ accounts: [personal, company] });
+    const markup = renderPanel({
+      view: "connections",
+      accounts: [personal, company],
+    });
     expect(markup).toContain('<option value="account-1" selected="">');
   });
 
@@ -438,6 +455,8 @@ function renderPanel(
   overrides: Partial<ComponentProps<typeof ProjectInflowPanel>> = {},
 ): string {
   const props: ComponentProps<typeof ProjectInflowPanel> = {
+    view: "inbox",
+    accountAuthorization: { launching: false, waiting: false },
     accountsAvailable: true,
     accounts: [googleChatAccount("active")],
     spaces: [],

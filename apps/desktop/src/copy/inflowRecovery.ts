@@ -15,8 +15,8 @@ export const inflowRecoveryCopy = {
   retry: "남은 Chat 반영 다시 시도",
   retryDismissal: "사유 답글 다시 보내기",
   retrying: "다시 요청 중…",
-  openTask: "저장된 할 일 보기",
-  savedHelp: "할 일은 저장됐어요. 아직 끝나지 않은 Chat 반영만 다시 시도해요.",
+  openTask: "저장된 일감 보기",
+  savedHelp: "일감은 저장됐어요. 아직 끝나지 않은 Chat 반영만 다시 시도해요.",
   dismissalHelp: "업무 아님으로 저장됐어요. 사유 답글만 다시 시도해요.",
   pendingHelp:
     "Chat 반영을 기다리고 있어요. 이미 끝난 단계는 다시 보내지 않아요.",

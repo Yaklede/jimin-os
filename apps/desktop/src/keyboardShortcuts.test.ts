@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   defaultShortcuts,
+  readShortcuts,
   reservedShortcut,
   sameShortcut,
   shortcutFromEvent,
@@ -23,6 +24,30 @@ function key(overrides: Partial<KeyboardEvent> = {}) {
 }
 
 describe("keyboard shortcuts", () => {
+  it("preserves old bindings and keeps an explicitly cleared action unset", () => {
+    const saved = {
+      ask: { code: "KeyJ", alt: true, shift: false },
+      calendar: defaultShortcuts.calendar,
+      scheduled: defaultShortcuts.scheduled,
+      today: null,
+      taskEdit: { code: "KeyE", alt: false, shift: true },
+      taskComplete: { code: "KeyJ", alt: true, shift: false },
+    };
+    vi.stubGlobal("window", {
+      localStorage: { getItem: () => JSON.stringify(saved) },
+    });
+    try {
+      const shortcuts = readShortcuts();
+      expect(shortcuts.ask).toEqual(saved.ask);
+      expect(shortcuts.quick).toEqual(defaultShortcuts.quick);
+      expect(shortcuts.today).toBeNull();
+      expect(shortcuts.taskEdit).toEqual(saved.taskEdit);
+      expect(shortcuts.taskComplete).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("accepts Command on macOS and Control elsewhere", () => {
     expect(shortcutFromEvent(key(), true)).toEqual(defaultShortcuts.ask);
     expect(shortcutFromEvent(key(), false)).toBeUndefined();

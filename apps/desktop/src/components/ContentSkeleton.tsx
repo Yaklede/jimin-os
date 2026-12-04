@@ -8,6 +8,7 @@ type SkeletonGroupProps = {
   className?: string;
   label: string;
   visible: boolean;
+  visibleStatus?: ReactNode;
 };
 
 export function useDelayedSkeleton(
@@ -50,6 +51,7 @@ export function SkeletonGroup({
   className,
   label,
   visible,
+  visibleStatus,
 }: SkeletonGroupProps) {
   return (
     <div
@@ -58,6 +60,7 @@ export function SkeletonGroup({
       role="status"
     >
       <span className="sr-only">{visible ? label : ""}</span>
+      {visible && visibleStatus}
       <div className="content-skeleton__shape" aria-hidden="true">
         {children}
       </div>

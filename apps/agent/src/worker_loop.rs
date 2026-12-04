@@ -36,6 +36,8 @@ use tokio::{
 };
 use uuid::Uuid;
 
+mod evidence;
+
 const CONTEXT_SCHEDULE_LIMIT: usize = 32;
 const CONTEXT_TASK_LIMIT: usize = 128;
 const CONTEXT_PROJECT_LIMIT: usize = 32;
@@ -90,6 +92,46 @@ struct TurnContext {
     recommendations: Vec<Recommendation>,
     requires_daily_task_coverage: bool,
     bulk_schedule_cancellation_ids: Vec<Uuid>,
+}
+
+enum PreparedTurn {
+    Ordinary {
+        context: Box<TurnContext>,
+        named_scope_request: String,
+        inbox_answer: Option<String>,
+        inbox: WorkInbox,
+    },
+    Lookup {
+        projects: Vec<Project>,
+        workspaces: Vec<Workspace>,
+        prompt: String,
+        named_scope_request: String,
+    },
+}
+
+impl PreparedTurn {
+    fn scope_request(&self) -> &str {
+        match self {
+            Self::Ordinary {
+                named_scope_request,
+                ..
+            }
+            | Self::Lookup {
+                named_scope_request,
+                ..
+            } => named_scope_request,
+        }
+    }
+    fn scope(&self) -> (&[Workspace], &[Project]) {
+        match self {
+            Self::Ordinary { context, .. } => (&context.workspaces, &context.projects),
+            Self::Lookup {
+                workspaces,
+                projects,
+                ..
+            } => (workspaces, projects),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -518,37 +560,57 @@ where
         return Err(WorkerError::LostLease);
     }
 
-    let (context, inbox_answer) = contextualized_turn_context(database, &job).await?;
-
+    let lookup_only = evidence::requires_lookup(&job.input_content);
+    let prepared = contextualized_turn_context(database, &job, lookup_only).await?;
     let assistant_message_id = Uuid::now_v7();
-    if let Some(answer) = inbox_answer {
-        if !database
-            .complete_agent_job(job.id, runner_id, assistant_message_id, &answer, None)
-            .await?
-        {
-            return Err(WorkerError::LostLease);
-        }
-        return Ok(());
+    if let PreparedTurn::Ordinary {
+        inbox_answer: Some(answer),
+        ..
+    } = &prepared
+    {
+        return finish_read(database, &job, runner_id, assistant_message_id, answer).await;
     }
     let (delta_sender, mut delta_receiver) = mpsc::unbounded_channel();
-    let output_schema = assistant_output_schema();
-    let turn = client.run_structured_turn_with_response_streaming_with_options(
-        &thread_id,
-        &context.prompt,
-        job.processing_model_id.as_deref(),
-        job.processing_reasoning_effort.as_deref(),
-        &output_schema,
-        move |delta| {
-            let _ = delta_sender.send(delta.to_owned());
-        },
-    );
-    tokio::pin!(turn);
-    let mut answer_stream = StructuredAnswerStream::default();
+    let output_schema = evidence::routing_schema((!lookup_only).then(assistant_output_schema));
+    let prompt = match &prepared {
+        PreparedTurn::Lookup { prompt, .. } => std::borrow::Cow::Borrowed(prompt.as_str()),
+        PreparedTurn::Ordinary { context, .. } => {
+            std::borrow::Cow::Owned(format!("{}\n{}", evidence::ROUTING, context.prompt))
+        }
+    };
+    let completed = {
+        let turn = client.run_structured_turn_with_response_streaming_with_options(
+            &thread_id,
+            &prompt,
+            job.processing_model_id.as_deref(),
+            job.processing_reasoning_effort.as_deref(),
+            &output_schema,
+            move |delta| {
+                if !lookup_only {
+                    let _ = delta_sender.send(delta.to_owned());
+                }
+            },
+        );
+        tokio::pin!(turn);
+        let mut answer_stream = StructuredAnswerStream::default();
 
-    let completed = loop {
-        tokio::select! {
-            result = &mut turn => {
-                while let Ok(delta) = delta_receiver.try_recv() {
+        loop {
+            tokio::select! {
+                result = &mut turn => {
+                    while let Ok(delta) = delta_receiver.try_recv() {
+                        persist_structured_delta(
+                            database,
+                            &job,
+                            runner_id,
+                            assistant_message_id,
+                            &mut answer_stream,
+                            &delta,
+                        )
+                        .await?;
+                    }
+                    break result;
+                }
+                Some(delta) = delta_receiver.recv() => {
                     persist_structured_delta(
                         database,
                         &job,
@@ -559,26 +621,65 @@ where
                     )
                     .await?;
                 }
-                break result;
-            }
-            Some(delta) = delta_receiver.recv() => {
-                persist_structured_delta(
-                    database,
-                    &job,
-                    runner_id,
-                    assistant_message_id,
-                    &mut answer_stream,
-                    &delta,
-                )
-                .await?;
             }
         }
     };
 
     match completed {
         Ok(completed) => {
+            let direct = match evidence::route(&completed.response, lookup_only) {
+                Ok(evidence::Route::Direct(result)) => result,
+                Ok(evidence::Route::Clarify(answer)) => {
+                    return finish_read(database, &job, runner_id, assistant_message_id, &answer)
+                        .await;
+                }
+                Ok(evidence::Route::Lookup(mut query)) => {
+                    let (workspaces, projects) = prepared.scope();
+                    if evidence::bind_scope(
+                        &mut query,
+                        prepared.scope_request(),
+                        workspaces,
+                        projects,
+                    )
+                    .is_err()
+                    {
+                        return finish_read(database,&job,runner_id,assistant_message_id,"조회할 작업 공간이나 프로젝트를 하나로 특정하지 못했어요. 어느 프로젝트를 기준으로 볼까요?").await;
+                    }
+                    return match evidence::answer_lookup(
+                        client, database, workspace, &job, &query, &prepared,
+                    )
+                    .await
+                    {
+                        Ok(answer) => {
+                            finish_read(database, &job, runner_id, assistant_message_id, &answer)
+                                .await
+                        }
+                        Err(e) => handle_codex_failure(database, &job, runner_id, e).await,
+                    };
+                }
+                Err(()) => {
+                    fail_claim(
+                        database,
+                        &job,
+                        runner_id,
+                        "agent_invalid_structured_response",
+                    )
+                    .await?;
+                    return Ok(());
+                }
+            };
+            let PreparedTurn::Ordinary { context, .. } = prepared else {
+                fail_claim(
+                    database,
+                    &job,
+                    runner_id,
+                    "agent_invalid_structured_response",
+                )
+                .await?;
+                return Ok(());
+            };
             let Ok((mut answer, mut presentation, actions)) =
-                validated_assistant_response(&completed.response, &context)
+                validated_assistant_response(&direct, &context)
             else {
                 fail_claim(
                     database,
@@ -657,6 +758,23 @@ where
         }
     }
     Ok(())
+}
+
+async fn finish_read(
+    database: &Database,
+    job: &ClaimedAgentJob,
+    runner_id: &str,
+    message_id: Uuid,
+    answer: &str,
+) -> Result<(), WorkerError> {
+    if database
+        .complete_agent_job(job.id, runner_id, message_id, answer, None)
+        .await?
+    {
+        Ok(())
+    } else {
+        Err(WorkerError::LostLease)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1027,8 +1145,12 @@ fn korean_schedule_time(value: OffsetDateTime) -> String {
 async fn contextualized_turn_context(
     database: &Database,
     job: &ClaimedAgentJob,
-) -> Result<(TurnContext, Option<String>), StorageError> {
+    lookup_only: bool,
+) -> Result<PreparedTurn, StorageError> {
     let now = OffsetDateTime::now_utc();
+    if lookup_only {
+        return evidence::prepare_directory(database, job, now).await;
+    }
     let daily_task_cutoff = korea_day_end(now)?;
     let (
         linked_schedule,
@@ -1071,18 +1193,7 @@ async fn contextualized_turn_context(
         .iter()
         .map(|linked| linked.entry.clone())
         .collect::<Vec<_>>();
-    let conversation_messages = conversation_messages
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|message| {
-            message.id != job.input_message_id
-                && message.status == ConversationMessageStatus::Completed
-                && matches!(
-                    message.role,
-                    ConversationMessageRole::User | ConversationMessageRole::Assistant
-                )
-        })
-        .collect::<Vec<_>>();
+    let conversation_messages = confirmed_history(conversation_messages, job.input_message_id);
     let mut daily_tasks = tasks
         .iter()
         .filter(|task| task.due_at.is_none_or(|due_at| due_at < daily_task_cutoff))
@@ -1112,8 +1223,15 @@ async fn contextualized_turn_context(
         &work_inbox,
     );
     tasks.extend(completed_tasks);
-    Ok((
-        TurnContext {
+    let named_scope_request = evidence::scope_constraint(
+        &job.input_content,
+        &conversation_messages,
+        &workspaces,
+        &projects,
+    );
+    Ok(PreparedTurn::Ordinary {
+        named_scope_request,
+        context: Box::new(TurnContext {
             prompt,
             schedule,
             tasks,
@@ -1123,9 +1241,28 @@ async fn contextualized_turn_context(
             recommendations,
             requires_daily_task_coverage: is_daily_overview_request(&job.input_content),
             bulk_schedule_cancellation_ids,
-        },
+        }),
         inbox_answer,
-    ))
+        inbox: work_inbox,
+    })
+}
+
+fn confirmed_history(
+    messages: Option<Vec<ConversationMessage>>,
+    current: Uuid,
+) -> Vec<ConversationMessage> {
+    messages
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|m| {
+            m.id != current
+                && m.status == ConversationMessageStatus::Completed
+                && matches!(
+                    m.role,
+                    ConversationMessageRole::User | ConversationMessageRole::Assistant
+                )
+        })
+        .collect()
 }
 
 fn sort_tasks_for_execution(tasks: &mut [Task], goals: &[GoalOverview], now: OffsetDateTime) {
@@ -1191,7 +1328,7 @@ fn render_contextualized_turn(
          For a read-only answer, use short paragraphs and simple Markdown headings or lists when they aid scanning. Do not wrap the whole answer in a code fence. \
          Build an interactive result by selecting at most three useful sections from tasks, schedule, and projects. \
          Use only exact entity IDs from server context and never invent an ID. For broad requests such as today's work, \
-         include every relevant record across the useful sections. open_tasks contains all open work, including future work. \
+         include every relevant record across the useful sections. open_tasks and completed_tasks are bounded detail previews, never a full-history count. Ask the server for evidence before historical or meeting-based answers. open_tasks includes future work. \
          It contains registered work only. When asked about new arrivals, 새 업무 요청 or 미배정 신규 요청, use unassigned_new_work_requests, not open_tasks. \
          A suggested assignee is not an assignment. Separate other_chat_requests_for_review, gmail_work_requests, and completion_reports_awaiting_review. \
          Keep the requested project or workspace and distinguish unavailable sections from empty ones. In request reviews use priority 3 가장 먼저, 2 중요, 1 보통, 0 낮음, highest first. \
@@ -1334,7 +1471,7 @@ fn render_contextualized_turn(
                 .map_or_else(|| "no due date".to_owned(), korea_timestamp);
             let _ = writeln!(
                 prompt,
-                "- [id {} | project {} | parent {} | assignee {} | priority {} | due {due} | version {}] {} | notes: {}",
+                "- [id {} | project {} | parent {} | assignee {} | priority {} | due {due} | registered {} | version {}] {} | notes: {}",
                 task.id,
                 task.project_id
                     .map_or_else(|| "none".to_owned(), |id| id.to_string()),
@@ -1342,6 +1479,7 @@ fn render_contextualized_turn(
                     .map_or_else(|| "none".to_owned(), |id| id.to_string()),
                 task.assignee_name.as_deref().unwrap_or("none"),
                 task.priority,
+                korea_timestamp(task.created_at),
                 task.version,
                 task.title,
                 task.notes
@@ -1363,7 +1501,7 @@ fn render_contextualized_turn(
                 .map_or_else(|| "unknown".to_owned(), korea_timestamp);
             let _ = writeln!(
                 prompt,
-                "- [id {} | project {} | parent {} | assignee {} | priority {} | due {due} | completed {completed} | version {}] {} | notes: {}",
+                "- [id {} | project {} | parent {} | assignee {} | priority {} | due {due} | completed {completed} | registered {} | version {}] {} | notes: {}",
                 task.id,
                 task.project_id
                     .map_or_else(|| "none".to_owned(), |id| id.to_string()),
@@ -1371,6 +1509,7 @@ fn render_contextualized_turn(
                     .map_or_else(|| "none".to_owned(), |id| id.to_string()),
                 task.assignee_name.as_deref().unwrap_or("none"),
                 task.priority,
+                korea_timestamp(task.created_at),
                 task.version,
                 task.title,
                 task.notes
@@ -4219,6 +4358,9 @@ async fn wait_for_shutdown_signal() -> std::io::Result<()> {
 }
 
 #[cfg(test)]
+mod evidence_turn_tests;
+
+#[cfg(test)]
 mod tests {
     use jimin_codex_client::Error as CodexError;
     use jimin_storage::{
@@ -4372,6 +4514,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4391,6 +4534,7 @@ mod tests {
             status: TaskStatus::Completed,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: Some(now),
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4589,6 +4733,7 @@ mod tests {
             status: TaskStatus::Completed,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: Some(completed_at),
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4815,6 +4960,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 1,
             due_at: Some(now + Duration::hours(2)),
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4832,6 +4978,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4849,6 +4996,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 3,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -4988,6 +5136,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5043,6 +5192,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5145,6 +5295,7 @@ mod tests {
             status: TaskStatus::Completed,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: Some(completed_at),
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5211,6 +5362,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5256,6 +5408,7 @@ mod tests {
     fn explicit_all_task_request_returns_every_open_task() {
         let tasks = (0..40)
             .map(|index| Task {
+                created_at: OffsetDateTime::UNIX_EPOCH,
                 id: Uuid::now_v7(),
                 project_id: None,
                 parent_task_id: None,
@@ -5325,6 +5478,7 @@ mod tests {
             .into_iter()
             .enumerate()
             .map(|(index, assignee)| Task {
+                created_at: OffsetDateTime::UNIX_EPOCH,
                 id: Uuid::now_v7(),
                 project_id: None,
                 parent_task_id: None,
@@ -5394,6 +5548,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5411,6 +5566,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: Some(now + Duration::days(1)),
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5575,6 +5731,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: Some(parent_due_at),
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5633,6 +5790,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5778,6 +5936,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -5844,6 +6003,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 1,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -6222,6 +6382,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -6402,6 +6563,7 @@ mod tests {
             status: TaskStatus::Completed,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: Some(OffsetDateTime::now_utc()),
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -6480,6 +6642,7 @@ mod tests {
             status: TaskStatus::Open,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: None,
             work_kind: "general".to_owned(),
             completion_note: None,
@@ -6674,6 +6837,7 @@ mod tests {
             status: TaskStatus::Completed,
             priority: 2,
             due_at: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             completed_at: Some(OffsetDateTime::now_utc()),
             work_kind: "general".to_owned(),
             completion_note: None,

@@ -1,0 +1,452 @@
+/* This review skin owns paint and state feedback, never page geometry. */
+:root[data-workspace-look="os"] {
+  --work-plane: color-mix(in srgb, var(--surface) 76%, var(--canvas));
+  --work-chrome: color-mix(in srgb, var(--surface) 52%, var(--canvas));
+  --work-field: color-mix(in srgb, var(--surface-subtle) 70%, var(--surface));
+  --work-line: color-mix(in srgb, var(--border) 80%, var(--surface));
+  --work-control-edge: color-mix(
+    in srgb,
+    var(--border-strong) 64%,
+    var(--surface)
+  );
+  --work-selected: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --work-accent-ink: color-mix(
+    in srgb,
+    var(--accent-text) 65%,
+    var(--text-strong)
+  );
+  --work-rim: inset 0 0 0 1px var(--work-line);
+  --work-keyline: inset 0 0 0 1px var(--work-control-edge);
+  --work-feedback: 160ms ease;
+}
+
+:root[data-workspace-look="os"][data-preview-theme="light"]
+  :is(.os-shell, .work-dialog, .planning-create-dialog) {
+  /* A light palette can keep its hue without losing the keyboard edge. */
+  --focus: color-mix(in srgb, var(--accent-text) 80%, var(--text-strong));
+}
+
+/* Navigation is a quiet tool surface; reserve solid accent for a real command. */
+:root[data-workspace-look="os"] .os-shell :is(.os-topbar, .os-sidebar) {
+  background-color: var(--work-chrome);
+  box-shadow: none;
+}
+
+:root[data-workspace-look="os"] .os-shell .os-topbar {
+  box-shadow: inset 0 -1px var(--work-line);
+}
+
+:root[data-workspace-look="os"] .os-shell .os-sidebar {
+  box-shadow: inset -1px 0 var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .os-sidebar
+  .os-nav__button[aria-current="page"] {
+  color: var(--text-strong);
+  background: var(--work-field);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .os-nav__button[aria-current="page"]
+  > svg {
+  color: var(--work-accent-ink);
+}
+
+:root[data-workspace-look="os"] .os-shell .os-mobile-nav {
+  background-color: var(--work-plane);
+  box-shadow: inset 0 1px var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.os-command-launcher, .assistant-request-field) {
+  background-color: var(--work-field);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--work-keyline);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.os-command-launcher, .assistant-request-field):focus-within {
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .home-command--compact
+  .home-command__form {
+  border-color: transparent;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .home-command--compact
+  .home-command__form
+  input:focus {
+  /* Only the field owns focus; keep its ring clear of the adjacent buttons. */
+  border-color: transparent;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.os-command-launcher, .os-quick-launcher)
+  kbd {
+  background: var(--work-plane);
+  color: var(--muted);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .os-topbar__date,
+    .home-inflow-review__queue-meta time,
+    .planning-range-navigation strong,
+    .planning-calendar__number,
+    .assistant-message__meta time
+  ) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lists, tabs and metrics are parts of a workspace, not nested cards. */
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-primary .inflow-review-queues,
+    .home-direct-tasks .mobile-task-group > ul,
+    .planning-toolbar,
+    .planning-calendar,
+    .planning-surface,
+    .projects-surface,
+    .project-detail__panel,
+    .project-detail__tasks
+  ) {
+  background-color: var(--work-plane);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-primary .home-inflow-tabs,
+    .project-detail-tabs,
+    .planning-range-tabs,
+    .planning-range-navigation,
+    .home-inflow-calendar__navigation
+  ) {
+  background-color: var(--work-chrome);
+  color: var(--text);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-tabs,
+    .project-detail-tabs,
+    .planning-range-tabs,
+    .home-inflow__view-controls,
+    .home-direct-tasks__tools
+  )
+  button:is([aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--work-accent-ink);
+  background-color: var(--work-selected);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.home-inflow-tabs__count, .project-detail-tabs__button > small) {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-workspace-look="os"] .os-shell .home-inflow-tabs__count {
+  color: inherit;
+}
+
+:root[data-workspace-look="os"] .os-shell .project-detail-tabs__button > small {
+  color: var(--text-strong);
+  background: var(--surface-hover);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .project-detail-tabs__button[aria-selected="true"]
+  > small {
+  color: var(--work-accent-ink);
+  background: var(--surface);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.home-inflow-tabs, .project-detail-tabs)
+  > button {
+  border-radius: var(--radius-control);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.home-inflow-tabs, .project-detail-tabs)
+  > button[aria-selected="true"] {
+  box-shadow:
+    inset 0 -2px var(--work-accent-ink),
+    var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-review__queue-item,
+    .home-inflow-review__expand,
+    .project-list__item,
+    .project-weekly-overview--disclosure > summary,
+    .project-goals-drawer > summary,
+    .assistant-history__row
+  ) {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-review__queue-item[data-active="true"],
+    .home-inflow-review__queue-item[data-picked="true"],
+    .project-list__item[data-active="true"],
+    .assistant-history__row[data-selected="true"]
+  ) {
+  color: var(--text-strong);
+  background-color: var(--work-selected);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-review__queue li + li,
+    .home-direct-tasks .mobile-task-group li + li,
+    .project-list > li + li,
+    .project-task-list > li + li,
+    .planning-task-list > li + li,
+    .planning-timeline > li + li
+  ) {
+  border-color: var(--work-line);
+}
+
+:root[data-workspace-look="os"] .os-shell .home-inflow-review__queue li + li {
+  box-shadow: inset 0 1px var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-review__queue-title,
+    .project-list__main strong,
+    .mobile-task-row__open strong
+  ) {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(
+    .home-inflow-review__queue-origin,
+    .home-inflow-review__queue-meta,
+    .project-list__meta
+  ) {
+  color: var(--muted);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .home-inflow-review__queue-meta
+  strong {
+  color: var(--text);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .home-inflow-review__priority[data-priority="2"] {
+  color: var(--work-accent-ink);
+  background-color: var(--work-selected);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.scheduled-summary, .home-today-shortcut) {
+  background-color: var(--work-field);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"] .os-shell .project-weekly-overview--disclosure {
+  background-color: var(--work-chrome);
+  box-shadow: var(--work-rim);
+}
+
+/* A continuous calendar grid, with only meaningful dates and events tinted. */
+:root[data-workspace-look="os"] .os-shell .planning-calendar__day {
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow:
+    inset 0 -1px var(--work-line),
+    inset -1px 0 var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .planning-calendar__day[data-outside="true"] {
+  background-color: transparent;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .planning-calendar__day[data-selected="true"] {
+  border-radius: var(--radius-control);
+  background-color: var(--work-selected);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .planning-calendar__day[data-today="true"]:not([data-selected="true"])
+  .planning-calendar__number {
+  color: var(--work-accent-ink);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  :is(.planning-calendar__day, .planning-week__date):focus-visible {
+  outline-offset: -4px;
+}
+
+/* Assistant feedback stays beside the response. Floating work gets one elevation. */
+:root[data-workspace-look="os"] .os-shell .assistant-thread-panel {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-workspace-look="os"] .os-shell .assistant-thread-header {
+  border-color: var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .assistant-message[data-role="user"]
+  .assistant-message__content {
+  background-color: var(--work-field);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .assistant-message[data-role="assistant"]
+  .assistant-message__content {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-workspace-look="os"]
+  .os-shell
+  .assistant-activity[data-tone="busy"] {
+  background-color: var(--work-selected);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"] .os-shell .assistant-working {
+  background-color: var(--work-field);
+  box-shadow: var(--work-rim);
+}
+
+:root[data-workspace-look="os"]
+  :is(.work-dialog, .planning-create-dialog)[open] {
+  background-color: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+:root[data-workspace-look="os"]
+  .work-dialog
+  :is(.work-dialog__header, .work-dialog__footer) {
+  background-color: var(--work-chrome);
+  border-color: var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  .planning-create-dialog
+  :is(.planning-editor__heading, .planning-editor__actions) {
+  background-color: var(--work-chrome);
+  border-color: var(--work-line);
+}
+
+:root[data-workspace-look="os"]
+  :is(.work-dialog, .planning-create-dialog)
+  :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+  background-color: var(--work-field);
+}
+
+@media (hover: hover) {
+  :root[data-workspace-look="os"]
+    .os-shell
+    :is(
+      .os-command-launcher,
+      .home-inflow-review__queue-item,
+      .project-list__item,
+      .project-weekly-overview--disclosure > summary,
+      .project-goals-drawer > summary,
+      .assistant-history__row,
+      .planning-calendar__day,
+      .mobile-task-row__open
+    ):hover:not(
+      :disabled,
+      [data-active="true"],
+      [data-picked="true"],
+      [data-selected="true"]
+    ) {
+    background-color: var(--surface-hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-workspace-look="os"]
+    .os-shell
+    :is(
+      .os-command-launcher,
+      .os-nav__button,
+      .home-inflow-review__queue-item,
+      .project-list__item,
+      .planning-calendar__day,
+      .mobile-task-row__open
+    ) {
+    transition:
+      color var(--work-feedback),
+      background-color var(--work-feedback);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-workspace-look="os"] .planning-create-dialog[open],
+  :root[data-workspace-look="os"] .planning-create-dialog::backdrop {
+    animation: none;
+  }
+
+  :root[data-workspace-look="os"]
+    .os-shell
+    :is(
+      .os-command-launcher,
+      .os-nav__button,
+      .home-inflow-review__queue-item,
+      .project-list__item,
+      .planning-calendar__day,
+      .mobile-task-row__open
+    ) {
+    transition: none;
+  }
+}

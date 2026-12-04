@@ -19,12 +19,27 @@ import {
   FolderKanban,
   History,
   ListTodo,
-  MessageSquareText,
   Pencil,
   PlugZap,
   Plus,
+  X,
 } from "lucide-react";
-import { FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  FormEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import { assignmentReceiptCopy as actionCopy } from "../copy/assignmentReceipt";
+import { prepareProjectTaskReview } from "../workspaceNextActions";
+import { workspaceScrollport } from "../workspaceScroll";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 
 import {
   type Project,
@@ -63,8 +78,6 @@ import {
 } from "./ContentSkeleton";
 import { LinkifiedText } from "./ExternalTextLink";
 import { TaskTicketPrompt } from "./TicketPromptDraft";
-import { useMobileLayout } from "../useMobileLayout";
-import { MobileDisclosure } from "./MobileDisclosure";
 import { EmptySurface } from "./HomeWorkspace";
 import { GoalsPanel } from "./GoalsPanel";
 import { ProjectWebhookPanel } from "./ProjectWebhookPanel";
@@ -84,19 +97,24 @@ import type {
   ProjectCompletedQuery,
 } from "../api/projects";
 import { ProjectCompletedHistory } from "./ProjectCompletedHistory";
+import { GoogleChatAccountSettings } from "./ProjectChatAccounts";
+import type { GoogleChatAuthFeedback } from "../googleChatRecovery";
 import "./weeklyReportDisclosure.css";
+import "./projectWorkspaceLayout.css";
+import { Spinner } from "./Spinner";
 
 type ProjectDetailTab =
   "tasks" | "weekly" | "inflow" | "integrations" | "activity";
 const PROJECT_DETAIL_TABS: ProjectDetailTab[] = [
   "tasks",
-  "weekly",
   "inflow",
-  "integrations",
+  "weekly",
   "activity",
+  "integrations",
 ];
 
 type ProjectsWorkspaceProps = {
+  onPrepareTaskQuestion?(project: string, task: Task): Promise<boolean>;
   onLoadReportEvidence?(
     projectId: string,
     metric: ReportEvidenceMetric,
@@ -119,8 +137,11 @@ type ProjectsWorkspaceProps = {
   webhooks: ProjectWebhook[];
   webhookDeliveries: WebhookDelivery[];
   itsmConnection: ProjectItsmConnectionSnapshot | undefined;
-  googleChatAccountsAvailable: boolean;
+  googleChatAccountsAvailable: boolean | undefined;
   googleChatAccounts: GoogleChatAccount[];
+  googleChatAccountsLoadFailed: boolean;
+  googleChatAuthorization: GoogleChatAuthFeedback;
+  onReloadGoogleChatAccounts(): void;
   googleChatSpaces: GoogleChatSpace[];
   googleChatSources: ProjectGoogleChatSource[];
   projectInflowItems: ProjectInflowItem[];
@@ -194,7 +215,7 @@ type ProjectsWorkspaceProps = {
     title: string;
     parentTaskId?: string;
     workKind?: TaskWorkKind;
-  }): Promise<void>;
+  }): Promise<Task>;
   onCompleteTask(task: Task): Promise<void>;
   onUpdateTask(
     task: Task,
@@ -272,6 +293,7 @@ type ProjectsWorkspaceProps = {
 };
 
 export function ProjectsWorkspace({
+  onPrepareTaskQuestion,
   scheduledWork,
   chatRouting,
   workspaces,
@@ -289,6 +311,9 @@ export function ProjectsWorkspace({
   itsmConnection,
   googleChatAccountsAvailable,
   googleChatAccounts,
+  googleChatAccountsLoadFailed,
+  googleChatAuthorization,
+  onReloadGoogleChatAccounts,
   googleChatSpaces,
   googleChatSources,
   projectInflowItems,
@@ -347,7 +372,6 @@ export function ProjectsWorkspace({
   onRetryInflowAnalysis,
   onReviewInflowChange,
 }: ProjectsWorkspaceProps) {
-  const mobile = useMobileLayout();
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [objective, setObjective] = useState("");
@@ -359,18 +383,28 @@ export function ProjectsWorkspace({
   const [riskLevel, setRiskLevel] = useState("0");
   const [dueDate, setDueDate] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
+  const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [directoryAccountsOpen, setDirectoryAccountsOpen] = useState(false);
   const [taskParentId, setTaskParentId] = useState("");
   const [formError, setFormError] = useState<string>();
   const [editingProjectId, setEditingProjectId] = useState<string>();
-  const [savedProjectId, setSavedProjectId] = useState<string>();
   const [selectedTaskId, setSelectedTaskId] = useState<string>();
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [createdTask, setCreatedTask] = useState<Task>();
+  const [preparingQuestion, setPreparingQuestion] = useState(false);
+  const [questionError, setQuestionError] = useState<string>();
   const [editingTaskId, setEditingTaskId] = useState<string>();
   const [activeProjectTab, setActiveProjectTab] =
     useState<ProjectDetailTab>("tasks");
-  const [mobileProjectOverviewOpen, setMobileProjectOverviewOpen] =
-    useState(false);
   const [restoreListFocus, setRestoreListFocus] = useState(false);
+  const directoryAccountsRef = useRef<HTMLDivElement>(null);
+  const directoryAccountsButton = useRef<HTMLButtonElement>(null);
+  const taskFormInputRef = useRef<HTMLInputElement>(null);
+  const taskFormToggleRef = useRef<HTMLButtonElement>(null);
   const projectListHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const workspaceTabsRef = useRef<HTMLDivElement>(null);
+  const projectTabsRef = useRef<HTMLElement>(null);
+  const projectFocusRequest = useRef<string | undefined>(undefined);
   const highlightedTaskRef = useRef<HTMLLIElement | null>(null);
   const initialLoading = loading && !loaded;
   const skeletonVisible = useDelayedSkeleton(initialLoading);
@@ -379,6 +413,9 @@ export function ProjectsWorkspace({
   const selectedProject = projects.find(
     (project) => project.id === selectedProjectId,
   );
+  const scopedGoalCount = goals.filter(
+    (goal) => goal.workspaceId === selectedWorkspaceId,
+  ).length;
   const selectedWeeklyReport = weeklyReport?.projects.find(
     (project) => project.projectId === selectedProjectId,
   );
@@ -401,27 +438,104 @@ export function ProjectsWorkspace({
       (item) => item.snapshot.report.periodStart !== weeklyReport?.periodStart,
     );
   const openTasks = tasks.filter((task) => task.status === "open");
+  const projectTaskListRef = useRef<HTMLUListElement>(null);
+  const preparedTask = prepareProjectTaskReview(
+    openTasks.filter((task) => task.projectId === selectedProject?.id),
+    new Date(),
+  );
   const rootOpenTasks = openTasks.filter((task) => !task.parentTaskId);
   const openTaskRows = taskHierarchyRows(openTasks);
   const inflowAttentionTotal = projectInflowAttentionCount(projectInflowItems);
-  const connectionTotal = projectConnectionCount(webhooks, itsmConnection);
+  const connectionTotal =
+    projectConnectionCount(webhooks, itsmConnection) +
+    googleChatSources.filter((source) => source.enabled).length;
+  const projectChatProps = {
+    accountsAvailable: googleChatAccountsAvailable,
+    accounts: googleChatAccounts,
+    accountAuthorization: googleChatAuthorization,
+    accountLoadFailed: googleChatAccountsLoadFailed,
+    onReloadAccounts: onReloadGoogleChatAccounts,
+    spaces: googleChatSpaces,
+    sources: googleChatSources,
+    items: projectInflowItems,
+    loading: inflowLoading,
+    saving,
+    problemMessage: inflowError,
+    onConnectAccount: onConnectGoogleChatAccount,
+    onDisconnectAccount: onDisconnectGoogleChatAccount,
+    onLoadSpaces: onLoadGoogleChatSpaces,
+    onCreateSource: onCreateGoogleChatSource,
+    onUpdateSourcePurpose: onUpdateGoogleChatSourcePurpose,
+    onDeleteSource: onDeleteGoogleChatSource,
+    onSyncSource: onSyncGoogleChatSource,
+    onPromote: onPromoteInflow,
+    onDismiss: onDismissInflow,
+    onRetryAnalysis: onRetryInflowAnalysis,
+    onOpenDeliveryHistory,
+    onReviewChange: onReviewInflowChange,
+    onOpenTask: (taskId: string) => {
+      if (!selectedProject) return;
+      setActiveProjectTab("tasks");
+      setSelectedTaskId(taskId);
+      onOpenGoalTask(taskId, selectedProject.id);
+    },
+  };
 
   useEffect(() => {
     setTaskTitle("");
     setTaskParentId("");
+    setTaskFormOpen(false);
+    setDirectoryAccountsOpen(false);
+    setCreatedTask(undefined);
+    setQuestionError(undefined);
     setEditingProjectId(undefined);
-    setSavedProjectId(undefined);
     setSelectedTaskId(undefined);
     setEditingTaskId(undefined);
     setActiveProjectTab("tasks");
-    setMobileProjectOverviewOpen(false);
   }, [selectedProjectId]);
+
+  useEffect(() => {
+    if (directoryAccountsOpen)
+      focusWorkspaceActionTarget(
+        directoryAccountsRef.current?.querySelector("h3"),
+      );
+  }, [directoryAccountsOpen]);
+
+  useEffect(() => {
+    if (taskFormOpen) taskFormInputRef.current?.focus({ preventScroll: true });
+  }, [taskFormOpen]);
 
   useEffect(() => {
     if (selectedProjectId || !restoreListFocus) return;
     projectListHeadingRef.current?.focus();
     setRestoreListFocus(false);
   }, [restoreListFocus, selectedProjectId]);
+
+  useLayoutEffect(() => {
+    if (!selectedProjectId || projectFocusRequest.current !== selectedProjectId)
+      return;
+    if (
+      focusActiveProjectTab(projectTabsRef.current, { preventScroll: true })
+    ) {
+      workspaceScrollport(workspaceTabsRef.current)?.scrollTo({
+        top: 0,
+        behavior: "instant",
+      });
+      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+      projectFocusRequest.current = undefined;
+    }
+  }, [selectedProjectId, showingSkeleton]);
+
+  function selectProjectFromControl(projectId: string, keyboard: boolean) {
+    projectFocusRequest.current = undefined;
+    if (
+      projectId !== selectedProjectId ||
+      (keyboard && !focusActiveProjectTab(projectTabsRef.current))
+    ) {
+      projectFocusRequest.current = projectId;
+    }
+    onSelectProject(projectId);
+  }
 
   useEffect(() => {
     if (highlightedTaskId) {
@@ -459,7 +573,14 @@ export function ProjectsWorkspace({
   }, [highlightedInflowId, projectInflowItems]);
 
   useEffect(() => {
-    if (!formOpen && !editingTaskId && !selectedTaskId) return;
+    if (
+      !formOpen &&
+      !editingTaskId &&
+      !selectedTaskId &&
+      !taskFormOpen &&
+      !directoryAccountsOpen
+    )
+      return;
     return registerMobileBackHandler(() => {
       if (editingTaskId) {
         setEditingTaskId(undefined);
@@ -473,9 +594,25 @@ export function ProjectsWorkspace({
         setFormOpen(false);
         return true;
       }
+      if (taskFormOpen) {
+        setTaskFormOpen(false);
+        taskFormToggleRef.current?.focus({ preventScroll: true });
+        return true;
+      }
+      if (directoryAccountsOpen) {
+        setDirectoryAccountsOpen(false);
+        directoryAccountsButton.current?.focus({ preventScroll: true });
+        return true;
+      }
       return false;
     }, 80);
-  }, [editingTaskId, formOpen, selectedTaskId]);
+  }, [
+    directoryAccountsOpen,
+    editingTaskId,
+    formOpen,
+    selectedTaskId,
+    taskFormOpen,
+  ]);
 
   async function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -512,94 +649,113 @@ export function ProjectsWorkspace({
 
   async function submitTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!taskTitle.trim()) return;
+    if (!taskTitle.trim() || saving || creatingTask) return;
+    setCreatedTask(undefined);
+    setCreatingTask(true);
     try {
-      await onCreateTask({
+      const task = await onCreateTask({
         title: taskTitle.trim(),
         parentTaskId: taskParentId || undefined,
       });
+      setCreatedTask(task);
       setTaskTitle("");
       setTaskParentId("");
     } catch {
       setFormError(copy.projects.taskSaveNotice);
+    } finally {
+      setCreatingTask(false);
     }
   }
 
   return (
     <section
-      className="projects-page"
+      className="projects-page projects-page--work-first"
       aria-busy={loading || saving}
       data-refreshing={loading && loaded}
       data-project-selected={Boolean(selectedProject)}
     >
-      <header className="projects-heading">
-        <div>
-          <p>{copy.projects.eyebrow}</p>
-          <h1>{copy.projects.title}</h1>
-          <span>{copy.projects.description}</span>
-        </div>
-        <button
-          className="primary-button focus-visible-control"
-          type="button"
-          onClick={() => setFormOpen((open) => !open)}
-          aria-expanded={formOpen}
-        >
-          <Plus aria-hidden="true" />
-          {copy.actions.createProject}
-        </button>
-      </header>
-
-      <MobileDisclosure mobile={mobile} title="반복 알림">
-        {scheduledWork}
-      </MobileDisclosure>
-
-      <div
-        className="workspace-tabs"
-        role="tablist"
-        aria-label={copy.projects.scopeLabel}
-      >
-        {workspaces.length ? (
-          workspaces.map((workspace) => {
-            const selected = workspace.id === selectedWorkspaceId;
-            return (
+      {!selectedProject && (
+        <>
+          <header className="projects-heading">
+            <div>
+              <h1>{copy.projects.title}</h1>
+            </div>
+            <div className="projects-heading__actions">
               <button
-                className="workspace-tabs__button focus-visible-control"
-                data-active={selected}
+                ref={directoryAccountsButton}
+                className="secondary-button focus-visible-control"
                 type="button"
-                role="tab"
-                aria-selected={selected}
-                key={workspace.id}
-                onClick={() => onSelectWorkspace(workspace.id)}
+                aria-expanded={directoryAccountsOpen}
+                aria-controls="projects-directory-accounts"
+                onClick={() => setDirectoryAccountsOpen((open) => !open)}
               >
-                <BriefcaseBusiness aria-hidden="true" />
-                {workspace.name}
+                <PlugZap aria-hidden="true" /> {copy.projects.manageAccounts}
               </button>
-            );
-          })
-        ) : showingSkeleton ? (
-          <WorkspaceTabsSkeleton visible={skeletonVisible} />
-        ) : null}
-      </div>
+              <button
+                className="primary-button focus-visible-control"
+                type="button"
+                onClick={() => setFormOpen((open) => !open)}
+                aria-expanded={formOpen}
+              >
+                <Plus aria-hidden="true" />
+                {copy.actions.createProject}
+              </button>
+            </div>
+          </header>
 
-      <details className="project-goals-drawer">
-        <summary className="focus-visible-control">
-          <span>
-            <strong>{copy.projects.goalsSummary}</strong>
-            <small>{copy.projects.goalsSummaryDescription(goals.length)}</small>
-          </span>
-          <ChevronRight aria-hidden="true" />
-        </summary>
-        <GoalsPanel
-          goals={goals}
-          projects={projects}
-          workspaceId={selectedWorkspaceId}
-          saving={saving}
-          onCreate={onCreateGoal}
-          onUpdate={onUpdateGoal}
-          onOpenTask={onOpenGoalTask}
-          onOpenProject={onSelectProject}
-        />
-      </details>
+          <div
+            id="projects-directory-accounts"
+            ref={directoryAccountsRef}
+            hidden={!directoryAccountsOpen}
+          >
+            {directoryAccountsOpen && (
+              <GoogleChatAccountSettings
+                accounts={googleChatAccounts}
+                available={googleChatAccountsAvailable}
+                auth={googleChatAuthorization}
+                loadFailed={googleChatAccountsLoadFailed}
+                onReload={onReloadGoogleChatAccounts}
+                connectedHere={new Map()}
+                onConnect={onConnectGoogleChatAccount}
+                onDisconnect={onDisconnectGoogleChatAccount}
+              />
+            )}
+          </div>
+        </>
+      )}
+
+      {(workspaces.length > 0 || showingSkeleton) && (
+        <div
+          ref={workspaceTabsRef}
+          className="workspace-tabs"
+          role="tablist"
+          aria-label={copy.projects.scopeLabel}
+        >
+          {workspaces.length > 0 ? (
+            workspaces.map((workspace) => {
+              const selected = workspace.id === selectedWorkspaceId;
+              return (
+                <button
+                  className="workspace-tabs__button focus-visible-control"
+                  data-active={selected}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  key={workspace.id}
+                  onClick={() => onSelectWorkspace(workspace.id)}
+                >
+                  <BriefcaseBusiness aria-hidden="true" />
+                  {workspace.name}
+                </button>
+              );
+            })
+          ) : (
+            <WorkspaceTabsSkeleton visible={skeletonVisible} />
+          )}
+        </div>
+      )}
+
+      {!selectedProject && scheduledWork}
 
       {(error || formError) && (
         <p className="inline-alert" role="alert">
@@ -607,7 +763,7 @@ export function ProjectsWorkspace({
         </p>
       )}
 
-      {formOpen && (
+      {formOpen && !selectedProject && (
         <form
           className="project-create-form"
           onSubmit={(event) => void submitProject(event)}
@@ -758,17 +914,6 @@ export function ProjectsWorkspace({
         </form>
       )}
 
-      {(weeklyReport || weeklyReportError) &&
-        projects.length > 0 &&
-        !(mobile && selectedProject) && (
-          <WeeklyWorkspaceOverview
-            key={selectedWorkspaceId}
-            report={weeklyReport}
-            error={weeklyReportError}
-            onSelectProject={onSelectProject}
-          />
-        )}
-
       <div
         className="projects-layout"
         data-project-selected={Boolean(selectedProject)}
@@ -796,578 +941,494 @@ export function ProjectsWorkspace({
             </button>
           </section>
         )}
-        <section
-          className="projects-list"
-          aria-labelledby="projects-list-title"
-        >
-          <div className="projects-section-heading">
-            <div>
-              <h2
-                id="projects-list-title"
-                ref={projectListHeadingRef}
-                tabIndex={-1}
-              >
-                {copy.projects.listTitle}
-              </h2>
+        {!selectedProject && (
+          <section
+            className="projects-list"
+            aria-labelledby="projects-list-title"
+          >
+            <div className="projects-section-heading">
+              <div>
+                <h2
+                  id="projects-list-title"
+                  ref={projectListHeadingRef}
+                  tabIndex={-1}
+                >
+                  {copy.projects.listTitle}
+                </h2>
+              </div>
+              {!showingSkeleton && (
+                <span>{copy.projects.projectCount(projects.length)}</span>
+              )}
             </div>
-            {!showingSkeleton && (
-              <span>{copy.projects.projectCount(projects.length)}</span>
-            )}
-          </div>
-          <div className="projects-surface">
-            {showingSkeleton ? (
-              <ProjectListSkeleton rows={4} visible={skeletonVisible} />
-            ) : projects.length ? (
-              <ul className="project-list">
-                {projects.map((project) => (
-                  <li key={project.id}>
-                    <button
-                      className="project-list__item focus-visible-control"
-                      data-active={project.id === selectedProjectId}
-                      type="button"
-                      onClick={() => {
-                        setEditingProjectId(undefined);
-                        setSavedProjectId(undefined);
-                        onSelectProject(project.id);
-                      }}
-                    >
-                      <span className="project-list__main">
-                        <strong>{project.title}</strong>
-                      </span>
-                      <span className="project-list__meta">
-                        {project.managementMode === "completion" ? (
-                          <>
-                            <span>
-                              {copy.projects.projectProgress(
-                                project.progressPercent,
-                              )}
-                            </span>
-                            <span
-                              className="project-list__progress"
-                              role="progressbar"
-                              aria-label={copy.projects.projectProgress(
-                                project.progressPercent,
-                              )}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              aria-valuenow={Math.max(
-                                0,
-                                Math.min(100, project.progressPercent),
-                              )}
-                            >
-                              <span
-                                style={{
-                                  width: `${Math.round(Math.max(0, Math.min(100, project.progressPercent)))}%`,
-                                }}
-                              />
-                            </span>
-                          </>
-                        ) : (
-                          <span>
-                            {copy.projects.operationSummary(
-                              project.openTaskCount,
-                              project.backlogDelta,
-                            )}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight
-                        className="project-list__arrow"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptySurface
-                title={copy.projects.emptyTitle}
-                description={copy.projects.emptyDescription}
-              />
-            )}
-          </div>
-        </section>
-
-        <section
-          className="project-detail"
-          aria-labelledby="project-detail-title"
-        >
-          {showingSkeleton ? (
-            <div className="project-detail__panel">
-              <ProjectDetailSkeleton visible={skeletonVisible} />
-            </div>
-          ) : selectedProject ? (
-            <>
-              <button
-                className="project-detail__back focus-visible-control"
-                type="button"
-                onClick={() => {
-                  setRestoreListFocus(true);
-                  onClearProject();
-                }}
-              >
-                <ArrowLeft aria-hidden="true" />
-                {copy.projects.backToList}
-              </button>
-              <nav
-                className="project-detail-tabs"
-                role="tablist"
-                aria-label={copy.projects.detailTabsLabel}
-              >
-                <ProjectDetailTabButton
-                  id="tasks"
-                  active={activeProjectTab === "tasks"}
-                  label={copy.projects.detailTabs.tasks}
-                  mobileLabel={copy.projects.detailTabsMobile.tasks}
-                  count={openTasks.length}
-                  icon={<ListTodo aria-hidden="true" />}
-                  onSelect={setActiveProjectTab}
-                />
-                <ProjectDetailTabButton
-                  id="weekly"
-                  active={activeProjectTab === "weekly"}
-                  label={copy.projects.detailTabs.weekly}
-                  mobileLabel={copy.projects.detailTabsMobile.weekly}
-                  count={selectedWeeklyReport ? 1 : 0}
-                  icon={<BarChart3 aria-hidden="true" />}
-                  onSelect={setActiveProjectTab}
-                />
-                <ProjectDetailTabButton
-                  id="inflow"
-                  active={activeProjectTab === "inflow"}
-                  label={copy.projects.detailTabs.inflow}
-                  mobileLabel={copy.projects.detailTabsMobile.inflow}
-                  count={inflowAttentionTotal}
-                  icon={<MessageSquareText aria-hidden="true" />}
-                  onSelect={setActiveProjectTab}
-                />
-                <ProjectDetailTabButton
-                  id="integrations"
-                  active={activeProjectTab === "integrations"}
-                  label={copy.projects.detailTabs.integrations}
-                  mobileLabel={copy.projects.detailTabsMobile.integrations}
-                  count={connectionTotal}
-                  icon={<PlugZap aria-hidden="true" />}
-                  onSelect={setActiveProjectTab}
-                />
-                <ProjectDetailTabButton
-                  id="activity"
-                  active={activeProjectTab === "activity"}
-                  label={copy.projects.detailTabs.activity}
-                  mobileLabel={copy.projects.detailTabsMobile.activity}
-                  count={selectedProject.completedTaskCount}
-                  icon={<History aria-hidden="true" />}
-                  onSelect={setActiveProjectTab}
-                />
-              </nav>
-              <section
-                className="project-detail__panel project-detail__overview"
-                data-mobile-expanded={
-                  mobileProjectOverviewOpen ||
-                  editingProjectId === selectedProject.id
-                }
-              >
-                <div className="project-detail__heading">
-                  <div>
-                    <h2 id="project-detail-title">{selectedProject.title}</h2>
-                    <p>{copy.projects.projectDetailLabel}</p>
-                    <span>
-                      {selectedProject.objective ||
-                        copy.projects.objectiveEmpty}
-                    </span>
-                  </div>
-                  <div className="project-detail__heading-actions">
-                    {selectedProject.riskLevel > 0 && (
-                      <span
-                        className="project-risk"
-                        data-risk={selectedProject.riskLevel}
+            <div className="projects-surface">
+              {showingSkeleton ? (
+                <ProjectListSkeleton rows={4} visible={skeletonVisible} />
+              ) : projects.length ? (
+                <ul className="project-list">
+                  {projects.map((project) => (
+                    <li key={project.id}>
+                      <button
+                        className="project-list__item focus-visible-control"
+                        data-active={project.id === selectedProjectId}
+                        type="button"
+                        onClick={(event) => {
+                          setEditingProjectId(undefined);
+                          selectProjectFromControl(
+                            project.id,
+                            event.detail === 0,
+                          );
+                        }}
                       >
-                        <CircleAlert aria-hidden="true" />
-                        {riskLabel(selectedProject.riskLevel)}
-                      </span>
-                    )}
-                    <button
-                      className="secondary-button project-detail__edit-button focus-visible-control"
-                      type="button"
-                      aria-label={copy.projects.editProject}
-                      disabled={saving}
-                      onClick={() => {
-                        setFormError(undefined);
-                        setSavedProjectId(undefined);
-                        setEditingProjectId(selectedProject.id);
-                        setMobileProjectOverviewOpen(true);
-                      }}
-                    >
-                      <Pencil aria-hidden="true" />
-                      <span>{copy.projects.editProject}</span>
-                    </button>
-                  </div>
-                </div>
-                {editingProjectId !== selectedProject.id && (
-                  <div
-                    className="project-next-action"
-                    data-has-next-action={Boolean(selectedProject.nextAction)}
-                  >
-                    <span>{copy.projects.nextActionLabel}</span>
-                    <strong>
-                      {selectedProject.nextAction || copy.projects.noNextAction}
-                    </strong>
-                  </div>
-                )}
+                        <span className="project-list__main">
+                          <strong>{project.title}</strong>
+                        </span>
+                        <span className="project-list__meta">
+                          {project.managementMode === "completion" ? (
+                            <>
+                              <span>
+                                {copy.projects.projectProgress(
+                                  project.progressPercent,
+                                )}
+                              </span>
+                              <span
+                                className="project-list__progress"
+                                role="progressbar"
+                                aria-label={copy.projects.projectProgress(
+                                  project.progressPercent,
+                                )}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={Math.max(
+                                  0,
+                                  Math.min(100, project.progressPercent),
+                                )}
+                              >
+                                <span
+                                  style={{
+                                    width: `${Math.round(Math.max(0, Math.min(100, project.progressPercent)))}%`,
+                                  }}
+                                />
+                              </span>
+                            </>
+                          ) : (
+                            <span>
+                              {copy.projects.operationSummary(
+                                project.openTaskCount,
+                                project.backlogDelta,
+                              )}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight
+                          className="project-list__arrow"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptySurface
+                  title={copy.projects.emptyTitle}
+                  description={copy.projects.emptyDescription}
+                />
+              )}
+            </div>
+          </section>
+        )}
+
+        {selectedProject && (
+          <section
+            className="project-detail"
+            data-workspace-focus-scope
+            aria-labelledby="project-detail-title"
+          >
+            {showingSkeleton ? (
+              <div className="project-detail__panel">
+                <ProjectDetailSkeleton visible={skeletonVisible} />
+              </div>
+            ) : selectedProject ? (
+              <>
                 <button
-                  className="project-detail__mobile-overview-toggle focus-visible-control"
+                  className="project-detail__back focus-visible-control"
                   type="button"
-                  aria-expanded={mobileProjectOverviewOpen}
-                  onClick={() =>
-                    setMobileProjectOverviewOpen((current) => !current)
-                  }
+                  onClick={() => {
+                    setRestoreListFocus(true);
+                    onClearProject();
+                  }}
                 >
-                  {mobileProjectOverviewOpen
-                    ? copy.projects.collapseProjectOverview
-                    : copy.projects.openProjectOverview}
-                  <ChevronRight aria-hidden="true" />
+                  <ArrowLeft aria-hidden="true" />
+                  {copy.projects.backToList}
                 </button>
-                <div
-                  className="project-detail__secondary"
-                  data-mobile-expanded={
-                    mobileProjectOverviewOpen ||
-                    editingProjectId === selectedProject.id
-                  }
-                >
-                  <div
-                    className="project-detail__meta"
-                    aria-label={copy.projects.currentStateLabel}
-                  >
-                    <span>
-                      <strong>{copy.projects.statusLabel}</strong>
-                      {statusLabel(selectedProject.status)}
-                    </span>
-                    <span>
-                      <strong>{copy.projects.managementModeLabel}</strong>
-                      {
-                        copy.projects.managementModes[
-                          selectedProject.managementMode
-                        ]
-                      }
-                    </span>
-                    {selectedProject.managementMode === "completion" ? (
-                      <span>
-                        <CalendarDays aria-hidden="true" />
-                        <strong>{copy.projects.dueDateLabel}</strong>
-                        {formatDueDate(selectedProject.dueAt)}
-                      </span>
-                    ) : (
-                      <span>
-                        <strong>{copy.projects.staleThresholdLabel}</strong>
-                        {copy.projects.staleThresholdOption(
-                          selectedProject.staleThresholdDays,
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  {selectedProject.managementMode === "completion" ? (
-                    <CompletionProjectProgress project={selectedProject} />
-                  ) : (
-                    <OperationProjectHealth project={selectedProject} />
-                  )}
-                </div>
-                {editingProjectId === selectedProject.id ? (
-                  <ProjectEditForm
-                    key={`${selectedProject.id}:${selectedProject.version}`}
-                    project={selectedProject}
-                    saving={saving}
-                    onSave={async (input) => {
-                      setFormError(undefined);
-                      try {
-                        await onUpdateProject(selectedProject, input);
-                        setEditingProjectId(undefined);
-                        setSavedProjectId(selectedProject.id);
-                      } catch {
-                        setFormError(copy.projects.projectUpdateNotice);
-                      }
-                    }}
-                    onDelete={async () => {
-                      await onDeleteProject(selectedProject);
-                      setRestoreListFocus(true);
-                    }}
-                  />
-                ) : null}
-                {savedProjectId === selectedProject.id && (
-                  <p className="project-save-status" role="status">
-                    {copy.projects.projectUpdated}
-                  </p>
-                )}
-              </section>
-              {activeProjectTab === "tasks" && (
-                <div
-                  className="project-detail__tasks"
-                  role="tabpanel"
-                  aria-label={copy.projects.detailTabs.tasks}
-                >
-                  <div className="projects-section-heading">
+                <section className="project-detail__overview project-detail__work-header">
+                  <div className="project-detail__heading">
                     <div>
-                      <h3>{copy.projects.workItemsTitle}</h3>
+                      <h1 id="project-detail-title">{selectedProject.title}</h1>
+                      <span>
+                        {statusLabel(selectedProject.status)} ·{" "}
+                        {
+                          copy.projects.managementModes[
+                            selectedProject.managementMode
+                          ]
+                        }
+                      </span>
                     </div>
-                    <span>{copy.projects.openTaskCount(openTasks.length)}</span>
+                    <div className="project-detail__heading-actions">
+                      {selectedProject.riskLevel > 0 && (
+                        <span
+                          className="project-risk"
+                          data-risk={selectedProject.riskLevel}
+                        >
+                          <CircleAlert aria-hidden="true" />
+                          {riskLabel(selectedProject.riskLevel)}
+                        </span>
+                      )}
+                      <button
+                        className="secondary-button project-detail__edit-button focus-visible-control"
+                        type="button"
+                        aria-label={copy.projects.editProject}
+                        disabled={saving}
+                        onClick={() => {
+                          setFormError(undefined);
+                          setEditingProjectId(selectedProject.id);
+                        }}
+                      >
+                        <Pencil aria-hidden="true" />
+                        <span>{copy.projects.editProject}</span>
+                      </button>
+                    </div>
                   </div>
-                  {openTaskRows.length ? (
-                    <ul className="project-task-list">
-                      {openTaskRows.map(({ task, depth, childCount }) => (
-                        <li
-                          key={task.id}
-                          data-task-depth={depth}
-                          ref={
-                            highlightedTaskId === task.id
-                              ? highlightedTaskRef
-                              : undefined
+                  <details className="project-goals-drawer project-overview-disclosure">
+                    <summary className="focus-visible-control">
+                      <strong>{copy.projects.overviewDisclosure}</strong>
+                      <ChevronRight aria-hidden="true" />
+                    </summary>
+                    <div className="projects-secondary-tools__body">
+                      <p>
+                        {selectedProject.objective ||
+                          copy.projects.objectiveEmpty}
+                      </p>
+                      <div
+                        className="project-next-action"
+                        data-has-next-action={Boolean(
+                          selectedProject.nextAction,
+                        )}
+                      >
+                        <span>{copy.projects.nextActionLabel}</span>
+                        <strong>
+                          {selectedProject.nextAction ||
+                            copy.projects.noNextAction}
+                        </strong>
+                      </div>
+                      <div
+                        className="project-detail__secondary"
+                        data-mobile-expanded="true"
+                      >
+                        <div
+                          className="project-detail__meta"
+                          aria-label={copy.projects.currentStateLabel}
+                        >
+                          <span>
+                            <strong>{copy.projects.statusLabel}</strong>
+                            {statusLabel(selectedProject.status)}
+                          </span>
+                          <span>
+                            <strong>{copy.projects.managementModeLabel}</strong>
+                            {
+                              copy.projects.managementModes[
+                                selectedProject.managementMode
+                              ]
+                            }
+                          </span>
+                          {selectedProject.managementMode === "completion" ? (
+                            <span>
+                              <CalendarDays aria-hidden="true" />
+                              <strong>{copy.projects.dueDateLabel}</strong>
+                              {formatDueDate(selectedProject.dueAt)}
+                            </span>
+                          ) : (
+                            <span>
+                              <strong>
+                                {copy.projects.staleThresholdLabel}
+                              </strong>
+                              {copy.projects.staleThresholdOption(
+                                selectedProject.staleThresholdDays,
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {selectedProject.managementMode === "completion" ? (
+                          <CompletionProjectProgress
+                            project={selectedProject}
+                          />
+                        ) : (
+                          <OperationProjectHealth project={selectedProject} />
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                  {scheduledWork}
+                  {editingProjectId === selectedProject.id ? (
+                    <ProjectEditForm
+                      key={`${selectedProject.id}:${selectedProject.version}`}
+                      project={selectedProject}
+                      saving={saving}
+                      onSave={async (input) => {
+                        setFormError(undefined);
+                        try {
+                          await onUpdateProject(selectedProject, input);
+                          setEditingProjectId(undefined);
+                        } catch {
+                          setFormError(copy.projects.projectUpdateNotice);
+                        }
+                      }}
+                      onDelete={async () => {
+                        await onDeleteProject(selectedProject);
+                        setRestoreListFocus(true);
+                      }}
+                    />
+                  ) : null}
+                </section>
+                <nav
+                  ref={projectTabsRef}
+                  className="project-detail-tabs"
+                  role="tablist"
+                  aria-label={copy.projects.detailTabsLabel}
+                >
+                  {PROJECT_DETAIL_TABS.map((tab) => (
+                    <ProjectDetailTabButton
+                      key={tab}
+                      id={tab}
+                      active={activeProjectTab === tab}
+                      label={copy.projects.detailTabs[tab]}
+                      mobileLabel={copy.projects.detailTabsMobile[tab]}
+                      count={
+                        {
+                          tasks: openTasks.length,
+                          inflow: inflowAttentionTotal,
+                          weekly: selectedWeeklyReport ? 1 : 0,
+                          activity: selectedProject.completedTaskCount,
+                          integrations: connectionTotal,
+                        }[tab]
+                      }
+                      onSelect={setActiveProjectTab}
+                    />
+                  ))}
+                </nav>
+                {activeProjectTab === "tasks" && (
+                  <div
+                    className="project-detail__tasks"
+                    role="tabpanel"
+                    aria-label={copy.projects.detailTabs.tasks}
+                  >
+                    <div className="projects-section-heading">
+                      <div>
+                        <h3>{copy.projects.workItemsTitle}</h3>
+                      </div>
+                      <button
+                        ref={taskFormToggleRef}
+                        className="secondary-button focus-visible-control"
+                        type="button"
+                        aria-expanded={taskFormOpen}
+                        aria-controls="project-add-task"
+                        disabled={
+                          saving || selectedProject.status === "completed"
+                        }
+                        onClick={() => setTaskFormOpen((open) => !open)}
+                      >
+                        {taskFormOpen ? (
+                          <X aria-hidden="true" />
+                        ) : (
+                          <Plus aria-hidden="true" />
+                        )}
+                        {taskFormOpen
+                          ? copy.actions.cancel
+                          : copy.projects.addProjectTaskAction}
+                      </button>
+                    </div>
+                    {taskFormOpen && (
+                      <form
+                        id="project-add-task"
+                        className="project-task-form"
+                        aria-busy={creatingTask}
+                        onSubmit={(event) => void submitTask(event)}
+                      >
+                        <label className="sr-only" htmlFor="project-task-title">
+                          {copy.projects.workItemLabel}
+                        </label>
+                        <input
+                          ref={taskFormInputRef}
+                          id="project-task-title"
+                          value={taskTitle}
+                          onChange={(event) => setTaskTitle(event.target.value)}
+                          disabled={
+                            saving || selectedProject.status === "completed"
                           }
-                          data-highlighted={highlightedTaskId === task.id}
-                          tabIndex={
-                            highlightedTaskId === task.id ? -1 : undefined
+                          maxLength={200}
+                          placeholder={copy.projects.workItemHint}
+                        />
+                        <label
+                          className="sr-only"
+                          htmlFor="project-task-parent"
+                        >
+                          {copy.projects.parentTaskLabel}
+                        </label>
+                        <select
+                          id="project-task-parent"
+                          value={taskParentId}
+                          disabled={
+                            saving || selectedProject.status === "completed"
+                          }
+                          onChange={(event) =>
+                            setTaskParentId(event.target.value)
                           }
                         >
-                          <TaskSelectionControl
-                            title={task.title}
-                            className="project-task-list__complete focus-visible-control"
-                            disabled={saving || childCount > 0}
-                            busy={false}
-                            hint={
-                              childCount > 0
-                                ? copy.projects.completeChildrenFirst
-                                : undefined
-                            }
-                            onComplete={() => onCompleteTask(task)}
-                          />
-                          <button
-                            className="project-task-list__content focus-visible-control"
-                            type="button"
-                            aria-expanded={selectedTaskId === task.id}
-                            onClick={() =>
-                              setSelectedTaskId((current) =>
-                                current === task.id ? undefined : task.id,
-                              )
-                            }
-                          >
-                            <span className="project-task-list__details">
-                              <strong>{task.title} </strong>
-                              <span>
-                                {taskMeta(task)}
-                                {childCount > 0 &&
-                                  ` · ${copy.projects.subtaskCount(childCount)}`}
-                              </span>
-                            </span>
-                            <span
-                              className="project-task-list__assignee"
-                              data-assigned={Boolean(task.assigneeName)}
-                              data-assignee={task.assigneeName ?? ""}
-                            >
-                              {copy.projects.taskAssignee(
-                                task.assigneeName ?? undefined,
+                          <option value="">
+                            {copy.projects.parentTaskNone}
+                          </option>
+                          {rootOpenTasks.map((task) => (
+                            <option value={task.id} key={task.id}>
+                              {task.title}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="secondary-button focus-visible-control"
+                          type="submit"
+                          disabled={
+                            saving ||
+                            selectedProject.status === "completed" ||
+                            !taskTitle.trim()
+                          }
+                        >
+                          {creatingTask && <Spinner />}
+                          {creatingTask
+                            ? actionCopy.directSaving
+                            : copy.actions.addWorkItem}
+                        </button>
+                      </form>
+                    )}
+                    {createdTask?.projectId === selectedProject.id && (
+                      <div className="project-question-action">
+                        <span>{createdTask.title}</span>
+                        <button
+                          type="button"
+                          className="text-button focus-visible-control"
+                          onClick={() => {
+                            setSelectedTaskId(createdTask.id);
+                            focusWorkspaceActionTarget(
+                              projectTaskListRef.current?.querySelector<HTMLButtonElement>(
+                                `[data-quick-task="${CSS.escape(createdTask.id)}"] [data-quick-task-select]`,
+                              ),
+                            );
+                          }}
+                        >
+                          {actionCopy.openTask}
+                        </button>
+                      </div>
+                    )}
+                    {preparedTask && !loading && !editingTaskId && (
+                      <>
+                        <WorkspaceNextAction
+                          kind="project"
+                          icon={ListTodo}
+                          reason={
+                            nextActionCopy.projectReasons[preparedTask.reason]
+                          }
+                          detail={
+                            preparedTask.task.workflowState === "waiting" &&
+                            preparedTask.task.waitingReason
+                              ? `${preparedTask.task.title} · ${preparedTask.task.waitingReason}`
+                              : preparedTask.task.title
+                          }
+                          action={nextActionCopy.openTask}
+                          disabled={saving}
+                          onOpen={() => {
+                            const id = preparedTask.task.id;
+                            setSelectedTaskId(id);
+                            focusWorkspaceActionTarget(
+                              projectTaskListRef.current?.querySelector<HTMLButtonElement>(
+                                `[data-quick-task="${CSS.escape(id)}"] [data-quick-task-select]`,
+                              ),
+                            );
+                          }}
+                        />
+                        {selectedTaskId === preparedTask.task.id &&
+                          onPrepareTaskQuestion && (
+                            <div className="project-question-action">
+                              <button
+                                type="button"
+                                className="secondary-button focus-visible-control"
+                                disabled={saving || preparingQuestion}
+                                onClick={() => {
+                                  setPreparingQuestion(true);
+                                  setQuestionError(undefined);
+                                  void onPrepareTaskQuestion(
+                                    selectedProject.title,
+                                    preparedTask.task,
+                                  )
+                                    .then((prepared) => {
+                                      if (!prepared)
+                                        setQuestionError(
+                                          actionCopy.projectQuestionProblem,
+                                        );
+                                    })
+                                    .catch(() =>
+                                      setQuestionError(
+                                        actionCopy.projectQuestionProblem,
+                                      ),
+                                    )
+                                    .finally(() => setPreparingQuestion(false));
+                                }}
+                              >
+                                {preparingQuestion
+                                  ? actionCopy.preparingProjectQuestion
+                                  : actionCopy.prepareProjectQuestion}
+                              </button>
+                              {questionError && (
+                                <p role="alert">{questionError}</p>
                               )}
-                            </span>
-                          </button>
-                          <button
-                            className="project-task-list__edit focus-visible-control"
-                            type="button"
-                            aria-label={copy.projects.editWorkItem(task.title)}
-                            onClick={() => {
-                              setSelectedTaskId(task.id);
-                              setEditingTaskId(task.id);
-                            }}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </button>
-                          {selectedTaskId === task.id &&
-                            editingTaskId !== task.id && (
-                              <TaskDetail
-                                task={task}
-                                linkedInflow={projectInflowItems.find(
-                                  (item) => item.promotedTaskId === task.id,
-                                )}
-                                parentTask={tasks.find(
-                                  (item) => item.id === task.parentTaskId,
-                                )}
-                              />
-                            )}
-                          {editingTaskId === task.id && (
-                            <TaskEditForm
-                              task={task}
-                              parentCandidates={rootOpenTasks.filter(
-                                (item) => item.id !== task.id,
-                              )}
-                              saving={saving}
-                              onCancel={() => setEditingTaskId(undefined)}
-                              onSave={async (input) => {
-                                await onUpdateTask(task, input);
-                                setEditingTaskId(undefined);
-                              }}
-                              onDelete={() => onDeleteTask(task)}
-                            />
+                            </div>
                           )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="project-detail__empty">
-                      {copy.projects.workItemsEmpty}
-                    </p>
-                  )}
-                  <form
-                    className="project-task-form"
-                    onSubmit={(event) => void submitTask(event)}
-                  >
-                    <label className="sr-only" htmlFor="project-task-title">
-                      {copy.projects.workItemLabel}
-                    </label>
-                    <input
-                      id="project-task-title"
-                      value={taskTitle}
-                      onChange={(event) => setTaskTitle(event.target.value)}
-                      disabled={
-                        saving || selectedProject.status === "completed"
-                      }
-                      maxLength={200}
-                      placeholder={copy.projects.workItemHint}
-                    />
-                    <label className="sr-only" htmlFor="project-task-parent">
-                      {copy.projects.parentTaskLabel}
-                    </label>
-                    <select
-                      id="project-task-parent"
-                      value={taskParentId}
-                      disabled={
-                        saving || selectedProject.status === "completed"
-                      }
-                      onChange={(event) => setTaskParentId(event.target.value)}
-                    >
-                      <option value="">{copy.projects.parentTaskNone}</option>
-                      {rootOpenTasks.map((task) => (
-                        <option value={task.id} key={task.id}>
-                          {task.title}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      className="secondary-button focus-visible-control"
-                      type="submit"
-                      disabled={
-                        saving ||
-                        selectedProject.status === "completed" ||
-                        !taskTitle.trim()
-                      }
-                    >
-                      {copy.actions.addWorkItem}
-                    </button>
-                  </form>
-                  {selectedProject.status === "completed" && (
-                    <p className="project-detail__empty">
-                      {copy.projects.completedProjectNotice}
-                    </p>
-                  )}
-                </div>
-              )}
-              {activeProjectTab === "weekly" && (
-                <div
-                  className="project-detail__tasks"
-                  role="tabpanel"
-                  aria-label={copy.projects.detailTabs.weekly}
-                >
-                  <ProjectWeeklyReportPanel
-                    key={selectedProject.id}
-                    evidenceContext={
-                      weeklyReport
-                        ? `${selectedProject.id}:${weeklyReport.periodStart}:${weeklyReport.periodEnd}`
-                        : selectedProject.id
-                    }
-                    onLoadEvidence={
-                      onLoadReportEvidence && weeklyReport
-                        ? (metric, after) =>
-                            onLoadReportEvidence(
-                              selectedProject.id,
-                              metric,
-                              weeklyReport.periodStart,
-                              weeklyReport.periodEnd,
-                              after,
-                            )
-                        : undefined
-                    }
-                    onOpenEvidenceTask={(task) => {
-                      if (tasks.some((current) => current.id === task.id)) {
-                        setSelectedTaskId(task.id);
-                        setActiveProjectTab(
-                          task.status === "completed" ? "activity" : "tasks",
-                        );
-                      } else onOpenGoalTask(task.id, selectedProject.id);
-                    }}
-                    project={selectedProject}
-                    report={selectedWeeklyReport}
-                    history={selectedWeeklyHistory}
-                    reports={reports}
-                    reportsLoading={reportsLoading}
-                    reportsSaving={reportsSaving}
-                    reportsError={reportsError}
-                    error={weeklyReportError}
-                    onOpenTasks={() => setActiveProjectTab("tasks")}
-                    onOpenInflow={() => setActiveProjectTab("inflow")}
-                    onCreateReport={() =>
-                      selectedWorkspaceId
-                        ? onCreateWeeklyReport(
-                            selectedWorkspaceId,
-                            selectedProject.id,
-                          )
-                        : Promise.resolve()
-                    }
-                    onUpdateReport={onUpdateReport}
-                    onFinalizeReport={onFinalizeReport}
-                  />
-                </div>
-              )}
-              {activeProjectTab === "activity" && (
-                <div
-                  className="project-detail__tasks"
-                  role="tabpanel"
-                  aria-label={copy.projects.detailTabs.activity}
-                >
-                  <ProjectCompletedHistory
-                    key={`${selectedProject.id}:${highlightedTaskCompleted ? (highlightedTaskId ?? "") : ""}`}
-                    projectId={selectedProject.id}
-                    count={selectedProject.completedTaskCount}
-                    revision={completedHistoryRevision}
-                    anchorId={
-                      highlightedTaskCompleted ? highlightedTaskId : undefined
-                    }
-                    onLoad={onLoadCompletedTasks}
-                    renderRows={(completedTasks, refresh) => (
-                      <ul className="project-task-list project-task-list--completed">
-                        {completedTasks.map((task) => (
+                      </>
+                    )}
+                    {openTaskRows.length ? (
+                      <ul
+                        className="project-task-list"
+                        ref={projectTaskListRef}
+                      >
+                        {openTaskRows.map(({ task, depth, childCount }) => (
                           <li
                             key={task.id}
-                            id={`project-completed-task-${task.id}`}
-                            data-task-status="completed"
+                            data-task-depth={depth}
+                            data-quick-task={task.id}
+                            data-quick-completable={!saving && childCount === 0}
+                            ref={
+                              highlightedTaskId === task.id
+                                ? highlightedTaskRef
+                                : undefined
+                            }
+                            data-highlighted={highlightedTaskId === task.id}
+                            tabIndex={
+                              highlightedTaskId === task.id ? -1 : undefined
+                            }
                           >
-                            <button
+                            <TaskSelectionControl
+                              title={task.title}
                               className="project-task-list__complete focus-visible-control"
-                              type="button"
-                              disabled={saving}
-                              aria-label={copy.projects.reopenTask(task.title)}
-                              onClick={() =>
-                                void onUpdateTask(task, {
-                                  title: task.title,
-                                  notes: task.notes ?? undefined,
-                                  assigneeName: task.assigneeName ?? undefined,
-                                  status: "open",
-                                  priority: task.priority,
-                                  dueAt: task.dueAt ?? undefined,
-                                })
-                                  .then(refresh)
-                                  .catch(() => undefined)
+                              disabled={saving || childCount > 0}
+                              busy={false}
+                              hint={
+                                childCount > 0
+                                  ? copy.projects.completeChildrenFirst
+                                  : undefined
                               }
-                            >
-                              <RotateCcw aria-hidden="true" />
-                            </button>
+                              onComplete={() => onCompleteTask(task)}
+                            />
                             <button
                               className="project-task-list__content focus-visible-control"
                               type="button"
+                              data-quick-task-select
                               aria-expanded={selectedTaskId === task.id}
                               onClick={() =>
                                 setSelectedTaskId((current) =>
@@ -1378,21 +1439,9 @@ export function ProjectsWorkspace({
                               <span className="project-task-list__details">
                                 <strong>{task.title} </strong>
                                 <span>
-                                  {task.completedAt ? (
-                                    <time dateTime={task.completedAt}>
-                                      {new Intl.DateTimeFormat("ko-KR", {
-                                        dateStyle: "medium",
-                                        timeZone: "Asia/Seoul",
-                                      }).format(
-                                        new Date(task.completedAt),
-                                      )}{" "}
-                                      완료
-                                    </time>
-                                  ) : (
-                                    copy.projects.completedTaskMeta(
-                                      taskMeta(task),
-                                    )
-                                  )}
+                                  {taskMeta(task)}
+                                  {childCount > 0 &&
+                                    ` · ${copy.projects.subtaskCount(childCount)}`}
                                 </span>
                               </span>
                               <span
@@ -1408,15 +1457,27 @@ export function ProjectsWorkspace({
                             <button
                               className="project-task-list__edit focus-visible-control"
                               type="button"
-                              aria-label={copy.projects.editWorkItem(
-                                task.title,
-                              )}
+                              data-quick-task-edit
+                              aria-expanded={editingTaskId === task.id}
+                              aria-label={
+                                editingTaskId === task.id
+                                  ? copy.actions.cancel
+                                  : copy.projects.editWorkItem(task.title)
+                              }
                               onClick={() => {
+                                if (editingTaskId === task.id) {
+                                  setEditingTaskId(undefined);
+                                  return;
+                                }
                                 setSelectedTaskId(task.id);
                                 setEditingTaskId(task.id);
                               }}
                             >
-                              <Pencil aria-hidden="true" />
+                              {editingTaskId === task.id ? (
+                                <X aria-hidden="true" />
+                              ) : (
+                                <Pencil aria-hidden="true" />
+                              )}
                             </button>
                             {selectedTaskId === task.id &&
                               editingTaskId !== task.id && (
@@ -1425,141 +1486,379 @@ export function ProjectsWorkspace({
                                   linkedInflow={projectInflowItems.find(
                                     (item) => item.promotedTaskId === task.id,
                                   )}
+                                  parentTask={tasks.find(
+                                    (item) => item.id === task.parentTaskId,
+                                  )}
                                 />
                               )}
                             {editingTaskId === task.id && (
                               <TaskEditForm
                                 task={task}
-                                parentCandidates={[
-                                  ...rootOpenTasks,
-                                  ...completedTasks.filter(
-                                    (item) =>
-                                      !item.parentTaskId && item.id !== task.id,
-                                  ),
-                                ]}
+                                parentCandidates={rootOpenTasks.filter(
+                                  (item) => item.id !== task.id,
+                                )}
                                 saving={saving}
                                 onCancel={() => setEditingTaskId(undefined)}
                                 onSave={async (input) => {
                                   await onUpdateTask(task, input);
                                   setEditingTaskId(undefined);
-                                  refresh();
                                 }}
-                                onDelete={async () => {
-                                  await onDeleteTask(task);
-                                  refresh();
-                                }}
+                                onDelete={() => onDeleteTask(task)}
                               />
                             )}
                           </li>
                         ))}
                       </ul>
+                    ) : (
+                      <p className="project-detail__empty">
+                        {copy.projects.workItemsEmpty}
+                      </p>
                     )}
-                  />
-                </div>
-              )}
-              {activeProjectTab === "inflow" && (
-                <ProjectInflowPanel
-                  key={selectedProject.id}
-                  accountsAvailable={googleChatAccountsAvailable}
-                  accounts={googleChatAccounts}
-                  spaces={googleChatSpaces}
-                  sources={googleChatSources}
-                  items={projectInflowItems}
-                  loading={inflowLoading}
-                  saving={saving}
-                  problemMessage={inflowError}
-                  onConnectAccount={onConnectGoogleChatAccount}
-                  onDisconnectAccount={onDisconnectGoogleChatAccount}
-                  onLoadSpaces={onLoadGoogleChatSpaces}
-                  onCreateSource={onCreateGoogleChatSource}
-                  onUpdateSourcePurpose={onUpdateGoogleChatSourcePurpose}
-                  onOpenRouting={() => setActiveProjectTab("integrations")}
-                  onDeleteSource={onDeleteGoogleChatSource}
-                  onSyncSource={onSyncGoogleChatSource}
-                  onPromote={onPromoteInflow}
-                  onDismiss={onDismissInflow}
-                  onRetryAnalysis={onRetryInflowAnalysis}
-                  onOpenDeliveryHistory={onOpenDeliveryHistory}
-                  onReviewChange={onReviewInflowChange}
-                  onOpenTask={(taskId) => {
-                    setActiveProjectTab("tasks");
-                    setSelectedTaskId(taskId);
-                    onOpenGoalTask(taskId, selectedProject.id);
-                  }}
-                />
-              )}
-              {activeProjectTab === "integrations" && (
-                <div className="project-connections">
-                  {chatRouting && (
-                    <ProjectChatRoutingPanel
-                      key={selectedProject.id}
-                      baseUrl={chatRouting.baseUrl}
-                      authenticate={chatRouting.authenticate}
-                      projectId={selectedProject.id}
-                      sources={googleChatSources}
-                      webhooks={webhooks}
-                    />
-                  )}
-                  <section
-                    className="project-connections__group"
-                    aria-labelledby="project-connections-input-title"
+                    {selectedProject.status === "completed" && (
+                      <p className="project-detail__empty">
+                        {copy.projects.completedProjectNotice}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {activeProjectTab === "weekly" && (
+                  <div
+                    className="project-detail__tasks"
+                    role="tabpanel"
+                    aria-label={copy.projects.detailTabs.weekly}
                   >
-                    <header className="project-connections__heading">
-                      <h3 id="project-connections-input-title">
-                        {copy.projects.connectionsInputTitle}
-                      </h3>
-                      <p>{copy.projects.connectionsInputDescription}</p>
-                    </header>
-                    <ProjectItsmConnectionPanel
+                    <ProjectWeeklyReportPanel
                       key={selectedProject.id}
-                      snapshot={itsmConnection}
-                      loading={itsmLoading}
-                      saving={saving}
-                      problemMessage={itsmError}
-                      onReload={onReloadItsmConnection}
-                      onConnect={onConnectItsm}
-                      onConfirm={onConfirmItsm}
-                      onDisconnect={onDisconnectItsm}
+                      evidenceContext={
+                        weeklyReport
+                          ? `${selectedProject.id}:${weeklyReport.periodStart}:${weeklyReport.periodEnd}`
+                          : selectedProject.id
+                      }
+                      onLoadEvidence={
+                        onLoadReportEvidence && weeklyReport
+                          ? (metric, after) =>
+                              onLoadReportEvidence(
+                                selectedProject.id,
+                                metric,
+                                weeklyReport.periodStart,
+                                weeklyReport.periodEnd,
+                                after,
+                              )
+                          : undefined
+                      }
+                      onOpenEvidenceTask={(task) => {
+                        if (tasks.some((current) => current.id === task.id)) {
+                          setSelectedTaskId(task.id);
+                          setActiveProjectTab(
+                            task.status === "completed" ? "activity" : "tasks",
+                          );
+                        } else onOpenGoalTask(task.id, selectedProject.id);
+                      }}
+                      project={selectedProject}
+                      report={selectedWeeklyReport}
+                      history={selectedWeeklyHistory}
+                      reports={reports}
+                      reportsLoading={reportsLoading}
+                      reportsSaving={reportsSaving}
+                      reportsError={reportsError}
+                      error={weeklyReportError}
+                      onOpenTasks={() => setActiveProjectTab("tasks")}
+                      onOpenInflow={() => setActiveProjectTab("inflow")}
+                      onCreateReport={() =>
+                        selectedWorkspaceId
+                          ? onCreateWeeklyReport(
+                              selectedWorkspaceId,
+                              selectedProject.id,
+                            )
+                          : Promise.resolve()
+                      }
+                      onUpdateReport={onUpdateReport}
+                      onFinalizeReport={onFinalizeReport}
                     />
-                  </section>
-                  <section
-                    className="project-connections__group"
-                    aria-labelledby="project-connections-output-title"
+                  </div>
+                )}
+                {activeProjectTab === "activity" && (
+                  <div
+                    className="project-detail__tasks"
+                    role="tabpanel"
+                    aria-label={copy.projects.detailTabs.activity}
                   >
-                    <header className="project-connections__heading">
-                      <h3 id="project-connections-output-title">
-                        {copy.projects.connectionsOutputTitle}
-                      </h3>
-                      <p>{copy.projects.connectionsOutputDescription}</p>
-                    </header>
-                    <ProjectWebhookPanel
+                    <ProjectCompletedHistory
+                      key={`${selectedProject.id}:${highlightedTaskCompleted ? (highlightedTaskId ?? "") : ""}`}
                       projectId={selectedProject.id}
-                      webhooks={webhooks}
-                      deliveries={webhookDeliveries}
-                      loading={webhookLoading}
-                      saving={saving}
-                      onCreate={onCreateWebhook}
-                      onUpdate={onUpdateWebhook}
-                      onTest={onTestWebhook}
-                      onDelete={onDeleteWebhook}
-                      onOpenDeliveryHistory={onOpenDeliveryHistory}
+                      count={selectedProject.completedTaskCount}
+                      revision={completedHistoryRevision}
+                      anchorId={
+                        highlightedTaskCompleted ? highlightedTaskId : undefined
+                      }
+                      onLoad={onLoadCompletedTasks}
+                      renderRows={(completedTasks, refresh) => (
+                        <ul className="project-task-list project-task-list--completed">
+                          {completedTasks.map((task) => (
+                            <li
+                              key={task.id}
+                              id={`project-completed-task-${task.id}`}
+                              data-task-status="completed"
+                            >
+                              <button
+                                className="project-task-list__complete focus-visible-control"
+                                type="button"
+                                disabled={saving}
+                                aria-label={copy.projects.reopenTask(
+                                  task.title,
+                                )}
+                                onClick={() =>
+                                  void onUpdateTask(task, {
+                                    title: task.title,
+                                    notes: task.notes ?? undefined,
+                                    assigneeName:
+                                      task.assigneeName ?? undefined,
+                                    status: "open",
+                                    priority: task.priority,
+                                    dueAt: task.dueAt ?? undefined,
+                                  })
+                                    .then(refresh)
+                                    .catch(() => undefined)
+                                }
+                              >
+                                <RotateCcw aria-hidden="true" />
+                              </button>
+                              <button
+                                className="project-task-list__content focus-visible-control"
+                                type="button"
+                                aria-expanded={selectedTaskId === task.id}
+                                onClick={() =>
+                                  setSelectedTaskId((current) =>
+                                    current === task.id ? undefined : task.id,
+                                  )
+                                }
+                              >
+                                <span className="project-task-list__details">
+                                  <strong>{task.title} </strong>
+                                  <span>
+                                    {task.completedAt ? (
+                                      <time dateTime={task.completedAt}>
+                                        {new Intl.DateTimeFormat("ko-KR", {
+                                          dateStyle: "medium",
+                                          timeZone: "Asia/Seoul",
+                                        }).format(
+                                          new Date(task.completedAt),
+                                        )}{" "}
+                                        완료
+                                      </time>
+                                    ) : (
+                                      copy.projects.completedTaskMeta(
+                                        taskMeta(task),
+                                      )
+                                    )}
+                                  </span>
+                                </span>
+                                <span
+                                  className="project-task-list__assignee"
+                                  data-assigned={Boolean(task.assigneeName)}
+                                  data-assignee={task.assigneeName ?? ""}
+                                >
+                                  {copy.projects.taskAssignee(
+                                    task.assigneeName ?? undefined,
+                                  )}
+                                </span>
+                              </button>
+                              <button
+                                className="project-task-list__edit focus-visible-control"
+                                type="button"
+                                aria-label={copy.projects.editWorkItem(
+                                  task.title,
+                                )}
+                                onClick={() => {
+                                  setSelectedTaskId(task.id);
+                                  setEditingTaskId(task.id);
+                                }}
+                              >
+                                <Pencil aria-hidden="true" />
+                              </button>
+                              {selectedTaskId === task.id &&
+                                editingTaskId !== task.id && (
+                                  <TaskDetail
+                                    task={task}
+                                    linkedInflow={projectInflowItems.find(
+                                      (item) => item.promotedTaskId === task.id,
+                                    )}
+                                  />
+                                )}
+                              {editingTaskId === task.id && (
+                                <TaskEditForm
+                                  task={task}
+                                  parentCandidates={[
+                                    ...rootOpenTasks,
+                                    ...completedTasks.filter(
+                                      (item) =>
+                                        !item.parentTaskId &&
+                                        item.id !== task.id,
+                                    ),
+                                  ]}
+                                  saving={saving}
+                                  onCancel={() => setEditingTaskId(undefined)}
+                                  onSave={async (input) => {
+                                    await onUpdateTask(task, input);
+                                    setEditingTaskId(undefined);
+                                    refresh();
+                                  }}
+                                  onDelete={async () => {
+                                    await onDeleteTask(task);
+                                    refresh();
+                                  }}
+                                />
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     />
-                  </section>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="project-detail__panel project-detail__selection">
-              <div className="empty-surface">
-                <div>
-                  <strong>{copy.projects.selectTitle}</strong>
-                  <p>{copy.projects.selectDescription}</p>
+                  </div>
+                )}
+                {activeProjectTab === "inflow" && (
+                  <div
+                    role="tabpanel"
+                    aria-label={copy.projects.detailTabs.inflow}
+                  >
+                    <ProjectInflowPanel
+                      key={selectedProject.id}
+                      view="inbox"
+                      onManageConnections={() => {
+                        setActiveProjectTab("integrations");
+                        focusWorkspaceActionTarget(
+                          projectTabsRef.current?.querySelector(
+                            '[data-project-tab="integrations"]',
+                          ),
+                        );
+                      }}
+                      {...projectChatProps}
+                    />
+                  </div>
+                )}
+                {activeProjectTab === "integrations" && (
+                  <div
+                    className="project-connections"
+                    role="tabpanel"
+                    aria-label={copy.projects.detailTabs.integrations}
+                  >
+                    <ProjectInflowPanel
+                      key={selectedProject.id}
+                      view="connections"
+                      {...projectChatProps}
+                    />
+                    <details className="project-goals-drawer projects-secondary-tools">
+                      <summary className="focus-visible-control">
+                        <strong>{copy.projects.projectOtherConnections}</strong>
+                        <ChevronRight aria-hidden="true" />
+                      </summary>
+                      <div className="projects-secondary-tools__body">
+                        {chatRouting && (
+                          <ProjectChatRoutingPanel
+                            key={selectedProject.id}
+                            baseUrl={chatRouting.baseUrl}
+                            authenticate={chatRouting.authenticate}
+                            projectId={selectedProject.id}
+                            sources={googleChatSources}
+                            webhooks={webhooks}
+                          />
+                        )}
+                        <section
+                          className="project-connections__group"
+                          aria-labelledby="project-connections-input-title"
+                        >
+                          <header className="project-connections__heading">
+                            <h3 id="project-connections-input-title">
+                              {copy.projects.connectionsInputTitle}
+                            </h3>
+                            <p>{copy.projects.connectionsInputDescription}</p>
+                          </header>
+                          <ProjectItsmConnectionPanel
+                            key={selectedProject.id}
+                            snapshot={itsmConnection}
+                            loading={itsmLoading}
+                            saving={saving}
+                            problemMessage={itsmError}
+                            onReload={onReloadItsmConnection}
+                            onConnect={onConnectItsm}
+                            onConfirm={onConfirmItsm}
+                            onDisconnect={onDisconnectItsm}
+                          />
+                        </section>
+                        <section
+                          className="project-connections__group"
+                          aria-labelledby="project-connections-output-title"
+                        >
+                          <header className="project-connections__heading">
+                            <h3 id="project-connections-output-title">
+                              {copy.projects.connectionsOutputTitle}
+                            </h3>
+                            <p>{copy.projects.connectionsOutputDescription}</p>
+                          </header>
+                          <ProjectWebhookPanel
+                            projectId={selectedProject.id}
+                            webhooks={webhooks}
+                            deliveries={webhookDeliveries}
+                            loading={webhookLoading}
+                            saving={saving}
+                            onCreate={onCreateWebhook}
+                            onUpdate={onUpdateWebhook}
+                            onTest={onTestWebhook}
+                            onDelete={onDeleteWebhook}
+                            onOpenDeliveryHistory={onOpenDeliveryHistory}
+                          />
+                        </section>
+                      </div>
+                    </details>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="project-detail__panel project-detail__selection">
+                <div className="empty-surface">
+                  <div>
+                    <strong>{copy.projects.selectTitle}</strong>
+                    <p>{copy.projects.selectDescription}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
       </div>
+      {!selectedProject && (
+        <div className="projects-secondary-tools__body">
+          {(weeklyReport || weeklyReportError) && projects.length > 0 && (
+            <WeeklyWorkspaceOverview
+              key={selectedWorkspaceId}
+              report={weeklyReport}
+              error={weeklyReportError}
+              onSelectProject={selectProjectFromControl}
+            />
+          )}
+          <details className="project-goals-drawer">
+            <summary className="focus-visible-control">
+              <span>
+                <strong>{copy.projects.goalsSummary}</strong>
+                <small>
+                  {copy.projects.goalsSummaryDescription(scopedGoalCount)}
+                </small>
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </summary>
+            <GoalsPanel
+              goals={goals}
+              projects={projects}
+              workspaceId={selectedWorkspaceId}
+              saving={saving}
+              onCreate={onCreateGoal}
+              onUpdate={onUpdateGoal}
+              onOpenTask={onOpenGoalTask}
+              onOpenProject={onSelectProject}
+            />
+          </details>
+        </div>
+      )}
     </section>
   );
 }
@@ -1577,7 +1876,6 @@ function ProjectDetailTabButton({
   label,
   mobileLabel,
   count,
-  icon,
   onSelect,
 }: {
   id: ProjectDetailTab;
@@ -1585,15 +1883,16 @@ function ProjectDetailTabButton({
   label: string;
   mobileLabel: string;
   count: number;
-  icon: ReactNode;
   onSelect(tab: ProjectDetailTab): void;
 }) {
   return (
     <button
       className="project-detail-tabs__button focus-visible-control"
       data-active={active}
+      data-project-tab={id}
       type="button"
       role="tab"
+      aria-label={count > 0 ? `${label} ${count}` : label}
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       onClick={(event) => {
@@ -1667,6 +1966,17 @@ export function taskHierarchyRows(
   });
 }
 
+function focusActiveProjectTab(
+  tabs: HTMLElement | null,
+  options?: FocusOptions,
+) {
+  const tab = tabs?.querySelector<HTMLButtonElement>(
+    '[role="tab"][aria-selected="true"]',
+  );
+  tab?.focus(options);
+  return Boolean(tab && document.activeElement === tab);
+}
+
 function WeeklyWorkspaceOverview({
   report,
   error,
@@ -1674,7 +1984,7 @@ function WeeklyWorkspaceOverview({
 }: {
   report: WeeklyReport | undefined;
   error: string | undefined;
-  onSelectProject(projectId: string): void;
+  onSelectProject(projectId: string, keyboard: boolean): void;
 }) {
   if (!report) {
     return error ? (
@@ -1749,7 +2059,9 @@ function WeeklyWorkspaceOverview({
               type="button"
               key={project.projectId}
               data-health={project.health}
-              onClick={() => onSelectProject(project.projectId)}
+              onClick={(event) =>
+                onSelectProject(project.projectId, event.detail === 0)
+              }
             >
               <span>
                 <strong>{project.title}</strong>
@@ -1866,7 +2178,6 @@ function ProjectWeeklyReportPanel({
     <section className="project-weekly-report">
       <header>
         <div>
-          <p>{copy.projects.weeklyReportEyebrow}</p>
           <h3>{copy.projects.weeklyReportProjectTitle(project.title)}</h3>
           <span>
             {copy.projects.weeklyProjectSummary(
@@ -2570,11 +2881,7 @@ function ProjectEditForm({
               disabled={busy}
               onClick={() => void removeProject()}
             >
-              {deleting ? (
-                <span className="button-spinner" aria-hidden="true" />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
+              {deleting ? <Spinner /> : <Trash2 aria-hidden="true" />}
               {deleting ? copy.actions.deleting : copy.projects.deleteProject}
             </button>
           </div>
@@ -2725,9 +3032,26 @@ function TaskEditForm({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string>();
   const removeTriggerRef = useRef<HTMLButtonElement>(null);
+  const editTitleRef = useRef<HTMLInputElement>(null);
   const removeSafeActionRef = useRef<HTMLButtonElement>(null);
   const restoreRemoveTriggerRef = useRef(false);
   const busy = saving || deleting;
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    const titleField = editTitleRef.current;
+    titleField?.focus();
+    return () => {
+      if (
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        (!document.activeElement ||
+          document.activeElement === document.body ||
+          document.activeElement === titleField)
+      )
+        opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     const target = confirmingRemoval
@@ -2806,6 +3130,20 @@ function TaskEditForm({
       aria-label={copy.projects.editWorkItem(task.title)}
       aria-busy={busy}
       onSubmit={(event) => void save(event)}
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          busy ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        if (confirmingRemoval) {
+          restoreRemoveTriggerRef.current = true;
+          setConfirmingRemoval(false);
+        } else onCancel();
+      }}
     >
       {error && (
         <p className="inline-alert" role="alert">
@@ -2815,6 +3153,7 @@ function TaskEditForm({
       <label htmlFor={`task-title-${task.id}`}>
         <span>{copy.projects.workItemTitleLabel}</span>
         <input
+          ref={editTitleRef}
           id={`task-title-${task.id}`}
           value={title}
           maxLength={200}
@@ -2949,11 +3288,7 @@ function TaskEditForm({
               disabled={busy}
               onClick={() => void removeTask()}
             >
-              {deleting ? (
-                <span className="button-spinner" aria-hidden="true" />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
+              {deleting ? <Spinner /> : <Trash2 aria-hidden="true" />}
               {deleting
                 ? copy.projects.removingWorkItem
                 : copy.projects.removeWorkItem}

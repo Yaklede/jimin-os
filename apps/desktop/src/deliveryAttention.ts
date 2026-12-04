@@ -1,6 +1,8 @@
 import type { HomeSnapshot } from "./api/home";
 import type { ProjectInflowItem } from "./api/googleChat";
+import type { DeliveryRecovery } from "./api/deliveryRecovery";
 import {
+  canRetryInflowDelivery,
   inflowDeliverySteps,
   inflowRecoveryItems,
 } from "./inflowDeliveryState";
@@ -24,4 +26,17 @@ export function manualDeliveryFailures(
     if (key) failed.add(key);
   }
   return failed;
+}
+
+/** The one count of writes the owner can still retry, shared by the home notice and the history page. */
+export function actionableDeliveryFailureCount(
+  deliveryItems: readonly DeliveryRecovery[],
+  sourceItems: readonly ProjectInflowItem[],
+): number {
+  return (
+    inflowRecoveryItems([...sourceItems]).filter(canRetryInflowDelivery)
+      .length +
+    deliveryItems.filter((item) => item.status === "failed" && item.canRetry)
+      .length
+  );
 }

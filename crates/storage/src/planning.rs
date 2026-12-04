@@ -370,6 +370,7 @@ pub struct Task {
     pub completion_note: Option<String>,
     pub workflow_state: String,
     pub waiting_reason: Option<String>,
+    pub created_at: OffsetDateTime,
     pub version: i64,
 }
 
@@ -436,6 +437,7 @@ pub(crate) struct TaskRow {
     completion_note: Option<String>,
     workflow_state: String,
     waiting_reason: Option<String>,
+    created_at: OffsetDateTime,
     version: i64,
 }
 
@@ -517,6 +519,7 @@ impl TryFrom<TaskRow> for Task {
             completion_note: row.completion_note,
             workflow_state: row.workflow_state,
             waiting_reason: row.waiting_reason,
+            created_at: row.created_at,
             version: row.version,
         })
     }
@@ -1164,7 +1167,7 @@ impl Database {
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9, $10)
             RETURNING id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version",
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version",
         )
         .bind(task.id)
         .bind(task.user_id)
@@ -1234,7 +1237,7 @@ impl Database {
             VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8, $9)
             ON CONFLICT (id) DO NOTHING
             RETURNING id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version",
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version",
         )
         .bind(task.id)
         .bind(task.user_id)
@@ -1262,7 +1265,7 @@ impl Database {
             let existing = sqlx::query_as::<_, TaskRow>(
                 "\
                 SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                    status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                    status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
                 FROM tasks
                 WHERE id = $1 AND user_id = $2 AND status = 'open'",
             )
@@ -1305,7 +1308,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1 AND status = 'open'
             ORDER BY priority DESC, due_at NULLS LAST, created_at ASC, id ASC",
@@ -1328,7 +1331,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1 AND status = 'completed'
             ORDER BY completed_at DESC NULLS LAST, id DESC",
@@ -1357,7 +1360,7 @@ impl Database {
         let row = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1 AND id = $2",
         )
@@ -1384,7 +1387,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1
               AND status = 'open'
@@ -1413,7 +1416,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1
               AND status = 'open'
@@ -1446,7 +1449,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1 AND project_id = $2 AND status = 'open'
             ORDER BY priority DESC, due_at NULLS LAST, created_at ASC, id ASC",
@@ -1478,7 +1481,7 @@ impl Database {
         let rows = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE user_id = $1 AND project_id = $2 AND status IN ('open', 'completed')
             ORDER BY
@@ -1555,7 +1558,7 @@ impl Database {
         }
         let items_sql = concat!(
             "SELECT t.id, t.project_id, t.parent_task_id, t.title, t.notes, t.assignee_name,
-                t.status, t.priority, t.due_at, t.completed_at, t.work_kind, t.completion_note, t.workflow_state, t.waiting_reason, t.version
+                t.status, t.priority, t.due_at, t.completed_at, t.work_kind, t.completion_note, t.workflow_state, t.waiting_reason, t.created_at, t.version
              FROM tasks t
              WHERE t.user_id=$1 AND t.project_id=$2 AND t.status='completed' AND ", project_history_filter!(), "
              ORDER BY t.completed_at DESC NULLS LAST, t.id DESC LIMIT $8 OFFSET $9"
@@ -1695,7 +1698,7 @@ impl Database {
                 END
             WHERE id = $1 AND user_id = $2 AND version = $3
             RETURNING id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version",
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version",
         )
         .bind(update.id)
         .bind(update.user_id)
@@ -1778,7 +1781,7 @@ impl Database {
         let current = sqlx::query_as::<_, TaskRow>(
             "\
             SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
             FROM tasks
             WHERE id = $1 AND user_id = $2
             FOR UPDATE",
@@ -1809,7 +1812,7 @@ impl Database {
             SET status = 'cancelled', completed_at = NULL
             WHERE id = $1 AND user_id = $2 AND version = $3
             RETURNING id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version",
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version",
         )
         .bind(task_id)
         .bind(user_id)
@@ -1935,7 +1938,7 @@ pub(crate) async fn complete_task_with_feedback_in_transaction(
             SET status = 'completed', completed_at = NOW(), completion_note = $4
             WHERE id = $1 AND user_id = $2 AND status = 'open' AND version = $3
             RETURNING id, project_id, parent_task_id, title, notes, assignee_name,
-                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version",
+                status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version",
         )
         .bind(task_id)
         .bind(user_id)
@@ -2380,7 +2383,7 @@ pub(crate) async fn queue_owned_task_webhook_by_id_in_transaction(
     let row = sqlx::query_as::<_, TaskRow>(
         "\
         SELECT id, project_id, parent_task_id, title, notes, assignee_name,
-            status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, version
+            status, priority, due_at, completed_at, work_kind, completion_note, workflow_state, waiting_reason, created_at, version
         FROM tasks
         WHERE id = $1 AND user_id = $2",
     )
@@ -2829,6 +2832,7 @@ mod tests {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             version: 1,
         };
 
@@ -2875,6 +2879,7 @@ mod tests {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             version: 1,
         };
 
@@ -2912,6 +2917,7 @@ mod tests {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             version: 1,
         };
 
@@ -2959,6 +2965,7 @@ mod tests {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at: OffsetDateTime::UNIX_EPOCH,
             version: 1,
         };
 

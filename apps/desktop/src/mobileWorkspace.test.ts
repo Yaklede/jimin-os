@@ -15,19 +15,21 @@ describe("native phone layout", () => {
     expect(styles).toContain(
       "--mobile-nav-height: calc(80px + max(8px, var(--safe-area-bottom)))",
     );
-    expect(styles).toContain(
-      "padding-bottom: calc(var(--mobile-nav-height) + 56px)",
+    expect(styles).toMatch(
+      /\[data-destination\] \{[^}]*grid-template-rows: minmax\(0, 1fr\) auto;[^}]*height: var\(--mobile-viewport-height, 100dvh\)/,
     );
-    expect(styles).toContain(
-      "scroll-padding-bottom: calc(var(--mobile-nav-height) + 56px)",
+    expect(styles).toMatch(
+      /\[data-destination\] \.os-workspace \{[^}]*grid-row: 1;[^}]*overflow-y: auto/,
     );
   });
 
-  it("keeps the fixed navigation opaque and reserves its full height", () => {
+  it("reserves an opaque dock track, not an overlay over the scrollport", () => {
     const navigation = styles.match(
       /\.os-shell:not\(\[data-platform="desktop"\]\) \.os-mobile-nav \{([^}]+)\}/,
     )?.[1];
     expect(navigation).toContain("height: var(--mobile-nav-height)");
+    expect(navigation).toContain("grid-row: 2");
+    expect(navigation).toContain("position: relative");
     expect(navigation).toContain("background: var(--surface)");
     expect(navigation).not.toContain("transparent");
   });
@@ -62,7 +64,8 @@ describe("native phone layout", () => {
     expect(microphone).toContain("width: 64px");
     expect(microphone).toContain("height: 64px");
     expect(microphone).toContain("left: 50%");
-    expect(microphone).toContain("top: -40px");
+    expect(microphone).toMatch(/top: (?:0|[1-9]\d*)px/);
+    expect(microphone).not.toMatch(/top: -/);
     expect(microphone).toContain("grid-row: auto");
     expect(styles).toContain("padding: 24px 8px");
     expect(styles).toMatch(/:nth-child\(4\) \{\s*grid-column: 4/);
@@ -76,7 +79,9 @@ describe("native phone layout", () => {
     )?.[1];
     expect(greeting).toContain("transform: none");
     expect(greeting).toContain("min-height: 0");
-    expect(styles).toMatch(/\.home-greeting h1 \{[^}]*line-height: 28px/);
+    expect(styles).toMatch(
+      /\.os-shell:not\(\[data-platform="desktop"\]\)\s+\.home-greeting\s+:is\(h1,\s*\.home-appearance-heading > h2\)\s*\{[^}]*line-height:\s*28px;/,
+    );
     expect(styles).toContain("clip-path: inset(50%)");
   });
 });

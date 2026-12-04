@@ -28,9 +28,10 @@ function homeProps(): ComponentProps<typeof HomeWorkspace> {
   const done = async () => {};
   const loadTask = async () => task;
   return {
-    scheduledWork: createElement("div", {
-      "data-testid": "scheduled-layout-test",
-    }),
+    scheduledWork: () =>
+      createElement("div", {
+        "data-testid": "scheduled-layout-test",
+      }),
     snapshot: {
       schedule: [],
       tasks: [task],
@@ -105,7 +106,7 @@ function homeProps(): ComponentProps<typeof HomeWorkspace> {
 }
 
 describe("home request-first layout", () => {
-  it("starts with compact filters and counts a shared task once across assignee groups", () => {
+  it("starts in registration order with compact filters and shows shared work only once", () => {
     const props = homeProps();
     props.snapshot!.tasks[0].assigneeName = "김경주, 송천안";
     const markup = renderToStaticMarkup(createElement(HomeWorkspace, props));
@@ -113,13 +114,14 @@ describe("home request-first layout", () => {
       'aria-expanded="false" aria-controls="home-task-filter-controls"',
     );
     expect(markup).toContain('id="home-task-filter-controls" hidden=""');
-    expect(markup.match(/class="home-direct-tasks__shared"/g)).toHaveLength(2);
+    expect(markup).toContain('aria-pressed="true">등록 최신순</button>');
+    expect(markup.match(/class="home-direct-tasks__shared"/g)).toHaveLength(1);
     expect(markup).toContain(
       'id="mobile-task-queue-title">할 일 <small>1개</small>',
     );
   });
   it.each([false, true])(
-    "keeps scheduling and today's shortcut above the queue, then direct tasks (mobile=%s)",
+    "keeps scheduling and today's shortcut above the queue, then the composer and direct tasks (mobile=%s)",
     (mobile) => {
       layout.mobile = mobile;
       const markup = renderToStaticMarkup(
@@ -137,11 +139,12 @@ describe("home request-first layout", () => {
       expect(scheduled).toBeGreaterThan(-1);
       expect(today).toBeGreaterThan(scheduled);
       expect(incoming).toBeGreaterThan(today);
-      expect(tasks).toBeGreaterThan(incoming);
-      expect(assistant).toBeGreaterThan(tasks);
+      // The composer sits right under the requests, before the to-do list.
+      expect(assistant).toBeGreaterThan(incoming);
+      expect(tasks).toBeGreaterThan(assistant);
       expect(markup).toContain('aria-controls="home-today-task-list"');
       expect(markup).not.toContain('class="inflow-recovery"');
-      expect(markup).toContain("반영 실패 2건 확인하기");
+      expect(markup).toContain("반영 실패 2건");
       expect(markup).not.toContain("Chat 반영 확인하기");
       expect(markup).not.toContain("이 알림만 다시 보내기");
       expect(
@@ -189,7 +192,9 @@ describe("home request-first layout", () => {
       )?.[1];
       expect(tab).toContain("완료 보고");
       if (count) {
-        expect(tab).toContain(`class="home-inflow-tabs__count">${count}</span>`);
+        expect(tab).toContain(
+          `class="home-inflow-tabs__count">${count}</span>`,
+        );
       } else {
         expect(tab).not.toContain("home-inflow-tabs__count");
       }

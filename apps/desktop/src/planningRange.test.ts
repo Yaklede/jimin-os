@@ -2,10 +2,37 @@ import { describe, expect, it } from "vitest";
 
 import {
   currentPlanningRange,
+  monthCalendarFocusIndex,
   planningViewRange,
   samePlanningViewRange,
   shiftPlanningViewRange,
 } from "./planningRange";
+
+describe("month calendar focus boundaries", () => {
+  const enabled = Array.from(
+    { length: 35 },
+    (_, index) => index >= 1 && index <= 31,
+  );
+
+  it("hands off when the arrow has no destination in the calendar", () => {
+    expect(monthCalendarFocusIndex(1, "ArrowUp", enabled)).toBeUndefined();
+    expect(monthCalendarFocusIndex(1, "ArrowLeft", enabled)).toBeUndefined();
+    expect(monthCalendarFocusIndex(31, "ArrowDown", enabled)).toBeUndefined();
+    expect(monthCalendarFocusIndex(31, "ArrowRight", enabled)).toBeUndefined();
+  });
+
+  it("stays in the adjacent week even if the matching column is outside the month", () => {
+    expect(monthCalendarFocusIndex(7, "ArrowUp", enabled)).toBe(1);
+    expect(monthCalendarFocusIndex(27, "ArrowDown", enabled)).toBe(31);
+    expect(monthCalendarFocusIndex(15, "ArrowUp", enabled)).toBe(8);
+    expect(monthCalendarFocusIndex(21, "ArrowRight", enabled)).toBe(22);
+  });
+
+  it("keeps Home and End within the enabled days of the current week", () => {
+    expect(monthCalendarFocusIndex(3, "Home", enabled)).toBe(1);
+    expect(monthCalendarFocusIndex(30, "End", enabled)).toBe(31);
+  });
+});
 
 const now = new Date(2026, 6, 14, 12, 0, 0);
 

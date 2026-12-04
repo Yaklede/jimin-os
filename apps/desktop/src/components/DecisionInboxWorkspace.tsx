@@ -18,11 +18,18 @@ import { type RecommendationDecision } from "../api/intelligence";
 import { type ProjectItsmDecisionCandidate } from "../api/itsm";
 import { copy } from "../copy";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
+import { actionableDeliveryFailureCount } from "../deliveryAttention";
+import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 import {
   canRetryInflowDelivery,
   inflowRecoveryItems,
 } from "../inflowDeliveryState";
 import { DeliveryRecoveryPanel } from "./DeliveryRecoveryPanel";
+import { SkeletonBlock, SkeletonGroup } from "./ContentSkeleton";
 import { InflowRecoveryPanel } from "./InflowRecoveryPanel";
 import {
   GmailInflowReview,
@@ -33,6 +40,7 @@ import {
   inflowConversationKey,
   type PromoteInflowInput,
 } from "./ProjectInflowPanel";
+import { Spinner } from "./Spinner";
 
 type DecisionInboxWorkspaceProps = {
   mode?: "page" | "home" | "history";
@@ -140,6 +148,10 @@ export function DecisionInboxWorkspace({
   const deliveryFailureCount =
     recovery?.deliveryItems.filter((item) => item.status === "failed").length ??
     0;
+  const actionableRecoveryCount = actionableDeliveryFailureCount(
+    recovery?.deliveryItems ?? [],
+    recovery?.sourceItems ?? [],
+  );
   const attentionCount =
     pending.length +
     retryable.length +
@@ -199,7 +211,6 @@ export function DecisionInboxWorkspace({
       {mode !== "home" && (
         <header className="page-heading decision-page__heading">
           <div>
-            <span>{copy.decisions.eyebrow}</span>
             <h1>
               {mode === "history"
                 ? copy.home.openDecisionInbox
@@ -217,6 +228,23 @@ export function DecisionInboxWorkspace({
         <p className="inline-alert" role="alert">
           {decisionError ?? error}
         </p>
+      )}
+
+      {mode === "history" && actionableRecoveryCount > 0 && (
+        <WorkspaceNextAction
+          kind="recovery"
+          icon={ShieldAlert}
+          reason={nextActionCopy.recovery(actionableRecoveryCount)}
+          detail={nextActionCopy.recoveryDetail}
+          action={nextActionCopy.openRecovery}
+          onOpen={() => {
+            const section = recoverySection.current;
+            if (!section) return;
+            for (const details of section.querySelectorAll("details"))
+              details.open = true;
+            focusWorkspaceActionTarget(section.querySelector("summary"));
+          }}
+        />
       )}
 
       {mode === "history" && recovery && hasRecovery && (
@@ -388,9 +416,7 @@ function ItsmConfirmationSection({
                 disabled={Boolean(confirmingId)}
                 onClick={() => void onConfirm(candidate)}
               >
-                {confirmingId === candidate.connection.id && (
-                  <span className="button-spinner" aria-hidden="true" />
-                )}
+                {confirmingId === candidate.connection.id && <Spinner />}
                 {copy.decisions.confirmItsm}
               </button>
             </div>
@@ -658,7 +684,7 @@ function DecisionCard({
               void onDecide(recommendation, "approve");
             }}
           >
-            {pending && <span className="button-spinner" aria-hidden="true" />}
+            {pending && <Spinner />}
             {conversationDecision
               ? copy.decisions.openConversation
               : copy.decisions.approve}
@@ -673,7 +699,7 @@ function DecisionCard({
             disabled={interactionLocked}
             onClick={() => void onRetryAnalysis(recommendation)}
           >
-            {pending && <span className="button-spinner" aria-hidden="true" />}
+            {pending && <Spinner />}
             {copy.decisions.retryAnalysis}
           </button>
         </div>
@@ -739,10 +765,14 @@ function formatDecisionTime(value: string): string {
 
 function DecisionInboxSkeleton() {
   return (
-    <div className="decision-page__skeleton" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
+    <SkeletonGroup
+      className="decision-page__skeleton"
+      label={copy.home.loadingShort}
+      visible
+    >
+      <SkeletonBlock className="skeleton--card" />
+      <SkeletonBlock className="skeleton--card" />
+      <SkeletonBlock className="skeleton--card" />
+    </SkeletonGroup>
   );
 }

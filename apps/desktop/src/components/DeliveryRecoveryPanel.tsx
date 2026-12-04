@@ -59,7 +59,10 @@ export function DeliveryRecoveryPanel({
                     : "전송하지 못했어요"}
               </p>
               {item.kind === "itsm" && item.referenceUrl && (
-                <SafeExternalLink href={item.referenceUrl}>
+                <SafeExternalLink
+                  className="external-text-link focus-visible-control"
+                  href={item.referenceUrl}
+                >
                   연결된 ITSM 티켓 보기
                 </SafeExternalLink>
               )}

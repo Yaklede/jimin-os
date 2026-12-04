@@ -1,0 +1,43 @@
+# Jimin OS 요청 우선형 홈: 디자인 스킬 선택
+
+기준일: 2026-12-02 (한국시간). 현재 작업 트리와 설치된 스킬 원문, 외부 스킬의 공개 원문, 제품이 직접 설명한 동작을 대조했다. [앞선 홈 리서치](2026-12-02-assistant-home-design.md)는 비서가 앞서 알려줄 만한 정보를 조사했다. 이 문서는 **이미 선택한 요청 우선형을 어떤 스킬로 설계하고 검수할지**에 답한다. 구현·설치·실사용 테스트는 하지 않았다.
+
+## 추천 순서
+
+**`impeccable`의 Operate → 필요할 때만 `mattpocock-skills:prototype` → 기존 컴포넌트로 구현하고 OpenDock으로 검수.** 제품 판단의 기준은 원문을 읽는 수고를 실제로 줄이는지다. 홈이 열린 뒤 새 요청을 확인하고, 비서가 준비한 담당자·우선순위·마감의 근거를 보고, 필요한 값을 수정한 뒤 직접 등록하고, 실제 처리 결과를 확인할 수 있어야 한다. 탭 전환이나 시각 효과만으로는 이 흐름이 생기지 않는다. [Google PAIR — 사용자 문제와 AI의 역할](https://pair.withgoogle.com/guidebook-v2/chapter/user-needs/), [Linear — Triage Intelligence](https://linear.app/docs/triage-intelligence).
+
+| 우선 | 스킬과 근거 | 이 홈에서 할 일 / 하지 않을 일 |
+| --- | --- | --- |
+| 1 · 주 설계 | [Impeccable — 스킬 원문](https://github.com/pbakaus/impeccable/blob/main/skill/SKILL.src.md), [Operate 지침](https://github.com/pbakaus/impeccable/blob/main/skill/reference/operate.md). 설치본 `4.10.0`도 업무 화면에 탐색성·일관성·익숙한 조작을 우선한다. | `shape`로 첫 시선과 다음 행동을 요청 목록에 고정한다. `distill`로 오늘 할 일·일정·정기 업무의 상시 노출을 걷고 같은 영역을 전환한다. `harden`과 `audit`로 빈 상태·오류·반응형·접근성을 검사한다. 범위는 기존 화면의 정리이므로 팔레트 재설계, 새 디자인 시스템, `animate`·`delight`는 필요 없다. |
+| 2 · 조건부 실험 | [Matt Pocock — prototype 원문](https://github.com/mattpocock/skills/blob/main/skills/engineering/prototype/SKILL.md). 로직 분기는 메모리 기반의 버려도 되는 실험으로 상태를 확인한다. | 질문 하나만 남긴다. **“요청을 읽고 담당자·마감 제안을 수정하는 중 일정으로 갔다가 돌아와도, 어디서 이어갈지 알 수 있는가?”** 기존 [홈 미리보기 데이터](../../apps/desktop/src/design-preview-home-flow.ts)로 답을 낼 수 있으면 새 프로토타입은 생략한다. 부족하면 실제 서비스에 쓰기 없이 작은 상태 실험으로만 판단한다. 이미 선택한 홈 콘셉트를 다시 투표하거나 여러 테마를 만들지 않는다. |
+| 3 · 구현과 검수 | 저장소의 [OpenDock 인터랙션](../../.agents/skills/opendock-interactive-ui-ultrawork/SKILL.md), [디자인](../../.agents/skills/opendock-design-ultrawork/SKILL.md), [UX Writing](../../.agents/skills/opendock-ux-writing-ultrawork/SKILL.md). | 인터랙션은 전환·상세 열기·수정·등록·복구의 초점/상태를, 디자인은 기존 팔레트·토큰·레이아웃·렌더를, 문구는 [WRITING.md](../../WRITING.md)·[TERMS.md](../../TERMS.md)에 맞춘 상태/행동의 차이를 맡는다. 실제 구현 때만 변경 대상으로 실행 기록과 검수 증거를 남긴다. 스크린샷이 깔끔하다고 상호작용 검증을 생략하지 않는다. |
+| 보조 · 필요시 | [Interface Design — 스킬 원문](https://github.com/Dammyjay93/interface-design/blob/main/.claude/skills/interface-design/SKILL.md). 한 화면 한 초점, 타이포/밀도, 기존 컨트롤 재사용을 강조한다. | 요청 행의 제목·다음 행동·메타데이터를 구별하고, 상세에서만 제안과 근거가 연결되는지 검수하는 데 쓴다. `impeccable`과 설계 전 과정을 중복 수행할 이유는 없다. 프로젝트의 [DESIGN.md](../../DESIGN.md)·[STYLESEED.md](../../STYLESEED.md)와 경쟁하는 토큰 파일도 만들지 않는다. |
+| 보조 · 필요시 | [UI Radar — 스킬 원문](https://github.com/uizze/uizze/blob/main/skills/ui-radar/SKILL.md). 해결할 질문 하나에 화면 0~3개를 실제로 확인하는 레퍼런스 도구다. | “수정 전 근거를 목록의 어느 깊이에서 보여줄까?”가 안 풀릴 때 웹 업무함의 목록→상세 흐름을 찾는다. 먼저 [Linear Triage](https://linear.app/docs/triage)와 기존 화면을 비교하고 답이 충분하면 검색하지 않는다. 다른 제품의 스크린샷·색·문구는 복제하지 않는다. |
+| 제외 · 현재 범위 | [Libraries.dev — 스킬 원문](https://github.com/Jakubantalik/Libraries.dev/blob/main/skills/libraries-dev/SKILL.md). 대기·음성·전환 등 효과에 특화돼 있다. | 장식용 오브, 빔, 아바타나 확인→결과 애니메이션을 도입하지 않는다. 실제로 오래 걸리는 작업에서 사용자가 진행 여부를 못 알아보는 문제가 관찰되더라도, 먼저 기존 텍스트 상태와 스켈레톤으로 해결되는지 확인한다. |
+
+실제 UI 작업 전 [DESIGN.md](../../DESIGN.md)의 `2026-11-20` 홈 규칙과 [STYLESEED.md](../../STYLESEED.md)를 새 합의에 맞춰 확인할 부분이 있다. 기존 계약은 미확인 요청이 기본이라는 데 이미 부합하지만 오늘 일감을 아래에도 배치하며, StyleSeed 초반에는 별도 브리핑·일정·일감 패널이 남아 있다. 후속 구현에서는 **미확인 요청 기본 + 같은 영역에서 전환**이라는 새 배치 합의를 반영하고, 현재 팔레트 선택·일관된 반경·Lucide·모션 및 [기존 키보드 입력](../../apps/desktop/src/keyboardShortcuts.ts)은 유지한다. 새 팔레트를 합의할 필요는 없다. Design/Interaction/Writing의 대상 기록과 검수는 [HARNESS.md](../../HARNESS.md)에 따른다.
+
+## 외부에서 찾은 스킬: 지금은 추가 설치 불필요
+
+| 공개 원문 | 확인한 기능 | 판단 |
+| --- | --- | --- |
+| [Owl Listener `mixed-initiative-flow`](https://github.com/Owl-Listener/ai-design-skills/blob/main/skills/model-interaction-design/mixed-initiative-flow/SKILL.md) | 단계별로 누가 주도하는지, 어떤 조건에 제어권을 넘기는지, 어느 수준까지 자동화할지 명시한다. AI가 제안하고 사람이 수정하는 것을 공동 작업으로 분류한다. | **외부 참고 1순위.** `비서가 요약·제안 → 사람이 원문을 보고 수정·등록 → 시스템이 확인된 결과를 반환`의 경계를 인터랙션 설계에 적는다. 상태 모델의 기준은 실제 API이고, 스킬 자체가 권한이나 실행을 보증하지는 않는다. |
+| [Anthropic `frontend-design`](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | 브리프에 맞춘 색·타입·레이아웃, 반복 SaaS 카드/장식 회피, 반응형·초점·동작 줄이기와 렌더 자체 검수. 이미 정해진 스타일을 우선한다. | 좋은 시각 참고지만 `impeccable` Operate·OpenDock 디자인과 겹친다. 원문 근거·제안의 권한·처리 결과를 검증하는 스킬은 아니다. |
+| [Vercel `web-design-guidelines` 1.1.0](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md), [고정된 검사 규칙](https://github.com/vercel-labs/web-interface-guidelines/blob/434b7f91364665f2f733b310ec54809bf8f37937/command.md) | 명시된 파일을 검사해 `file:line`으로 결과를 내는 감사 도구. 현재 버전은 번들에 고정한 규칙으로 시맨틱 요소·초점·비동기 알림·폼·모션 등을 확인한다. | 추가 독립 감사가 필요할 때 체크리스트만 참고할 수 있다. 디자인 선택이나 실제 승인·등록·전달 동작, 기존 캘린더/일괄 처리의 회귀는 보증하지 않는다. |
+| [Bencium `Agentic UX Design — Relationship-Centric Interfaces`](https://github.com/bencium/bencium-marketplace/blob/main/relationship-design/skills/relationship-design/SKILL.md) | 여러 세션에 걸친 사용자 기억·학습·자율성의 변화를 다룬다. | 요청 우선형 한 화면보다 범위가 넓다. 감정 추정·선호 학습·자동 실행 확대나 판단 과정 노출을 이 개편에 포함하지 않는다. 기억·위임 자체를 설계할 때만 다시 검토한다. |
+
+확인 시점 [skills.sh 집계](https://www.skills.sh/owl-listener/ai-design-skills)에서 `mixed-initiative-flow`는 약 330회 설치였다. GitHub의 [Anthropic 전체 스킬 저장소](https://github.com/anthropics/skills) 약 20.3만 스타와 [Vercel 전체 스킬 저장소](https://github.com/vercel-labs/agent-skills) 약 3.53만 스타는 저장소 단위 지표라 개별 설치와 비교할 수 없다. 이 홈에 맞는 근거는 인기도보다는 자동화와 직접 조작을 결합하는 접근 자체다. [Horvitz, CHI ’99](https://doi.org/10.1145/302979.303030).
+
+## ‘AI 비서’ 역할을 실제 화면에 적용하는 기준
+
+- **무엇을 지금 보여줄지.** 일상 요청은 받은 목록에 두고, 원문에 **운영 영향**과 **즉시 조치 필요성**이 모두 입증된 미확인 버그만 위에 한 건 예외로 표시한다. 이미 본 건, 등록된 건, 분석이 현재 원문과 일치하지 않는 건, 단순히 ‘긴급’이라고 쓰인 건은 끌어올리지 않는다. 첫 행동은 기존 검토 화면 열기다. 이는 [HAX의 문맥에 따른 개입](https://www.microsoft.com/en-us/haxtoolkit/guideline/time-services-based-on-context/)을 이 홈에 적용한 판단이다. 현재 작업 트리에도 [긴급 버그 선택 함수](../../apps/desktop/src/homeWorkBrief.ts)와 [현재 원문에 대한 등록 가능 조건](../../apps/desktop/src/api/googleChat.ts#L411)이 있다.
+- **무엇을 대신 준비할지.** 요약은 무엇을 해 달라는지 한두 줄, 상세는 제안한 담당자·우선순위·마감 옆에 인용과 열 수 있는 원문 링크를 둔다. 제안과 원문에 명시된 사실을 구분하고, 근거가 부족하면 빈 제안 또는 직접 입력으로 둔다. 날짜만 있으면 시간까지 만들어내지 않는다. 사용자는 여기서 값을 수정하거나 기존 보류/닫기 경로를 쓸 수 있다. [분석의 인용·마감 검증](../../apps/agent/src/inflow_analysis.rs#L463), [Linear Triage Intelligence의 제안과 수락/거절](https://linear.app/docs/triage-intelligence), [HAX 설명](https://www.microsoft.com/en-us/haxtoolkit/guideline/make-clear-why-the-system-did-what-it-did/), [HAX 수정](https://www.microsoft.com/en-us/haxtoolkit/guideline/support-efficient-correction/).
+- **무엇을 실제로 처리했는지.** `검토 열기`, `등록하기`, 외부 발송 등 각 동작이 바꾸는 대상을 구분한다. 열기/전환/원문 보기만으로 등록·발송하지 않는다. 접수 뒤에는 앱 저장과 채널별 대기·전달/반영·실패를 [현재 결과 모델](../../apps/desktop/src/api/assignmentReceipt.ts)에 맞춰 한 처리 결과에서 구분한다. 성공 확인이 오기 전에 완료를 표시하거나 전체 재시도로 성공한 변경까지 반복하지 않는다. [처리 결과 컴포넌트](../../apps/desktop/src/components/AssignmentReceipt.tsx), [HAX 행동의 결과](https://www.microsoft.com/en-us/haxtoolkit/guideline/convey-the-consequences-of-user-actions/).
+
+## 구현 전에 합의할 검증 체크리스트
+
+- [ ] **한 영역, 첫 행동 하나.** 처음 열린 홈은 미확인 요청을 보여준다. `오늘 할 일`·`일정`·`정기 업무`를 선택하면 같은 주 영역이 교체된다. 비서 입력은 기존 단축키/보조 경로로 남긴다. 일정과 달력, 받은 날짜 보기, 일괄 선택·확인, 기존 상세 및 오류/처리 기록은 제거하지 않는다. 임의 KPI, 장식 카드나 중복 승인 목록을 추가하지 않는다. [현재 홈 구성](../../apps/desktop/src/components/HomeWorkspace.tsx#L344), [기존 일괄 확인](../../apps/desktop/src/components/HomeInflowReview.tsx#L800).
+- [ ] **빈 상태와 예외.** 평소 요청과 확인된 운영 장애, ‘긴급’만 쓰인 요청, 처리 완료·재분석 필요 요청을 각각 넣는다. 확인된 미처리 운영 장애만 상단에 한 건 노출되고 관련 원문까지 이어진다. 데이터 0건, 초기 로딩, 갱신 실패로 지난 값이 남은 상태, 분석 실패를 같은 ‘요청 없음’으로 보여주지 않는다. [긴급 선택 코드](../../apps/desktop/src/homeWorkBrief.ts), [Google PAIR — 오류·복구](https://pair.withgoogle.com/guidebook-v2/chapter/errors-failing/).
+- [ ] **원문→검토→수정→결과.** 준비 완료 요청을 열어 담당자와 마감을 수정하고 등록한다. 등록 전 원문과 두 값의 실제 반영 대상을 확인할 수 있고, 등록 뒤에는 해당 일감을 다시 열 수 있다. 근거 없음/날짜만 있는 경우, 승인 직전 원문 변경, 등록 성공+채널 하나 실패를 각각 재현한다. 초안이 바뀌거나 중복 실행되지 않으며 실패한 단계만 복구할 수 있다. [등록 가능 상태](../../apps/desktop/src/api/googleChat.ts#L411), [처리 결과 상태](../../apps/desktop/src/api/assignmentReceipt.ts).
+- [ ] **서로 다른 입력에서도 같은 흐름.** 탭 패턴을 선택했다면 좌우 키로 탭 사이 초점을 이동하고, 느린 패널은 Enter/Space로 여는 수동 활성화를 사용한다. 마우스·터치와 동일한 액션에 도달하고, 상세를 닫으면 요청 행(사라졌다면 목록의 안전한 위치)으로 돌아온다. 현재 탭의 편집·선택 상태를 뒤로가기나 다른 탭 왕복으로 뜻하지 않게 잃지 않는다. 기존 전역 캘린더·정기 업무·비서 단축키가 폼/오버레이 입력과 충돌하지 않는다. [W3C Tabs Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), [현재 단축키](../../apps/desktop/src/keyboardShortcuts.ts), [작업 영역 키보드 처리](../../apps/desktop/src/workspaceKeyboard.ts).
+- [ ] **실제 렌더와 회귀 증거.** 데스크톱 및 360px, 라이트/다크 및 기존 강조색 선택, 모션 줄이기에서 테스트한다. 긴 한국어 제목·44px 터치 영역·보이는 초점·가로 넘침·상태 알림·중복 등록 방지를 확인한다. 기존 홈/일괄/키보드/결과 테스트에 단일 패널과 상태 전환을 추가하고, 실제 브라우저에서 캘린더 날짜 열기와 등록·재시도까지 확인한다. [디자인 계약과 접근성](../../STYLESEED.md), [홈 레이아웃 테스트](../../apps/desktop/src/components/HomeWorkspaceLayout.test.ts), [처리 결과 테스트](../../apps/desktop/src/components/AssignmentReceipt.test.ts), [검수 기준](../../HARNESS.md).

@@ -16,6 +16,8 @@ use uuid::Uuid;
 
 const WORKER: &str = "canonical-contract";
 const SPACE: &str = "spaces/developers";
+#[path = "support/deadline_followup_cases.rs"]
+mod deadline_followup_cases;
 async fn task(db: &Database, owner: Uuid, project: Uuid, title: &str) -> Task {
     db.create_task(&NewTask {
         id: Uuid::now_v7(),
@@ -122,6 +124,7 @@ async fn canonical_completion_destination_and_idempotency_contract() {
         .await
         .unwrap()
         .unwrap();
+    deadline_followup_cases::check(&db, &pool, owner, project, workspace).await;
     let unrelated = task(&db, owner, project, "다른 일감").await;
     let assigned = find(
         &db.claim_webhook_deliveries(WORKER, 50).await.unwrap(),

@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 postgres_image="$(sed -n 's/^POSTGRES_IMAGE=//p' "${REPO_ROOT}/deploy/versions.env")"
 container_name="jimin-os-postgres-tests-$$"
 database_user="jimin_test"
-database_password="jimin_test_fixture"
+database_password="$(openssl rand -hex 24)"
 test_names=()
 
 cleanup() {
@@ -36,10 +36,10 @@ if [[ ${#test_names[@]} -eq 0 ]]; then
   exit 1
 fi
 
-docker run --detach --rm \
+POSTGRES_PASSWORD="${database_password}" docker run --detach --rm \
   --name "${container_name}" \
   --env "POSTGRES_USER=${database_user}" \
-  --env "POSTGRES_PASSWORD=${database_password}" \
+  --env POSTGRES_PASSWORD \
   --env POSTGRES_DB=postgres \
   --publish 127.0.0.1::5432 \
   "${postgres_image}" >/dev/null
@@ -60,11 +60,21 @@ for index in "${!test_names[@]}"; do
   test_name="${test_names[${index}]}"
   database_name="jimin_test_$((index + 1))"
   test_database_url="postgres://${database_user}"
-  test_database_url+=":${database_password}@127.0.0.1:${mapped_port}/${database_name}"
+  test_database_url+="@127.0.0.1:${mapped_port}/${database_name}"
   docker exec "${container_name}" createdb -U "${database_user}" "${database_name}"
   printf '[%s/%s] %s\n' "$((index + 1))" "${#test_names[@]}" "${test_name}"
-  JIMIN_TEST_DATABASE_URL="${test_database_url}" \
+  PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${test_database_url}" \
     cargo test -p jimin-storage --test postgres "${test_name}" -- --exact --test-threads=1
 done
 
 printf 'PostgreSQL integration tests passed: %s isolated scenarios.\n' "${#test_names[@]}"
+
+# These suites need a real database and deliberately never use a configured
+# production model or chat destination. Keep them in the normal PostgreSQL gate.
+database_name="jimin_test_assistant_evidence"
+docker exec "${container_name}" createdb -U "${database_user}" "${database_name}"
+evidence_database_url="${test_database_url%/*}/${database_name}"
+PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${evidence_database_url}" \
+  cargo test --locked -p jimin-storage --test assistant_work_evidence -- --ignored --test-threads=1
+PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${evidence_database_url}" \
+  cargo test --locked -p jimin-agent chat_reports_full_history -- --ignored --test-threads=1

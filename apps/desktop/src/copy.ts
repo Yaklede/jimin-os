@@ -91,6 +91,7 @@ export const copy = {
   },
   navigation: {
     label: "Jimin OS 탐색",
+    skipToContent: "본문으로 건너뛰기",
     home: "나의 하루",
     mobileHome: "홈",
     more: "더보기",
@@ -112,6 +113,7 @@ export const copy = {
     inboxMore: (count: number) => `나머지 ${count}건 보기`,
     inboxLess: "간단히 보기",
     commandPlaceholder: "무엇이든 물어보거나 시켜보세요",
+    compactCommand: "질문",
     commandTitle: "바로 시키기",
     commandDescription:
       "일정 확인부터 일 추가까지 말하듯 적으면 바로 처리해요.",
@@ -150,7 +152,7 @@ export const copy = {
     resultSectionsLabel: "결과 항목",
     resultDetailsLabel: "선택한 내용",
     resultCount: (count: number) => `${count}개`,
-    resultOpening: "화면을 여는 중이에요",
+    resultOpening: "화면을 열고 있어요",
     resultOpenFailed: "화면을 열지 못했어요. 아래 버튼을 다시 눌러 주세요.",
     resultEditFailed: "수정 화면을 열지 못했어요. 다시 열어 주세요.",
     resultTaskComplete: "완료",
@@ -159,7 +161,7 @@ export const copy = {
     resultTaskRestore: "다시 할 일로 열기",
     resultTaskRestoring: "다시 여는 중",
     resultTaskRestoreFailed: "다시 열지 못했어요. 새로고침 후 시도해 주세요.",
-    resultTaskDetailsLoading: "상세 내용을 불러오는 중이에요",
+    resultTaskDetailsLoading: "상세 내용을 불러오고 있어요",
     resultTaskDetailsFailed: "불러오지 못했어요. 잠시 후 다시 선택해 주세요.",
     resultTaskNotesLabel: "처리할 내용",
     resultTasksHandled: "이 결과의 할 일을 모두 처리했어요.",
@@ -220,7 +222,7 @@ export const copy = {
     askAssistant: "지민에게 말하기",
     connectAssistant: "ChatGPT 연결하기",
     loadingBriefing: "오늘 정보를 불러오고 있어요",
-    loadingDescription: "일정과 할 일을 확인하는 중이에요.",
+    loadingDescription: "일정과 할 일을 확인하고 있어요.",
     briefingWithNext: (title: string) => `다음은 ${title} 일정이에요`,
     briefingWithSchedule: (count: number) => `오늘 일정이 ${count}개 있어요`,
     briefingEmpty: "오늘은 비어 있는 시간부터 시작해 볼까요?",
@@ -245,7 +247,7 @@ export const copy = {
     nextActionSchedule: (title: string) => `${title} 준비를 같이 시작할까요?`,
     nextActionEmpty: "비어 있는 시간을 어떻게 쓸지 비서와 정해 보세요.",
     openAssistant: "비서 열기",
-    loadingShort: "불러오는 중",
+    loadingShort: "불러오고 있어요",
     deadlineTitle: "기한 확인",
     deadlineCount: (count: number) => `${count}개를 먼저 확인해 주세요`,
     showRemainingDeadlines: (count: number) => `나머지 ${count}개 보기`,
@@ -319,8 +321,7 @@ export const copy = {
     title: "새로 확인할 메일",
     description:
       "개인 메일과 회사 메일을 나눠 읽고, 해야 할 내용만 먼저 정리했어요.",
-    initialScope:
-      "새 요청과 기존 할 일에 이어진 답장을 최근 순서대로 보여줘요.",
+    initialScope: "새 요청과 기존 일감에 이어진 답장을 최근 순서대로 보여줘요.",
     count: (count: number) => `${count}개`,
     queueTitle: "확인할 메일",
     selectedTitle: "비서가 정리한 내용",
@@ -336,7 +337,7 @@ export const copy = {
     openOriginal: "Gmail에서 원문 보기",
     bodyUnavailable: "본문을 불러오지 못했어요. Gmail 원문을 확인해 주세요.",
     references: "관련 링크",
-    suggestedTitle: "제안한 할 일",
+    suggestedTitle: "제안한 일감",
     suggestedNotes: "정리한 내용",
     suggestedDueAt: "예상 기한",
     assignee: "담당자",
@@ -344,19 +345,19 @@ export const copy = {
     priority: "우선순위",
     noDueAt: "기한을 정하지 않음",
     dueAtHint: "비워 두면 기한 없이 정리해요.",
-    promote: "할 일로 정리",
+    promote: "일감으로 정리",
     promoting: "정리하는 중",
     dismiss: "이번에는 제외",
     defer: "나중에 보기",
     deferAt: "다시 볼 시간",
     deferHint: "선택한 시간이 되면 홈에 다시 보여드려요.",
     deferredReturned: (when: string) => `${when}에 다시 보기로 한 메일이에요.`,
-    linkedTaskReplyTitle: "기존 할 일에 새 답장이 왔어요",
+    linkedTaskReplyTitle: "기존 일감에 새 답장이 왔어요",
     linkedTaskReplyDescription:
-      "새 내용을 확인한 뒤 연결된 할 일에서 진행 상황을 이어서 정리해 주세요.",
-    openLinkedTask: "연결된 할 일 보기",
+      "새 내용을 확인한 뒤 연결된 일감에서 진행 상황을 이어서 정리해 주세요.",
+    openLinkedTask: "연결된 일감 보기",
     linkedTaskProblem:
-      "연결된 할 일을 열지 못했어요. 프로젝트에서 다시 확인해 주세요.",
+      "연결된 일감을 열지 못했어요. 프로젝트에서 다시 확인해 주세요.",
     invalidDeferAt: "지금부터 1년 안의 시간을 선택해 주세요.",
     loading: "새 메일을 확인하고 있어요.",
     loadingMore: "이전 메일을 불러오는 중",
@@ -462,7 +463,7 @@ export const copy = {
     openList: "다른 회의 보기",
     collapseList: "회의 목록 닫기",
     count: (count: number) => `${count}개`,
-    loading: "회의 기록을 불러오는 중이에요.",
+    loading: "회의 기록을 불러오고 있어요.",
     loadFailed: "회의 기록을 불러오지 못했어요. 다시 확인해 주세요.",
     detailFailed: "회의 내용을 불러오지 못했어요. 다시 선택해 주세요.",
     createFailed: "회의 분석을 시작하지 못했어요. 다시 눌러 주세요.",
@@ -623,7 +624,7 @@ export const copy = {
     reanalyzeTranscript: "다듬은 내용으로 다시 정리",
     reanalyzingTranscript: "다듬은 내용을 정리하는 중",
     transcriptSavePending: "곧 자동으로 저장해요.",
-    transcriptSaving: "수정 내용을 저장하는 중이에요.",
+    transcriptSaving: "수정 내용을 저장하고 있어요.",
     transcriptSaved: "수정 내용을 저장했어요.",
     transcriptInvalid: "빈 발언이나 너무 긴 내용을 확인해 주세요.",
     transcriptConflict:
@@ -631,7 +632,7 @@ export const copy = {
     reloadTranscript: "최신 내용 불러오기",
     transcriptReloadConfirm:
       "현재 수정 내용 대신 최신 회의록을 불러올까요? 아직 저장하지 못한 내용은 사라져요.",
-    transcriptReloading: "최신 회의록을 불러오는 중이에요.",
+    transcriptReloading: "최신 회의록을 불러오고 있어요.",
     transcriptSaveRetryCopy:
       "수정 내용을 저장하지 못했어요. 연결을 확인한 뒤 다시 저장해 주세요.",
     transcriptReanalyzeRetryCopy:
@@ -666,8 +667,8 @@ export const copy = {
     priorityOptions: {
       low: "낮음",
       normal: "보통",
-      high: "높음",
-      urgent: "긴급",
+      high: "중요",
+      urgent: "가장 먼저",
     },
     dueAtLabel: "마감",
     startsAtLabel: "시작",
@@ -687,7 +688,7 @@ export const copy = {
   },
   summary: {
     checkingTitle: "서버 상태를 확인하고 있어요",
-    checkingBody: "현재 연결 상태를 불러오는 중이에요.",
+    checkingBody: "현재 연결 상태를 불러오고 있어요.",
     readyTitle: "서버에 연결됐어요",
     readyBody: "개인 서버의 데이터를 사용할 준비가 됐어요.",
     attentionTitle: "서버 준비가 더 필요해요",
@@ -764,6 +765,9 @@ export const copy = {
   tasks: {
     title: "열린 할 일",
     description: "완료하지 않은 일을 우선순위대로 보여줘요.",
+    // Tasks without a deadline show on every day, so the day's count says how many are actually due.
+    dayBreakdown: (due: number, undated: number) =>
+      `이날 마감 ${due}개 · 기한 없는 할 일 ${undated}개`,
     empty: "열린 할 일이 없어요. 다음에 할 일을 추가해 보세요.",
     completedTitle: "완료한 일",
     completedCollapsed: "완료 기록",
@@ -893,6 +897,7 @@ export const copy = {
     chatgptAwaiting: "ChatGPT에서 연결을 마쳐 주세요",
     chatgptFailed: "연결을 다시 확인해 주세요",
     calendarTitle: "Google Calendar",
+    connectionRetry: "다시 확인하기",
     calendarLoading: "연결 상태를 확인하고 있어요.",
     calendarNotConnected:
       "연결하면 Google Calendar 일정을 함께 확인할 수 있어요.",

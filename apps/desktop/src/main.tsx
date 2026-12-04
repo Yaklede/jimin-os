@@ -6,6 +6,7 @@ import { initializeAppearance } from "./appearance-preferences";
 import "./styles.css";
 import "./mobileWorkspace.css";
 import "./components/workDialog.css";
+import "./classicPolish.css";
 
 const root = document.getElementById("root");
 
@@ -23,22 +24,38 @@ const designPreview =
     new URLSearchParams(location.search).get("preview") === "1");
 initializeAppearance(designPreview);
 
-if (designPreview) {
-  const { installDesignPreview } = await import("./design-preview");
-  installDesignPreview();
-  if (import.meta.env.VITE_DESIGN_PREVIEW === "1") {
-    const { saveDeviceSession } = await import("./device-session");
-    await saveDeviceSession({
-      tokens: {
-        accessToken: "design-preview",
-        refreshToken: "design-preview",
-      },
-    });
-  }
+if (
+  (import.meta.env.DEV || designPreview) &&
+  new URLSearchParams(location.search).get("look") === "os"
+) {
+  await import("./workspace-look.css");
+  document.documentElement.dataset.workspaceLook = "os";
 }
 
+if (designPreview) {
+  const { installDesignPreview } = await import("./design-preview");
+  const projectParity =
+    import.meta.env.DEV &&
+    new URLSearchParams(location.search).get("review") === "project-parity";
+  const snapshot = projectParity
+    ? await fetch("/__project-parity-snapshot", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : undefined))
+        .catch(() => undefined)
+    : undefined;
+  installDesignPreview(snapshot);
+}
+
+const previewHome = designPreview
+  ? new URLSearchParams(location.search).get("preview-home")
+  : null;
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App
+      previewHomeAppearance={
+        previewHome === "assistant" || previewHome === "classic"
+          ? previewHome
+          : undefined
+      }
+    />
   </StrictMode>,
 );

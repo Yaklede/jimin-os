@@ -48,6 +48,44 @@ function inflow(
 }
 
 describe("home inflow review", () => {
+  it("distinguishes work the assistant is doing from plans and issues that need a decision", () => {
+    const markup = renderReview([
+      inflow("ready", {
+        suggestedAssigneeName: "후보 목록에 없는 담당자",
+        assigneeOptions: ["김경주"],
+      }),
+      inflow("reading", {
+        analysisStatus: "running",
+        analysisClassification: null,
+      }),
+      inflow("queued", {
+        analysisStatus: "queued",
+        analysisClassification: null,
+      }),
+      inflow("stale", { sourceRevision: 2 }),
+      inflow("failed", { analysisStatus: "failed" }),
+      inflow("follow-up", { promotedTaskId: "registered" }),
+      inflow("seen", { reviewed: true }),
+    ]);
+    for (const [kind, count] of Object.entries({
+      review: 1,
+      working: 1,
+      queued: 1,
+      attention: 2,
+    }) as Array<[keyof typeof copy.projects.inflowHomeWorkCounts, number]>) {
+      expect(markup).toContain(
+        `data-work-count="${kind}">${copy.projects.inflowHomeWorkCounts[kind](count)}`,
+      );
+    }
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.review);
+    expect(markup).toContain(copy.projects.inflowHomePlanMissing.both);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.working);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.queued);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.stale);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.failed);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.followUp);
+  });
+
   it("shows requests newest first regardless of priority, with full received timestamps", () => {
     const oldest = new Date(2026, 10, 25, 11, 20).toISOString();
     const morning = new Date(2026, 10, 27, 9, 15).toISOString();
@@ -166,7 +204,7 @@ describe("home inflow review", () => {
     ]);
     expect(markup).toContain(copy.projects.inflowNewTitle);
     expect(markup).toContain(copy.projects.inflowExistingTitle);
-    expect(markup).toContain(copy.projects.inflowExistingRowBadge);
+    expect(markup).toContain(copy.projects.inflowHomeWorkCue.followUp);
     expect(markup).not.toContain(copy.projects.inflowReviewedTitle);
     expect(markup).not.toContain("업무 read");
     expect(markup).toContain('id="home-inflow-queue-title-new"');
@@ -179,6 +217,14 @@ describe("home inflow review", () => {
     expect(markup).toContain('aria-controls="home-inflow-panel-existing"');
     expect(markup).toMatch(/id="home-inflow-tab-new"[^>]*aria-selected="true"/);
     expect(markup).toMatch(/id="home-inflow-panel-existing"[^>]*hidden=""/);
+  });
+
+  it("leaves request panels out of the Tab order while keeping an empty message reachable", () => {
+    const markup = renderReview([inflow("new")]);
+    const panelTags = markup.match(/<div[^>]*role="tabpanel"[^>]*>/g) ?? [];
+    expect(panelTags.length).toBeGreaterThan(0);
+    expect(panelTags.every((tag) => !tag.includes("tabindex="))).toBe(true);
+    expect(markup).toContain('class="home-inflow-tabs__empty" tabindex="0"');
   });
 
   it("opens existing updates when there are no new requests", () => {

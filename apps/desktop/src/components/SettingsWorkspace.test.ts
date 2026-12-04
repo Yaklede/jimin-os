@@ -156,7 +156,8 @@ describe("Gmail settings presentation", () => {
       ],
     });
 
-    expect(loadFailure).toContain("확인 필요");
+    // A failed load offers the retry by name, not a status pill.
+    expect(loadFailure).toContain("다시 확인하기");
     expect(loadFailure).toContain("settings-connection-refresh");
     expect(loadFailure).not.toContain("계정 다시 확인하기");
     expect(reconnect).toContain("다시 연결하기");
@@ -314,7 +315,9 @@ describe("runtime model catalog presentation", () => {
 
       expect(markup).toContain('value="gpt-6.2-sol"');
       expect(markup).toContain('value="gpt-6.2-astra"');
-      expect(markup).toContain(`<option value="${selectedModelId}" selected="">`);
+      expect(markup).toContain(
+        `<option value="${selectedModelId}" selected="">`,
+      );
       expect(markup).toContain('<option value="max" selected="">');
     },
   );

@@ -29,6 +29,7 @@ import {
 import { copy } from "../copy";
 import { LinkifiedText } from "./ExternalTextLink";
 import { TaskSelectionControl } from "./TaskSelectionControl";
+import { Spinner } from "./Spinner";
 
 const assigneeAvatars: Record<string, string> = {
   김경주: "/images/assignee-kim-gyeongju.png",
@@ -345,7 +346,6 @@ export function AssistantInteractiveCanvas({
     >
       <header className="assistant-canvas__header">
         <div>
-          <p>{copy.home.resultEyebrow}</p>
           <h3 id="assistant-canvas-title">{presentation.title}</h3>
         </div>
       </header>
@@ -750,7 +750,7 @@ function ItemDetail({
           )}
           {taskDetailLoading && (
             <span className="assistant-canvas__detail-loading" role="status">
-              <span className="button-spinner" aria-hidden="true" />
+              <Spinner />
               {copy.home.resultTaskDetailsLoading}
             </span>
           )}
@@ -796,7 +796,7 @@ function ItemDetail({
             >
               {completing ? (
                 <>
-                  <span className="button-spinner" aria-hidden="true" />
+                  <Spinner />
                   {copy.home.resultTaskCompleting}
                 </>
               ) : (
@@ -813,7 +813,7 @@ function ItemDetail({
             >
               {restoring ? (
                 <>
-                  <span className="button-spinner" aria-hidden="true" />
+                  <Spinner />
                   {copy.home.resultTaskRestoring}
                 </>
               ) : (
@@ -922,7 +922,7 @@ function DestinationActionContent({
 }) {
   return opening ? (
     <>
-      <span className="button-spinner" aria-hidden="true" />
+      <Spinner />
       {copy.home.resultOpening}
     </>
   ) : (

@@ -1,4 +1,4 @@
-import { ImagePlus, LoaderCircle, RotateCcw } from "lucide-react";
+import { ImagePlus, RotateCcw } from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { copy } from "../copy";
 import {
@@ -10,6 +10,7 @@ import {
   useRepresentativeImage,
 } from "../representative-image";
 import { RepresentativeImage } from "./RepresentativeImage";
+import { Spinner } from "./Spinner";
 
 export function RepresentativeImageControl() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -86,11 +87,7 @@ export function RepresentativeImageControl() {
             disabled={busy}
             onClick={() => inputRef.current?.click()}
           >
-            {busy ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
-            ) : (
-              <ImagePlus aria-hidden="true" />
-            )}
+            {busy ? <Spinner /> : <ImagePlus aria-hidden="true" />}
             {busy
               ? copy.appearance.image.preparing
               : copy.appearance.image.change}

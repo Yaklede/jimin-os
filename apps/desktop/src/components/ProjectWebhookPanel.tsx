@@ -24,6 +24,7 @@ import {
 } from "../api/webhooks";
 import { copy } from "../copy";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
+import { Spinner } from "./Spinner";
 
 const EVENT_OPTIONS: ProjectWebhookEvent[] = [
   "project.updated",
@@ -350,9 +351,7 @@ export function ProjectWebhookPanel({
               type="submit"
               disabled={panelBusy || !url.trim() || events.length === 0}
             >
-              {pendingAction?.kind === "create" ? (
-                <span className="button-spinner" aria-hidden="true" />
-              ) : null}
+              {pendingAction?.kind === "create" ? <Spinner /> : null}
               {pendingAction?.kind === "create"
                 ? copy.actions.saving
                 : copy.projects.webhookSave}
@@ -412,7 +411,7 @@ export function ProjectWebhookPanel({
                 >
                   {pendingAction?.kind === "test" &&
                   pendingAction.id === webhook.id ? (
-                    <span className="button-spinner" aria-hidden="true" />
+                    <Spinner />
                   ) : (
                     <Send aria-hidden="true" />
                   )}
@@ -583,7 +582,7 @@ export function ProjectWebhookPanel({
                     >
                       {pendingAction?.kind === "delete" &&
                       pendingAction.id === webhook.id ? (
-                        <span className="button-spinner" aria-hidden="true" />
+                        <Spinner />
                       ) : (
                         <Trash2 aria-hidden="true" />
                       )}

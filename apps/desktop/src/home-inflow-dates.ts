@@ -2,7 +2,9 @@ import type { ProjectInflowItem } from "./api/googleChat";
 import { projectCopy } from "./copy/projects";
 import { samePlanningDay } from "./planningRange";
 
-const relativeTime = new Intl.RelativeTimeFormat("ko-KR", { numeric: "always" });
+const relativeTime = new Intl.RelativeTimeFormat("ko-KR", {
+  numeric: "always",
+});
 
 export function formatHomeInflowAge(receivedAtMs: number, nowMs: number) {
   const elapsedMs = nowMs - receivedAtMs;

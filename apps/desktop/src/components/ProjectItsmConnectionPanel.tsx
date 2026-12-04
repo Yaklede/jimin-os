@@ -1,10 +1,4 @@
-import {
-  CheckCircle2,
-  Database,
-  LoaderCircle,
-  RefreshCw,
-  Unlink,
-} from "lucide-react";
+import { CheckCircle2, Database, RefreshCw, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -12,6 +6,7 @@ import {
   type ProjectItsmConnectionSnapshot,
 } from "../api/itsm";
 import { copy } from "../copy";
+import { Spinner } from "./Spinner";
 
 type PendingAction =
   "connecting" | "confirming" | "reloading" | "disconnecting";
@@ -144,7 +139,7 @@ export function ProjectItsmConnectionPanel({
       <div className="project-itsm__main">
         <span className="project-itsm__icon" aria-hidden="true">
           {loading || pendingAction === "reloading" ? (
-            <LoaderCircle className="spin" />
+            <Spinner />
           ) : connected ? (
             <CheckCircle2 />
           ) : (
@@ -193,7 +188,7 @@ export function ProjectItsmConnectionPanel({
 
       {loading && snapshot === undefined ? (
         <p className="project-itsm__loading" role="status">
-          <LoaderCircle className="spin" aria-hidden="true" />
+          <Spinner />
           {copy.projects.itsmLoading}
         </p>
       ) : snapshot?.available === false ? (
@@ -209,7 +204,7 @@ export function ProjectItsmConnectionPanel({
             onClick={() => void reload()}
           >
             {pendingAction === "reloading" ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
             ) : (
               <RefreshCw aria-hidden="true" />
             )}
@@ -237,7 +232,7 @@ export function ProjectItsmConnectionPanel({
                 onClick={() => void confirm()}
               >
                 {pendingAction === "confirming" ? (
-                  <LoaderCircle className="spin" aria-hidden="true" />
+                  <Spinner />
                 ) : (
                   <CheckCircle2 aria-hidden="true" />
                 )}
@@ -249,7 +244,7 @@ export function ProjectItsmConnectionPanel({
           )}
           {discovering && (
             <p className="project-itsm__discovering" role="status">
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.projects.itsmDiscoveringHelp}
             </p>
           )}
@@ -261,7 +256,7 @@ export function ProjectItsmConnectionPanel({
               onClick={() => void reload()}
             >
               {pendingAction === "reloading" ? (
-                <LoaderCircle className="spin" aria-hidden="true" />
+                <Spinner />
               ) : (
                 <RefreshCw aria-hidden="true" />
               )}
@@ -310,7 +305,7 @@ export function ProjectItsmConnectionPanel({
                   onClick={() => void disconnect()}
                 >
                   {pendingAction === "disconnecting" ? (
-                    <LoaderCircle className="spin" aria-hidden="true" />
+                    <Spinner />
                   ) : (
                     <Unlink aria-hidden="true" />
                   )}
@@ -331,7 +326,7 @@ export function ProjectItsmConnectionPanel({
             onClick={() => void connect()}
           >
             {pendingAction === "connecting" ? (
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
             ) : (
               <Database aria-hidden="true" />
             )}

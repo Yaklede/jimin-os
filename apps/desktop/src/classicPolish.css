@@ -1,0 +1,1177 @@
+/*
+ * Detail pass for the classic screens. Loaded last so each fix stays in one reviewable place;
+ * it adjusts paint and small layouts only, never what a screen shows or does.
+ */
+
+/* The dark palette is neutral gray; a few control tokens leaned blue and read as off-palette. */
+:root[data-preview-theme="dark"] {
+  --assignee-neutral-background: #545454;
+  --edit-surface: #474747;
+  --field-surface: #353535;
+  --control-contrast: #4a4a4a;
+}
+
+/* Korean breaks between words, so a line never ends on a lone syllable ("보 / 세요"). */
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/*
+ * Buttons sit on the page; they don't float. In dark mode a drop shadow on a #2a2a2a button
+ * was its only edge, so give it the raised surface instead.
+ */
+:root[data-preview-theme="dark"]
+  :is(
+    .secondary-button,
+    .workspace-tabs,
+    .workspace-tabs__button,
+    .planning-range-tabs,
+    .destructive-button
+  ) {
+  box-shadow: none;
+}
+:root[data-preview-theme="dark"] .secondary-button {
+  background: var(--surface-subtle);
+}
+:root[data-preview-theme="dark"] .secondary-button:hover {
+  background: var(--surface-hover);
+}
+
+/* Request detail: the evidence and conversation disclosures are siblings; only one floated. */
+.project-inflow-item__evidence {
+  box-shadow: none;
+}
+
+/* Projects: the weekly report and goals read as rows of the same list as the projects. */
+.project-list__item {
+  row-gap: 4px;
+  align-content: center;
+  min-height: 60px;
+}
+.project-weekly-overview--disclosure .project-weekly-overview__summary strong {
+  font-size: 14px;
+}
+.project-goals-drawer {
+  border-bottom: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.project-goals-drawer > summary {
+  min-height: 60px;
+  padding: 10px 16px 10px 14px;
+  border-radius: var(--radius-control);
+}
+.project-goals-drawer > summary strong {
+  font-weight: 600;
+}
+.project-goals-drawer > summary:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+.project-goals-drawer[open] .goals-panel {
+  margin: 0;
+  padding: 4px 16px 16px 14px;
+}
+
+/* Meetings: with nothing recorded yet, one empty state across the page instead of two. */
+.meetings-layout[data-empty="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.meetings-layout[data-empty="true"] > .meeting-detail {
+  display: none;
+}
+.meetings-layout[data-empty="true"] .meetings-list__empty {
+  justify-items: center;
+  padding-block: 48px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  /* Projects: title on its own line, both actions side by side under it. */
+  .projects-page--work-first .projects-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    justify-items: stretch;
+    gap: 12px;
+  }
+  .projects-page--work-first .projects-heading__actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+  }
+  .projects-page--work-first .projects-heading__actions > * {
+    width: 100%;
+  }
+
+  /* Calendar: view and "today" share the first row, the period control gets the second. */
+  .planning-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "range-tabs actions"
+      "range-navigation range-navigation";
+    gap: 10px;
+  }
+  .planning-toolbar__actions {
+    width: auto;
+  }
+}
+
+/* ── "더 보기" menu: size to its labels, never to the narrow button it hangs from. ── */
+.home-focus-bar__more-items {
+  width: max-content;
+  min-width: 168px;
+  max-width: min(280px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+}
+.home-focus-bar__more-items > button {
+  width: 100%;
+  white-space: nowrap;
+}
+
+/* ── Home: one page bar both homes share, so the AI switch never moves. ── */
+.home-pagebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+.home-pagebar__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.home-page--focused .home-pagebar__label {
+  visibility: hidden;
+}
+.home-page:not([data-mobile-assistant]) .home-greeting {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  align-items: flex-start;
+  align-content: flex-start;
+  padding-block-start: 0;
+}
+.home-page .home-greeting .home-appearance-heading {
+  gap: 4px 12px;
+}
+.home-page--focused:not([data-mobile-assistant]) > .home-greeting {
+  grid-column: 1 / -1;
+  justify-content: stretch;
+}
+.home-page .home-greeting .home-appearance-switch {
+  margin-inline-start: auto;
+}
+
+/* ── Home, urgent bug: an alert card rather than a page title. ── */
+@media (min-width: 901px) {
+  .home-page .home-greeting.home-work-brief {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    align-items: stretch;
+    gap: 8px 16px;
+  }
+}
+@media all {
+  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message {
+    position: relative;
+    padding: 18px 20px 16px;
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border));
+    border-radius: var(--radius-panel);
+    /* One flat danger tint with a full border; the "긴급 수정 필요" label carries the signal. */
+    background: color-mix(in srgb, var(--danger-tint) 60%, var(--surface));
+  }
+  .home-work-brief[data-home-brief="urgent-bug"]
+    .home-work-brief__message
+    :is(h1, .home-appearance-heading > h2) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .home-work-brief[data-home-brief="urgent-bug"]
+    .home-work-brief__reason
+    strong {
+    color: var(--danger);
+  }
+}
+@media (min-width: 901px) {
+  /* The two shortcuts stack as tiles the height of the alert. */
+  .home-page .home-greeting.home-work-brief .home-quick-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    grid-auto-rows: 1fr;
+    align-content: stretch;
+    gap: 8px;
+  }
+  .home-page .home-greeting.home-work-brief .home-quick-actions > *,
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut) {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut) {
+    justify-content: flex-start;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    text-align: start;
+  }
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut)
+    > :is(span, div):not(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* ── Home board: one column at every width. Requests lead, the to-do list sits right below them,
+   then the composer and the rest. A side rail went unread, so nothing is placed beside the inbox. ── */
+.home-page--classic .home-board {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.home-board__main,
+.home-board__rail,
+.home-board__composer {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+.home-board__rail .home-delivery-attention {
+  width: 100%;
+  min-height: 48px;
+  justify-content: flex-start;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--warning-tint);
+  color: var(--text-strong);
+}
+.home-board__rail .home-delivery-attention > svg:first-child {
+  color: var(--warning);
+}
+.home-board__rail .home-delivery-attention > svg:last-child {
+  margin-inline-start: auto;
+}
+
+/* ── Calendar: on a wide window the month and the chosen day read side by side. ──
+   Month view only: the week view needs all seven columns at full width. From 1400px so day cells keep about 100px for their entries. */
+@media (min-width: 1400px) {
+  .planning-page:has(> .planning-calendar:not(.planning-week)) {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto auto auto auto auto 1fr auto;
+    column-gap: 24px;
+    row-gap: 16px;
+    align-items: start;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
+    grid-column: 1 / -1;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-calendar {
+    grid-column: 1;
+    grid-row: 3 / span 4;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-selected-date {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-schedule {
+    grid-column: 2;
+    grid-row: 5;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-archive-grid {
+    grid-row: 7;
+    margin-block-start: 16px;
+  }
+  /* In the rail a task's due label goes under its title, as on a phone, so the title and notes keep the width. */
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    li {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto;
+    column-gap: 6px;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list__complete {
+    grid-row: 1 / 3;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    li
+    > div:not(.task-selection-control) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    time {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin: 2px 0 0;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-row-edit {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+
+/* Calendar days: quiet when empty, a surface when something is planned, a ring for today. */
+.planning-calendar__day:not([data-selected="true"]) {
+  transition:
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+.planning-calendar__day:not([data-selected="true"]):not(
+    :has(.planning-calendar__entries)
+  ) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.planning-calendar__day[data-outside="true"] {
+  opacity: 0.45;
+}
+.planning-calendar__day:not([disabled]):not([data-selected="true"]):hover {
+  background: var(--surface-hover);
+}
+.planning-calendar__day[data-today="true"]:not([data-selected="true"]) {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.planning-calendar__weekdays > :nth-last-child(-n + 2) {
+  color: var(--faint);
+}
+
+/* ── Projects: projects as tiles; the schedule, weekly report and goals in a rail on wide windows. ── */
+.projects-page[data-project-selected="false"] .projects-list .projects-surface {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.projects-page[data-project-selected="false"] .project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.projects-page[data-project-selected="false"] .project-list li + li {
+  border-top: 0;
+}
+.projects-page[data-project-selected="false"] .project-list__item {
+  height: 100%;
+  min-height: 96px;
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.projects-page[data-project-selected="false"] .project-list__item:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+.projects-page[data-project-selected="false"] .project-list__main strong {
+  font-size: 15px;
+}
+.projects-page[data-project-selected="false"] .project-list__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (min-width: 1200px) {
+  .projects-page--work-first[data-project-selected="false"] {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 24px;
+    align-items: start;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    > :is(.projects-heading, .workspace-tabs, .workspace-notice) {
+    grid-column: 1 / -1;
+  }
+  .projects-page--work-first[data-project-selected="false"] > .projects-layout {
+    grid-column: 1;
+    grid-row: 3 / span 3;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    > .scheduled-summary {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    > .projects-secondary-tools__body {
+    grid-column: 2;
+    grid-row: 4;
+    padding-block-start: 0;
+  }
+  /* In the rail the report period moves under its summary instead of squeezing it. */
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview--disclosure
+    > summary {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    grid-template-areas: "summary arrow" "period arrow";
+    row-gap: 4px;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__summary {
+    grid-area: summary;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__period {
+    grid-area: period;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview--disclosure
+    > summary
+    > svg {
+    grid-area: arrow;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview
+    .project-weekly-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__projects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Settings: long rows read better at a measured width. ── */
+@media (min-width: 1200px) {
+  .settings-page {
+    max-width: 960px;
+    margin-inline: 0;
+  }
+}
+
+/* Desk: the AI switch keeps its corner but stops taking a row of its own. It sits beside the briefing,
+   so the first card's approve button fits above the composer on a 1280×800 screen. The side canvas starts
+   below the switch; where the column reaches the corner, only the briefing text makes room for it. */
+@media (min-width: 1001px) {
+  .home-page.home-page--focused:not([data-mobile-assistant]) > .home-greeting {
+    position: relative;
+    z-index: 3;
+    height: 0;
+    min-height: 0;
+    margin-block-end: -12px;
+    pointer-events: none;
+  }
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    > .home-greeting
+    .home-appearance-switch {
+    pointer-events: auto;
+  }
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    .assistant-desk__canvas {
+    margin-block-start: 56px;
+    max-height: calc(var(--mobile-viewport-height, 100dvh) - 168px);
+  }
+}
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    .assistant-desk[data-canvas="closed"]
+    :is(.assistant-feed__brief, .assistant-desk__chat-head) {
+    padding-inline-end: 132px;
+  }
+}
+/* Phone AI home: the attention pills and the hide button share one row that scrolls sideways, like the cards below,
+   so the first card's buttons are visible above the composer. */
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]:not([data-hidden]) {
+  flex-wrap: nowrap;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 16px;
+}
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]::-webkit-scrollbar {
+  display: none;
+}
+.home-page[data-mobile-assistant] .home-attention[data-compact] ul {
+  flex-wrap: nowrap;
+}
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]
+  :is(.home-attention__row, .home-attention__hide) {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* An older focused layout pinned the header to a narrow first column; the page bar needs the full row. */
+@media (min-width: 1001px) {
+  .home-page.home-page--focused:not([data-mobile-assistant]):has(
+      [data-decision-inbox]
+    )
+    > .home-greeting {
+    grid-area: auto / 1 / auto / -1;
+  }
+}
+
+/* ── Home attention: what must not slip sits above everything else, on both homes and the phone. ──
+   A tinted, fully bordered row per kind (no side stripe); danger for lost writes and broken connections, warning for overdue work. */
+.home-attention {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.home-attention ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-attention__row {
+  --attention-hue: var(--danger);
+  --attention-surface: var(--danger-tint);
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--attention-hue) 36%, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--attention-surface);
+  color: var(--text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.home-attention__row[data-tone="warning"] {
+  --attention-hue: var(--warning);
+  --attention-surface: var(--warning-tint);
+}
+.home-attention__row:hover {
+  border-color: color-mix(in srgb, var(--attention-hue) 60%, var(--border));
+  background: color-mix(
+    in srgb,
+    var(--attention-hue) 10%,
+    var(--attention-surface)
+  );
+}
+.home-attention__icon {
+  display: inline-flex;
+  color: var(--attention-hue);
+}
+.home-attention__icon svg {
+  width: 20px;
+  height: 20px;
+}
+.home-attention__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.home-attention__copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.home-attention__copy small {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+}
+.home-attention__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.assistant-feed > .home-attention {
+  margin-block: 4px 8px;
+}
+/* Folding the notice for today, and opening it again: quiet text buttons, never a second alarm. */
+.home-attention:not([data-hidden]) {
+  display: grid;
+  gap: 4px;
+}
+.home-attention__hide,
+.home-attention__reopen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-attention__reopen {
+  justify-self: start;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.home-attention__hide:hover,
+.home-attention__reopen:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+.home-attention__hide svg,
+.home-attention__reopen svg {
+  width: 16px;
+  height: 16px;
+}
+/* In the AI briefing the hide button joins the pill row instead of taking a line of its own. */
+.home-attention[data-compact]:not([data-hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.home-attention[data-compact] .home-attention__reopen {
+  border-radius: 999px;
+}
+/* On both homes the rows shrink to one line of pills; only the urgent request keeps a full card.
+   Each reason stays in the accessible name and the hover hint. */
+.home-attention[data-compact] ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-attention[data-compact] .home-attention__row {
+  display: inline-flex;
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  column-gap: 8px;
+  border-radius: 999px;
+}
+.home-attention[data-compact] .home-attention__icon svg {
+  width: 18px;
+  height: 18px;
+}
+.home-attention[data-compact] .home-attention__copy strong {
+  font-size: 14px;
+}
+.home-attention[data-compact] .home-attention__copy small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.home-attention[data-compact] .home-attention__chevron {
+  width: 14px;
+  height: 14px;
+}
+
+/* Overdue work is named on the row itself, in every grouping, not only behind a filter. */
+.mobile-task-row__overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Calendar: the day's count says how many are due that day and how many have no deadline. */
+.planning-section-heading__note {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Keyboard users jump past the sidebar and toolbar straight to the page content. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px var(--focus);
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline: none;
+}
+.os-content:focus {
+  outline: none;
+}
+
+/* Phone touch targets reach 44px. The chips keep their 36px look and grow an invisible
+   hit area instead, so the fixed controls above the composer don't get taller. */
+@media (max-width: 720px) {
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .mobile-assistant-shortcut {
+    position: relative;
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .mobile-assistant-shortcut::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  :root .assistant-feed[data-mode] .assistant-card__actions .text-button,
+  :root .assistant-feed .assistant-feed__link,
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more
+    > summary,
+  .home-focus-bar__control,
+  :root
+    .meetings-page
+    :is(.meetings-list__mobile-toggle, .destructive-quiet-button) {
+    min-height: 44px;
+  }
+}
+
+/* Accent marks only the primary action, focus, the selected place and the one current item.
+   Dates, names, labels, icons and calendar entries go neutral so the accent still means "here". */
+:root
+  :is(
+    .page-heading > p,
+    .projects-heading p,
+    .project-detail__heading > div > p,
+    .project-weekly-report > header p,
+    .meeting-action-card__content > small,
+    .home-inflow-review__detail > header span,
+    .home-inflow__heading span,
+    .meetings-page__heading > div > span,
+    .meeting-composer > header > div > span,
+    .meeting-review__summary > span
+  ) {
+  color: var(--muted);
+}
+:root .home-inflow__heading > strong {
+  color: var(--text-strong);
+}
+:root
+  :is(
+    .planning-timeline time strong,
+    .home-inflow-review__queue-meta strong,
+    .project-inflow-item__meta span:first-child,
+    .project-task-list__assignee[data-assigned="true"]
+  ) {
+  color: var(--text-strong);
+}
+:root .planning-calendar__entry:is([data-kind="task"], [data-kind="schedule"]) {
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+:root
+  :is(
+    .meeting-list-item__icon,
+    .meeting-action-card__icon,
+    .settings-row__icon,
+    .settings-list > .settings-row > .settings-row__icon,
+    .settings-gmail__heading > .settings-row__icon,
+    .home-briefing__symbol,
+    .home-voice-callout__icon,
+    .schedule-highlight__icon,
+    .projects-zero-state__icon,
+    .project-weekly-overview__icon,
+    .project-inflow__heading-icon,
+    .project-itsm__icon
+  ) {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+:root
+  :is(.projects-section-heading svg, .home-inflow-review__queue-heading svg) {
+  color: var(--muted);
+}
+:root .os-shell .home-inflow-review__priority[data-priority="2"],
+:root[data-workspace-look]
+  .os-shell
+  .home-inflow-review__priority[data-priority="2"] {
+  background: var(--control-contrast);
+  color: var(--text-strong);
+}
+/* The selected request keeps its tint, without a bar down one side. */
+:root .home-inflow-review__queue-item[data-active="true"]::before {
+  background: transparent;
+}
+
+/* Classic request inbox: one panel with a tab row, a toolbar and divided rows,
+   instead of a grey tab band and a grey list box nested inside the card. */
+:root .home-page--classic .inflow-review-queues .home-inflow-tabs {
+  background: transparent;
+  box-shadow: inset 0 -1px var(--border);
+}
+:root .home-page--classic .inflow-review-queues .home-inflow-review__queue,
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue
+  > ol {
+  background: transparent;
+  border-radius: 0;
+}
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue
+  > ol
+  > li
+  + li {
+  border-top: 1px solid var(--border);
+}
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue-item {
+  padding-inline: 4px;
+}
+
+/* Settings: one panel, one inset. Every row (shortcuts, model, connections) starts on the
+   same 24px line and is split from the next by a full-width divider; no card per row and
+   no second card (the Gmail workspace) inside one. */
+:root .settings-list {
+  --settings-inset: 24px;
+}
+:root .settings-shortcuts :is(li, .settings-shortcuts__footer),
+:root .settings-model-field {
+  padding-inline: var(--settings-inset);
+}
+:root .settings-list > :is(.settings-row, .settings-gmail) {
+  margin: 0;
+  padding: 20px var(--settings-inset);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root
+  .settings-list
+  > :is(.settings-row, .settings-gmail)
+  + :is(.settings-row, .settings-gmail) {
+  border-top: 1px solid var(--border);
+}
+/* The Gmail accounts sit under the Gmail copy, as part of that row. */
+:root .settings-gmail .settings-gmail__workspace-grid {
+  margin-inline-start: 56px;
+}
+:root .settings-gmail .settings-gmail__workspace {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+:root .settings-gmail .settings-gmail__workspace > header {
+  min-height: 0;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+}
+:root
+  .settings-gmail
+  .settings-gmail__workspace
+  > :is(.settings-gmail__workspace-empty, .settings-gmail__workspace-footer) {
+  padding: 0 0 12px;
+}
+:root
+  .settings-gmail
+  .settings-gmail__workspace
+  > .settings-gmail__workspace-footer {
+  padding-bottom: 0;
+}
+:root .settings-gmail .settings-gmail__account {
+  padding-inline: 0;
+}
+@media (max-width: 720px) {
+  :root .settings-list {
+    --settings-inset: 16px;
+  }
+  :root .settings-gmail .settings-gmail__workspace-grid {
+    margin-inline-start: 0;
+  }
+}
+
+/* Phone AI home: the chip row folds away while scrolling down and returns on the way up
+   or when a keyboard user moves focus into it. */
+@media (max-width: 720px) {
+  :root
+    .home-page.home-page--focused[data-mobile-assistant][data-chips-tucked]
+    .home-focus-bar:not(:has(:focus-visible)) {
+    display: none;
+  }
+}
+
+/* Phone top bar: one bar on every page. The left holds the page's own entry (the AI home's
+   "대화 · 지민 · switch", elsewhere a "질문" control drawn like the "대화" one); the right is
+   always theme + "⋯", and the date, quick actions and refresh live in "⋯" on every page,
+   as they already did on the AI home. */
+@media (max-width: 720px) {
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__full {
+    display: none;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact {
+    display: inline;
+  }
+  .os-shell:not([data-platform="desktop"])
+    .os-topbar
+    :is(.os-topbar__date, .os-quick-launcher, .os-topbar__refresh) {
+    display: none;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__controls {
+    gap: 0;
+    margin-inline-start: auto;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools {
+    display: grid;
+  }
+  .os-shell:not([data-platform="desktop"])
+    .os-mobile-more__assistant-tools
+    time {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher {
+    flex: none;
+    gap: 4px;
+    width: auto;
+    max-width: none;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px 0 8px;
+    border-radius: var(--radius-control);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+  @media (hover: hover) {
+    :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:hover {
+      background: var(--surface-hover);
+    }
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:active {
+    background: var(--surface-hover);
+  }
+}
+
+/* The weight ceiling is 600. Browsers default strong, b, headings and th to bold (700);
+   :where() keeps this at zero specificity so any weight a component sets still wins. */
+:where(strong, b, h1, h2, h3, h4, h5, h6, th) {
+  font-weight: 600;
+}
+
+/* Phone AI home report: the report body is the one scroller, so the request list inside
+   it grows to its full height instead of scrolling on its own. */
+:root .mobile-report-body .home-inflow-review__queue ol {
+  max-height: none;
+  overflow-y: visible;
+}
+
+/* Light theme details: the switch knob reads as white on the blue track, and the keyboard
+   hints sit on visible keycaps rather than blending into the canvas. */
+:root
+  .home-appearance-switch[aria-checked="true"]
+  .home-appearance-switch__track
+  > span {
+  background: var(--surface);
+}
+
+/* ---------------------------------------------------------------------------------------
+   One look per control role (2026-12-04 unification pass).
+   --------------------------------------------------------------------------------------- */
+
+/* Icon-only buttons: a quiet 44px square. Context rules that already style an icon button
+   (toolbar, goals, calendar) keep winning because this sits at zero specificity. */
+:where(.icon-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+:where(.icon-button:hover:not(:disabled)) {
+  background: var(--surface-hover);
+}
+
+/* Tabs, view switches, sort and range toggles: one segmented look everywhere. No track
+   behind the group; the chosen item takes the blue tint and blue label, the rest are
+   quiet until hovered. Before this the app had six versions, and on the classic home the
+   chosen view (#f0f0f2) was nearly the same grey as the others (#f2f4f6). */
+:root {
+  --segment-selected: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+:root :is(.planning-range-tabs, .workspace-tabs, .project-detail-tabs) {
+  background: transparent;
+  box-shadow: none;
+}
+:root
+  :is(
+    .home-inflow-tabs [role="tab"],
+    .home-inflow__view-controls > [aria-pressed],
+    .mobile-task-queue__grouping [aria-pressed],
+    .mobile-task-queue__filters [aria-pressed],
+    .planning-range-tabs [aria-pressed],
+    .workspace-tabs__button,
+    .project-detail-tabs__button,
+    .scheduled-dialog button[aria-pressed],
+    .appearance-panel__mode,
+    .home-direct-tasks__scope-tools > button
+  ) {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  :root
+    :is(
+      .home-inflow-tabs [role="tab"],
+      .home-inflow__view-controls > [aria-pressed],
+      .mobile-task-queue__grouping [aria-pressed],
+      .mobile-task-queue__filters [aria-pressed],
+      .planning-range-tabs [aria-pressed],
+      .workspace-tabs__button,
+      .project-detail-tabs__button,
+      .scheduled-dialog button[aria-pressed],
+      .appearance-panel__mode,
+      .home-direct-tasks__scope-tools > button
+    ):not(
+      [aria-selected="true"],
+      [aria-pressed="true"],
+      [aria-expanded="true"],
+      [data-filter-active="true"]
+    ):hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+:root
+  :is(
+    .home-inflow-tabs [role="tab"],
+    .home-inflow__view-controls > [aria-pressed],
+    .mobile-task-queue__grouping [aria-pressed],
+    .mobile-task-queue__filters [aria-pressed],
+    .planning-range-tabs [aria-pressed],
+    .workspace-tabs__button,
+    .project-detail-tabs__button,
+    .scheduled-dialog button[aria-pressed],
+    .appearance-panel__mode,
+    .home-direct-tasks__scope-tools > button
+  ):is(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    [data-filter-active="true"]
+  ) {
+  background: var(--segment-selected);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Section titles: one size and one ink for every section on a page (20px, 18px on a phone),
+   matching "다음 일정", "열린 할 일", "프로젝트 목록", "최근 회의", "처리 설정". These four had
+   drifted: 18px, body ink, 16px body ink, and meeting sub-sections at 20px beside 14px. */
+:root {
+  --section-title-size: 20px;
+}
+@media (max-width: 720px) {
+  :root {
+    --section-title-size: 18px;
+  }
+}
+:root
+  :is(
+    .home-inflow__heading h2,
+    .mobile-task-queue__heading h2,
+    .settings-shortcuts h2,
+    .settings-list__section-heading > strong
+  ) {
+  color: var(--text-strong);
+  font-size: var(--section-title-size);
+  line-height: 1.4;
+}
+/* Inside one meeting, its parts are sub-sections: one step below the section title. */
+:root
+  .meeting-review
+  :is(.meeting-review__section, .meeting-review__follow-up)
+  h3 {
+  color: var(--text-strong);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Cards: DESIGN.md gives controls 10px and bounded panels 16px. Multi-line cards that open
+   something are panels, so they all take 16px; the projects page's scheduled card (10px)
+   and the meeting list cards (12px) had drifted from the project cards beside them.
+   --radius-card was referenced but never defined; it now names the same panel radius. */
+:root {
+  --radius-card: var(--radius-panel);
+}
+:root :is(.projects-page .scheduled-summary, .meeting-list-item) {
+  border-radius: var(--radius-panel);
+}

@@ -1,6 +1,18 @@
-import { ArrowLeft, CheckCircle2, ChevronDown, Circle, X } from "lucide-react";
+import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
+import { requestStudioCopy as studio } from "../copy/requestStudio";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ListFilter,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { SelectionCheckbox, SelectionMark } from "./SelectionCheckbox";
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,7 +21,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { type ProjectInflowItem } from "../api/googleChat";
+import {
+  projectInflowPromotionReadiness,
+  type ProjectInflowItem,
+} from "../api/googleChat";
+import { homeAppearanceCopy } from "../copy/homeAppearance";
 import { registerMobileBackHandler } from "../mobileBack";
 import { copy } from "../copy";
 import { completionReviewCopy } from "../copy/completionReviews";
@@ -23,25 +39,157 @@ import {
   homeInflowOnDate,
 } from "../home-inflow-dates";
 import { planningViewRange } from "../planningRange";
+import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import { HomeInflowCalendarView } from "./home-inflow-calendar-view";
 import {
   InflowItemRow,
+  savedHomeAssignmentDecision,
   inflowConversationKey,
   isProjectInflowAttentionItem,
   type PromoteInflowInput,
 } from "./ProjectInflowPanel";
 import "./homeInflowBulk.css";
+import "./homeInflowActivity.css";
+import "./assignmentDecision.css";
+
+type HomeInflowWorkCue = keyof typeof copy.projects.inflowHomeWorkCue;
+const overviewOrder = ["review", "working", "queued", "attention"] as const;
+type HomeInflowWorkOverview = ReadonlyArray<{
+  kind: (typeof overviewOrder)[number];
+  label: string;
+}>;
+
+function workCueFor(item: ProjectInflowItem): HomeInflowWorkCue {
+  if (item.promotedTaskId) return "followUp";
+  switch (item.analysisStatus) {
+    case "queued":
+      return "queued";
+    case "claimed":
+    case "running":
+      return "working";
+    case "refreshing":
+      return "refreshing";
+    case "failed":
+      return "failed";
+    case "stale":
+      return "stale";
+  }
+  const readiness = projectInflowPromotionReadiness(item);
+  if (readiness.canPromote) return "review";
+  return readiness.reason === "analysis_stale" ? "stale" : "attention";
+}
+
+function summarizeWork(
+  items: readonly ProjectInflowItem[],
+): HomeInflowWorkOverview {
+  const counts = { review: 0, working: 0, queued: 0, attention: 0 };
+  for (const item of items) {
+    const cue = workCueFor(item);
+    if (cue === "followUp") continue;
+    if (cue === "review" || cue === "queued") counts[cue]++;
+    else if (cue === "working" || cue === "refreshing") counts.working++;
+    else counts.attention++;
+  }
+  return overviewOrder.flatMap((kind) =>
+    counts[kind]
+      ? [
+          {
+            kind,
+            label: copy.projects.inflowHomeWorkCounts[kind](counts[kind]),
+          },
+        ]
+      : [],
+  );
+}
+
+function QueueWorkCue({
+  item,
+  cue,
+}: {
+  item: ProjectInflowItem;
+  cue: HomeInflowWorkCue;
+}) {
+  const passive = cue === "queued" || cue === "working" || cue === "refreshing";
+  const suggestedAssignee = item.suggestedAssigneeName;
+  const missingAssignee =
+    !suggestedAssignee || !item.assigneeOptions?.includes(suggestedAssignee);
+  const missingDeadline =
+    !item.suggestedDueAt || !Number.isFinite(Date.parse(item.suggestedDueAt));
+  const missing =
+    cue === "review"
+      ? missingAssignee && missingDeadline
+        ? copy.projects.inflowHomePlanMissing.both
+        : missingAssignee
+          ? copy.projects.inflowHomePlanMissing.assignee
+          : missingDeadline
+            ? copy.projects.inflowHomePlanMissing.deadline
+            : undefined
+      : undefined;
+  return (
+    <span className="home-inflow-work-cue" data-work-cue={cue}>
+      <span className="home-inflow-work-cue__label">
+        {copy.projects.inflowHomeWorkCue[cue]}
+        {!passive && <ChevronRight aria-hidden="true" />}
+      </span>
+      {missing && (
+        <span className="home-inflow-work-cue__missing">{missing}</span>
+      )}
+    </span>
+  );
+}
 
 export type MarkInflowsSeen = (
   items: readonly ProjectInflowItem[],
 ) => Promise<InflowBatchReviewResult>;
 
+export type HomeAssignmentFeedback = {
+  item: ProjectInflowItem;
+  replaceForm: boolean;
+  /** Approved on screen and waiting a few seconds before anything is written. */
+  holding?: boolean;
+  working: boolean;
+  result: ReactNode;
+  /** The same result as one line, for the AI home briefing. */
+  line?: ReactNode;
+};
+
+export type HomeBriefReviewRequest = { itemId: string; question?: boolean };
+
+function DetachedAssignment({
+  feedback,
+}: {
+  feedback: HomeAssignmentFeedback;
+}) {
+  return createPortal(
+    <div className="workspace-feedback-stack">{feedback.result}</div>,
+    document.body,
+  );
+}
+
 type HomeInflowReviewProps = {
+  inlineReport?: "new" | "completion";
+  inlineListDisclosure?: { open: boolean; toggle(): void };
+  onInlineGroupChange?(
+    kind: "new" | "existing" | "uncertain",
+    count: number,
+  ): void;
+  planFirst?: boolean;
+  /** Show the list or one request at a time, as in a side canvas. */
+  singlePane?: boolean;
+  /** Show only the request named by briefReviewRequest: no queue tabs and no way back to a list. */
+  requestOnly?: boolean;
+  /** The AI home briefing shows the assignment result as a line, so no floating box here. */
+  lineInBriefing?: boolean;
+  onReviewingChange?(reviewing: boolean): void;
+  hasRequestSnapshot?: boolean;
+  assignmentFeedback?: HomeAssignmentFeedback;
   completionReviews?: ReactNode;
   completionReviewCountLabel?: string;
   highlightedCompletionReviewId?: string;
   onFocusHandled?(id: number): void;
   focusRequest?: number;
+  briefReviewRequest?: HomeBriefReviewRequest;
+  openTabRequest?: { tab: "new" | "completion"; sequence: number };
   initialView?: "list" | "calendar";
   items: ProjectInflowItem[];
   saving: boolean;
@@ -82,6 +230,22 @@ function useSinglePaneInflow() {
   return singlePane;
 }
 
+// Restore the row's reading position, not just its visibility after the mobile header reappears.
+function restoreQueueAnchor(queue: HTMLElement, row: HTMLElement, top: number) {
+  let parent = queue.parentElement;
+  while (
+    parent &&
+    !(
+      parent.scrollHeight > parent.clientHeight &&
+      /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY)
+    )
+  ) {
+    parent = parent.parentElement;
+  }
+  const viewport = parent ?? document.scrollingElement;
+  if (viewport) viewport.scrollTop += row.getBoundingClientRect().top - top;
+}
+
 function useHomeInflowClock(enabled: boolean) {
   const [nowMs, setNowMs] = useState(Date.now);
   useEffect(() => {
@@ -107,32 +271,68 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
   );
   const groups = useMemo(
     () => ({
-      new: unread.filter(
-        (item) => !item.promotedTaskId && !isUncertainInflow(item),
-      ),
+      new: unread.filter(isNewHomeInflow),
       existing: unread.filter((item) => item.promotedTaskId),
       uncertain: unread.filter(isUncertainInflow),
     }),
     [unread],
   );
   const nowMs = useHomeInflowClock(unread.length > 0);
+  const workOverview = useMemo(() => summarizeWork(unread), [unread]);
   type InflowTab = keyof typeof groups | "completion";
   const tabs: InflowTab[] = ["new", "existing", "uncertain"];
   const hasCompletion = Boolean(props.completionReviews);
   if (hasCompletion) tabs.push("completion");
-  const [activeTab, setActiveTab] = useState<InflowTab>(() =>
+  const initialTab: InflowTab =
     props.highlightedCompletionReviewId && hasCompletion
       ? "completion"
-      : groups.new.length > 0 || (hasCompletion && unread.length === 0)
+      : groups.new.length || props.assignmentFeedback
         ? "new"
-        : groups.existing.length > 0
+        : groups.existing.length
           ? "existing"
-          : "uncertain",
-  );
+          : groups.uncertain.length
+            ? "uncertain"
+            : props.planFirst &&
+                props.completionReviewCountLabel &&
+                hasCompletion
+              ? "completion"
+              : "new";
+  const [chosenTab, setActiveTab] = useState<InflowTab>();
+  // Snapshot and completion counts can arrive separately. Never pin an empty mount-time choice.
+  const activeTab =
+    chosenTab === "completion" && !hasCompletion
+      ? initialTab
+      : (chosenTab ?? initialTab);
+  const onInlineGroupChange = props.onInlineGroupChange;
+  useEffect(() => {
+    if (activeTab !== "completion")
+      onInlineGroupChange?.(activeTab, groups[activeTab].length);
+  }, [activeTab, groups, onInlineGroupChange]);
   const focusTarget = useRef<HTMLDivElement>(null);
   const emptyRequestRef = useRef<HTMLParagraphElement>(null);
   const handledFocus = useRef<number | undefined>(undefined);
   const highlightedCompletionId = props.highlightedCompletionReviewId;
+  const [deskListRequest, setDeskListRequest] = useState(0);
+  useLayoutEffect(() => {
+    const request = props.openTabRequest;
+    if (!request) return;
+    setActiveTab(request.tab);
+    setDeskListRequest((n) => n + 1);
+    if (!props.inlineReport)
+      focusTarget.current
+        ?.querySelector<HTMLElement>(`#home-inflow-tab-${request.tab}`)
+        ?.focus({ preventScroll: true });
+  }, [props.openTabRequest, props.inlineReport]);
+  useLayoutEffect(() => {
+    const request = props.briefReviewRequest;
+    if (!request) return;
+    const group = (["new", "existing", "uncertain"] as const).find((kind) =>
+      groups[kind].some((item) => item.id === request.itemId),
+    );
+    setActiveTab(group ?? "new");
+    // Only a new briefing request moves the tab; a later snapshot keeps the user's choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.briefReviewRequest]);
   useEffect(() => {
     if (!highlightedCompletionId || !hasCompletion) return;
     setActiveTab("completion");
@@ -152,13 +352,6 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
     await props.onDismiss(item, input);
     if (input?.markSeen) showReceipt(copy.projects.inflowReviewMoved);
     else setDecisionFinished(true);
-  };
-  const handlePromote: HomeInflowReviewProps["onPromote"] = async (
-    item,
-    input,
-  ) => {
-    await props.onPromote(item, input);
-    setDecisionFinished(true);
   };
 
   const markSeenMany = props.onMarkSeenMany;
@@ -204,15 +397,20 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
   useEffect(() => {
     if (props.focusRequest && handledFocus.current !== props.focusRequest) {
       handledFocus.current = props.focusRequest;
+      setDeskListRequest((n) => n + 1);
       props.onFocusHandled?.(props.focusRequest);
-      setActiveTab(
-        groups.new.length
-          ? "new"
-          : groups.existing.length
-            ? "existing"
-            : "uncertain",
-      );
-      focusTarget.current?.scrollIntoView({ block: "start" });
+      const next = groups.new.length
+        ? "new"
+        : groups.existing.length
+          ? "existing"
+          : "uncertain";
+      setActiveTab(next);
+      const target =
+        focusTarget.current?.querySelector<HTMLElement>(
+          `#home-inflow-tab-${next}`,
+        ) ?? emptyRequestRef.current;
+      target?.scrollIntoView({ block: "nearest" });
+      target?.focus({ preventScroll: true });
     }
   }, [
     props.focusRequest,
@@ -220,7 +418,12 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
     groups.existing.length,
     props.onFocusHandled,
   ]);
-  if (unread.length === 0 && !hasCompletion) {
+  if (
+    !props.planFirst &&
+    unread.length === 0 &&
+    !hasCompletion &&
+    !props.assignmentFeedback
+  ) {
     return (
       <>
         {receipt}
@@ -238,95 +441,177 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
   return (
     <>
       {receipt}
-      <div className="inflow-review-queues" ref={focusTarget}>
-        <div
-          className="home-inflow-tabs"
-          role="tablist"
-          aria-label={copy.projects.inflowTabsLabel}
-          data-completion={hasCompletion || undefined}
-        >
-          {tabs.map((kind, index) => (
-            <button
-              key={kind}
-              id={`home-inflow-tab-${kind}`}
-              className="focus-visible-control"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === kind}
-              aria-controls={`home-inflow-panel-${kind}`}
-              tabIndex={activeTab === kind ? 0 : -1}
-              onClick={() => setActiveTab(kind)}
-              onKeyDown={(event) => {
-                const next =
-                  event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? tabs.length - 1
-                      : event.key === "ArrowRight"
-                        ? (index + 1) % tabs.length
-                        : event.key === "ArrowLeft"
-                          ? (index + tabs.length - 1) % tabs.length
-                          : null;
-                if (next === null) return;
-                event.preventDefault();
-                setActiveTab(tabs[next]);
-                event.currentTarget.parentElement
-                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                  [next]?.focus();
-              }}
-            >
-              <span className="home-inflow-tabs__full-label">
-                {kind === "new"
-                  ? copy.projects.inflowNewTitle
-                  : kind === "completion"
-                    ? completionReviewCopy.tab
-                    : kind === "existing"
-                      ? copy.projects.inflowExistingTitle
-                      : copy.projects.inflowUncertainTitle}
-              </span>
-              <span className="home-inflow-tabs__short-label">
-                {kind === "new"
-                  ? copy.projects.inflowNewTabShort
-                  : kind === "completion"
-                    ? completionReviewCopy.tab
-                    : kind === "existing"
-                      ? copy.projects.inflowExistingTabShort
-                      : copy.projects.inflowUncertainTitle}
-              </span>
-              {(kind !== "completion" || props.completionReviewCountLabel) && (
-                <span className="home-inflow-tabs__count">
-                  {kind === "completion"
-                    ? props.completionReviewCountLabel
-                    : groups[kind].length}
+      {activeTab !== "new" &&
+        props.assignmentFeedback &&
+        !(props.lineInBriefing && !props.assignmentFeedback.holding) && (
+          <DetachedAssignment feedback={props.assignmentFeedback} />
+        )}
+      {props.planFirst && props.hasRequestSnapshot === false && (
+        <p role="status">
+          {homeAppearanceCopy.noSnapshot} {homeAppearanceCopy.reloadHint}
+        </p>
+      )}
+      <div
+        className="inflow-review-queues"
+        data-brief-only={
+          (props.inlineListDisclosure?.open === false && activeTab === "new") ||
+          undefined
+        }
+        ref={focusTarget}
+      >
+        {props.inlineReport === "new" && (
+          <div className="mobile-report-queue-tools">
+            <label className="mobile-report-kind">
+              <span className="sr-only">{mobileText.groupLabel}</span>
+              <select
+                aria-label={mobileText.groupLabel}
+                value={activeTab === "completion" ? "new" : activeTab}
+                onChange={(event) =>
+                  setActiveTab(event.currentTarget.value as keyof typeof groups)
+                }
+              >
+                {(["new", "existing", "uncertain"] as const).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kind === "new"
+                      ? copy.projects.inflowNewTabShort
+                      : kind === "existing"
+                        ? copy.projects.inflowExistingTabShort
+                        : copy.projects.inflowUncertainTitle}{" "}
+                    · {groups[kind].length}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {activeTab === "new" && props.inlineListDisclosure && (
+              <button
+                id="mobile-report-toggle-list"
+                type="button"
+                aria-controls="home-inflow-panel-new"
+                aria-expanded={props.inlineListDisclosure.open}
+                onClick={props.inlineListDisclosure.toggle}
+                className="mobile-report-list-toggle focus-visible-control"
+              >
+                {props.inlineListDisclosure.open
+                  ? mobileText.backToBrief
+                  : mobileText.showFullList}
+                <ChevronDown aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+        {!props.inlineReport && !props.requestOnly && (
+          <div
+            className="home-inflow-tabs"
+            role="tablist"
+            aria-label={copy.projects.inflowTabsLabel}
+            data-completion={hasCompletion || undefined}
+          >
+            {tabs.map((kind, index) => (
+              <button
+                key={kind}
+                id={`home-inflow-tab-${kind}`}
+                className="focus-visible-control"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === kind}
+                aria-controls={`home-inflow-panel-${kind}`}
+                tabIndex={activeTab === kind ? 0 : -1}
+                onClick={() => setActiveTab(kind)}
+                onKeyDown={(event) => {
+                  const next =
+                    event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? tabs.length - 1
+                        : event.key === "ArrowRight"
+                          ? (index + 1) % tabs.length
+                          : event.key === "ArrowLeft"
+                            ? (index + tabs.length - 1) % tabs.length
+                            : null;
+                  if (next === null) return;
+                  event.preventDefault();
+                  setActiveTab(tabs[next]);
+                  event.currentTarget.parentElement
+                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    [next]?.focus();
+                }}
+              >
+                <span className="home-inflow-tabs__full-label">
+                  {kind === "new"
+                    ? copy.projects.inflowNewTitle
+                    : kind === "completion"
+                      ? completionReviewCopy.tab
+                      : kind === "existing"
+                        ? copy.projects.inflowExistingTitle
+                        : copy.projects.inflowUncertainTitle}
                 </span>
-              )}
-            </button>
-          ))}
-        </div>
+                <span className="home-inflow-tabs__short-label">
+                  {kind === "new"
+                    ? copy.projects.inflowNewTabShort
+                    : kind === "completion"
+                      ? completionReviewCopy.tab
+                      : kind === "existing"
+                        ? copy.projects.inflowExistingTabShort
+                        : copy.projects.inflowUncertainTitle}
+                </span>
+                {(kind !== "completion" ||
+                  props.completionReviewCountLabel) && (
+                  <span className="home-inflow-tabs__count">
+                    {kind === "completion"
+                      ? props.completionReviewCountLabel
+                      : groups[kind].length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {tabs.map((kind) => (
           <div
             key={kind}
             className="home-inflow-tab-panel"
             id={`home-inflow-panel-${kind}`}
             role="tabpanel"
-            aria-labelledby={`home-inflow-tab-${kind}`}
-            hidden={activeTab !== kind}
-            tabIndex={0}
+            aria-label={
+              props.inlineReport ? copy.projects.inflowTabsLabel : undefined
+            }
+            aria-labelledby={
+              props.inlineReport ? undefined : `home-inflow-tab-${kind}`
+            }
+            hidden={
+              activeTab !== kind ||
+              (kind === "new" && props.inlineListDisclosure?.open === false)
+            }
           >
             {kind === "completion" ? (
               props.completionReviews
-            ) : groups[kind].length > 0 ? (
+            ) : groups[kind].length > 0 ||
+              (kind === "new" && props.assignmentFeedback) ? (
               <HomeInflowGroup
                 {...props}
+                deskListRequest={deskListRequest}
+                onReviewingChange={
+                  activeTab === kind ? props.onReviewingChange : undefined
+                }
+                briefReviewRequest={
+                  activeTab === kind && (kind === "new" || props.requestOnly)
+                    ? props.briefReviewRequest
+                    : undefined
+                }
+                workOverview={kind === "new" ? workOverview : undefined}
+                assignmentFeedback={
+                  kind === "new" && activeTab === "new"
+                    ? props.assignmentFeedback
+                    : undefined
+                }
                 items={groups[kind]}
                 kind={kind}
                 nowMs={nowMs}
-                onPromote={handlePromote}
                 onDismiss={handleDismiss}
                 onMarkSeenMany={kind !== "new" ? handleMarkSeenMany : undefined}
               />
             ) : (
-              <p className="home-inflow-tabs__empty">
+              <p className="home-inflow-tabs__empty" tabIndex={0}>
                 {kind === "new"
                   ? copy.projects.inflowNewEmpty
                   : kind === "existing"
@@ -343,6 +628,14 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
 
 function HomeInflowGroup({
   items,
+  planFirst,
+  singlePane,
+  deskListRequest,
+  onReviewingChange,
+  assignmentFeedback,
+  briefReviewRequest,
+  requestOnly,
+  lineInBriefing,
   saving,
   onPromote,
   onDismiss,
@@ -351,26 +644,44 @@ function HomeInflowGroup({
   onOpenDeliveryHistory,
   onReviewChange,
   onOpenTask,
+  workOverview,
   kind,
   nowMs,
   initialView = "list",
 }: HomeInflowReviewProps & {
+  deskListRequest: number;
   kind: "new" | "existing" | "uncertain";
   nowMs: number;
+  workOverview?: HomeInflowWorkOverview;
 }) {
-  const mobile = useSinglePaneInflow();
+  const narrow = useSinglePaneInflow() || Boolean(singlePane);
+  const mobile = narrow || Boolean(planFirst);
+  const decisionInbox = Boolean(planFirst && kind === "new");
+  const [, setDraftVersion] = useState(0);
+  const refreshDecision = useCallback(() => setDraftVersion((n) => n + 1), []);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const lastListRequest = useRef(deskListRequest);
+  useLayoutEffect(() => {
+    if (lastListRequest.current !== deskListRequest) setMobileDetailOpen(false);
+    lastListRequest.current = deskListRequest;
+  }, [deskListRequest]);
   const titleId = `home-inflow-title-${kind}`;
   const detailId = `home-inflow-detail-title-${kind}`;
   const queueTitleId = `home-inflow-queue-title-${kind}`;
   const queueCountId = `home-inflow-queue-count-${kind}`;
   const reviewRef = useRef<HTMLDivElement>(null);
   const queueRef = useRef<HTMLOListElement>(null);
-  const calendarResultRef = useRef<HTMLElement>(null);
+  const calendarResultTitleRef = useRef<HTMLHeadingElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const mobileBackRef = useRef<HTMLButtonElement>(null);
   const singleDetailWasOpen = useRef(false);
-  const returnQueue = useRef({ scrollTop: 0, rowIndex: 0 });
+  const lastOpenDecision = useRef<string>(undefined);
+  const returnQueue = useRef<{
+    scrollTop: number;
+    rowIndex: number;
+    viewportTop?: number;
+    id?: string;
+  }>({ scrollTop: 0, rowIndex: 0 });
   const [queueOverflows, setQueueOverflows] = useState(false);
   const allItems = useMemo(
     () => homeInflowByReceivedDate(items.filter(isProjectInflowAttentionItem)),
@@ -378,6 +689,7 @@ function HomeInflowGroup({
   );
   const preferenceKey = `home-inflow-view-${kind}`;
   const [preferredView, setView] = useState<"list" | "calendar">(() => {
+    if (planFirst) return initialView;
     try {
       const stored = window.sessionStorage.getItem(preferenceKey);
       return stored === "calendar" || stored === "list" ? stored : initialView;
@@ -391,7 +703,7 @@ function HomeInflowGroup({
   const [bulkFailed, setBulkFailed] = useState(0);
   const batchInFlight = useRef(false);
   const bulkTrigger = useRef<HTMLButtonElement>(null);
-  const bulkSelectAll = useRef<HTMLButtonElement>(null);
+  const bulkSelectAll = useRef<HTMLInputElement>(null);
   const bulkCancel = useRef<HTMLButtonElement>(null);
   const bulkConfirm = useRef<HTMLButtonElement>(null);
   const wasSelecting = useRef(false);
@@ -497,36 +809,133 @@ function HomeInflowGroup({
   }, [visibleItems, showDetail, showAll, selecting]);
   const [selectedConversationId, setSelectedConversationId] =
     useState<string>();
+  const [revealPrepared, setRevealPrepared] = useState<string>();
 
+  const retainedRequest =
+    assignmentFeedback &&
+    inflowConversationKey(assignmentFeedback.item) === selectedConversationId
+      ? assignmentFeedback.item
+      : undefined;
   const selectedItem =
     visibleItems.find(
       (item) => inflowConversationKey(item) === selectedConversationId,
-    ) ?? (view === "calendar" ? visibleItems[0] : undefined);
+    ) ??
+    retainedRequest ??
+    (view === "calendar" ? visibleItems[0] : undefined);
   const queueItems = visibleHomeInflowItems(
     visibleItems,
     selecting || view === "calendar" || showAll,
   );
+  const openPreparedItem = useCallback(
+    (item: ProjectInflowItem) => {
+      const id = inflowConversationKey(item);
+      const receivedAt = new Date(item.receivedAt);
+      const openInCalendar =
+        view === "calendar" && Number.isFinite(receivedAt.getTime());
+      if (openInCalendar) {
+        setRange(planningViewRange(range.mode, receivedAt));
+        setCalendarDetailOpen(true);
+      } else {
+        if (view === "calendar") {
+          setView("list");
+          setShowAll(true);
+        } else if (
+          !queueItems.some((row) => inflowConversationKey(row) === id)
+        ) {
+          setShowAll(true);
+        }
+      }
+      const rows = openInCalendar
+        ? homeInflowOnDate(allItems, receivedAt)
+        : allItems;
+      returnQueue.current = {
+        scrollTop: queueRef.current?.scrollTop ?? 0,
+        rowIndex: Math.max(0, rows.indexOf(item)),
+      };
+      setSelectedConversationId(id);
+      setMobileDetailOpen(true);
+      setRevealPrepared(id);
+    },
+    [allItems, queueItems, range.mode, view],
+  );
+  const consumedBriefReview = useRef<HomeBriefReviewRequest | undefined>(
+    undefined,
+  );
+  useLayoutEffect(() => {
+    if (
+      !briefReviewRequest ||
+      consumedBriefReview.current === briefReviewRequest
+    )
+      return;
+    consumedBriefReview.current = briefReviewRequest;
+    const candidate = allItems.find(
+      ({ id }) => id === briefReviewRequest.itemId,
+    );
+    if (
+      candidate &&
+      (requestOnly || projectInflowPromotionReadiness(candidate).canPromote)
+    )
+      openPreparedItem(candidate);
+  }, [allItems, briefReviewRequest, openPreparedItem, requestOnly]);
   const displayedItem =
     !selecting && (!mobile || mobileDetailOpen) ? selectedItem : undefined;
   const activeConversation = displayedItem
     ? inflowConversationKey(displayedItem)
     : undefined;
+  const inlineAssignment =
+    showDetail &&
+    assignmentFeedback &&
+    activeConversation === inflowConversationKey(assignmentFeedback.item)
+      ? assignmentFeedback
+      : undefined;
   const isSingleDetail = mobile && Boolean(showDetail && displayedItem);
+  const splitDecision = decisionInbox && !narrow && view === "list";
+  useLayoutEffect(() => {
+    if (!planFirst || !onReviewingChange) return;
+    onReviewingChange(isSingleDetail);
+    return () => onReviewingChange(false);
+  }, [planFirst, onReviewingChange, isSingleDetail]);
+  const replacingForm = inlineAssignment?.replaceForm === true;
+  const previousPlanFirst = useRef(planFirst);
+  useLayoutEffect(() => {
+    if (!previousPlanFirst.current && planFirst && selectedConversationId)
+      setMobileDetailOpen(true);
+    previousPlanFirst.current = planFirst;
+  }, [planFirst, selectedConversationId]);
 
-  // Run after the calendar's own focus restoration so the narrow result gets focus.
+  useLayoutEffect(() => {
+    if (!replacingForm) return;
+    detailRef.current
+      ?.querySelector(planFirst ? ".request-execution" : ".inflow-work-stage")
+      ?.scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+  }, [activeConversation, replacingForm, planFirst]);
+
+  useLayoutEffect(() => {
+    if (!revealPrepared || revealPrepared !== activeConversation) return;
+    const title = detailRef.current?.querySelector<HTMLElement>(
+      "[data-workspace-action-target]",
+    );
+    focusWorkspaceActionTarget(title);
+    setRevealPrepared(undefined);
+  }, [activeConversation, revealPrepared]);
+
+  // Run after the calendar's own focus restoration. Focus the title, not the scroll region.
   useEffect(() => {
     if (handledCalendarReveal.current === calendarReveal) return;
     handledCalendarReveal.current = calendarReveal;
-    if (!mobile || view !== "calendar") return;
-    const result = calendarResultRef.current;
-    if (!result?.getClientRects().length) return;
-    result.scrollIntoView({
-      block: "start",
+    if (view !== "calendar") return;
+    const title = calendarResultTitleRef.current;
+    if (!title?.getClientRects().length) return;
+    title.scrollIntoView({
+      block: "center",
       inline: "nearest",
       behavior: "instant",
     });
-    result.focus({ preventScroll: true });
-  }, [calendarReveal, mobile, view]);
+    title.focus({ preventScroll: true });
+  }, [calendarReveal, view]);
 
   useEffect(() => {
     if (!isSingleDetail) return;
@@ -544,7 +953,8 @@ function HomeInflowGroup({
     if (!detail?.getClientRects().length) return;
     detail.scrollTop = 0;
     if (!mobile && !changedView) {
-      detail.firstElementChild?.scrollIntoView({
+      // Bring the whole panel into view, so the plan's approve button is on screen with it.
+      detail.scrollIntoView({
         block: "nearest",
         inline: "nearest",
         behavior: "instant",
@@ -555,34 +965,73 @@ function HomeInflowGroup({
   useLayoutEffect(() => {
     const wasOpen = singleDetailWasOpen.current;
     singleDetailWasOpen.current = isSingleDetail;
-    if (isSingleDetail && !wasOpen) {
+    const switched =
+      decisionInbox &&
+      isSingleDetail &&
+      activeConversation !== lastOpenDecision.current;
+    lastOpenDecision.current = isSingleDetail ? activeConversation : undefined;
+    if (isSingleDetail && (!wasOpen || switched)) {
       const detail = detailRef.current;
       if (!detail?.getClientRects().length) return;
-      detail.scrollIntoView({
-        block: "start",
+      const queueTabs =
+        decisionInbox && !splitDecision
+          ? detail
+              .closest(".inflow-review-queues")
+              ?.querySelector(".home-inflow-tabs")
+          : null;
+      const anchor = splitDecision
+        ? (detail.querySelector(".assignment-decision__actions") ??
+          mobileBackRef.current)
+        : (queueTabs ?? detail);
+      anchor?.scrollIntoView({
+        block: splitDecision ? "nearest" : "start",
         inline: "nearest",
         behavior: "instant",
       });
-      mobileBackRef.current?.focus({ preventScroll: true });
+      const focusTarget = decisionInbox
+        ? detail.querySelector<HTMLElement>("[data-decision-heading]")
+        : undefined;
+      (
+        focusTarget ??
+        mobileBackRef.current ??
+        detail.querySelector<HTMLElement>("[data-workspace-action-target]")
+      )?.focus({ preventScroll: true });
     } else if (!isSingleDetail && wasOpen) {
       const queue = queueRef.current;
       if (!queue?.getClientRects().length) return;
-      const { scrollTop, rowIndex } = returnQueue.current;
+      const { scrollTop, rowIndex, viewportTop, id } = returnQueue.current;
       queue.scrollTop = scrollTop;
       const rows = queue.querySelectorAll<HTMLButtonElement>("button");
       const row =
+        (id
+          ? Array.from(rows).find((el) => el.dataset.decisionRow === id)
+          : undefined) ??
         queue.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
         rows[Math.min(rowIndex, rows.length - 1)];
+      row?.focus({ preventScroll: true });
+      if (
+        decisionInbox &&
+        row &&
+        viewportTop !== undefined &&
+        row.dataset.decisionRow === id
+      ) {
+        restoreQueueAnchor(queue, row, viewportTop);
+        // Closing detail also restores the home toolbar. Its layout is committed by our parent.
+        const frame = requestAnimationFrame(() => {
+          if (row.isConnected && document.activeElement === row)
+            restoreQueueAnchor(queue, row, viewportTop);
+        });
+        return () => cancelAnimationFrame(frame);
+      }
       row?.scrollIntoView({
         block: "nearest",
         inline: "nearest",
         behavior: "instant",
       });
-      row?.focus({ preventScroll: true });
     }
-  }, [isSingleDetail]);
+  }, [isSingleDetail, splitDecision, decisionInbox, activeConversation]);
 
-  if (!allItems.length) return null;
+  if (!allItems.length && !assignmentFeedback) return null;
   const dateLabel = new Intl.DateTimeFormat("ko-KR", {
     month: "long",
     day: "numeric",
@@ -592,29 +1041,58 @@ function HomeInflowGroup({
   return (
     <section
       className="home-inflow"
+      data-decision-inbox={decisionInbox || undefined}
       aria-labelledby={titleId}
       data-view={view}
       data-detail-open={showDetail}
       data-bulk-selection={selecting || undefined}
       onKeyDown={(event) => {
-        if (!selecting || event.key !== "Escape") return;
-        event.stopPropagation();
-        event.preventDefault();
-        if (!batchInFlight.current) closeBulk();
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        if (selecting) {
+          event.stopPropagation();
+          event.preventDefault();
+          if (!batchInFlight.current) closeBulk();
+        } else if (
+          decisionInbox &&
+          isSingleDetail &&
+          event.target instanceof HTMLElement &&
+          detailRef.current?.contains(event.target)
+        ) {
+          if (
+            event.target.closest(
+              "input, textarea, select, [contenteditable=true], dialog[open]",
+            )
+          )
+            return;
+          const openSection = event.target.closest("details[open]");
+          if (openSection instanceof HTMLDetailsElement) {
+            openSection.open = false;
+            openSection.querySelector("summary")?.focus();
+          } else {
+            setMobileDetailOpen(false);
+          }
+          event.preventDefault();
+          event.stopPropagation();
+        }
       }}
     >
+      {assignmentFeedback &&
+        !inlineAssignment &&
+        !(lineInBriefing && !assignmentFeedback.holding) && (
+          <DetachedAssignment feedback={assignmentFeedback} />
+        )}
       <header className="home-inflow__heading">
         <div className="home-inflow__heading-copy">
-          <span>
-            {kind === "new"
-              ? copy.projects.inflowHomeEyebrow
-              : kind === "existing"
-                ? copy.projects.inflowExistingEyebrow
-                : "AI 분류 확인"}
-          </span>
           <h2 id={titleId}>
             {kind === "new"
-              ? copy.projects.inflowNewTitle
+              ? planFirst
+                ? studio.unread
+                : copy.projects.inflowNewTitle
               : kind === "existing"
                 ? copy.projects.inflowExistingTitle
                 : copy.projects.inflowUncertainTitle}
@@ -634,27 +1112,52 @@ function HomeInflowGroup({
         </strong>
       </header>
 
+      {!planFirst &&
+        !selecting &&
+        !isSingleDetail &&
+        Boolean(workOverview?.length) && (
+          <div className="home-inflow-work-overview">
+            <div
+              className="home-inflow-work-overview__counts"
+              aria-label={copy.projects.inflowHomeWorkOverview}
+              role="group"
+            >
+              <Sparkles aria-hidden="true" />
+              <ul>
+                {workOverview?.map(({ kind, label }) => (
+                  <li key={kind} data-work-count={kind}>
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
       {selecting ? (
         <div
-          className="home-inflow-bulk__toolbar"
+          className="home-inflow-bulk__toolbar selection-bar"
           role="group"
           aria-label={copy.projects.inflowBulkToolbar}
         >
-          <button
-            ref={bulkSelectAll}
-            className="secondary-button focus-visible-control"
-            type="button"
-            disabled={saving || !!bulkSaving}
-            onClick={() =>
-              setPicked(
-                new Set(allPicked ? [] : allItems.map(inflowReviewSnapshotKey)),
-              )
-            }
-          >
-            {allPicked
-              ? copy.projects.inflowBulkClear
-              : copy.projects.inflowBulkSelectAll(allItems.length)}
-          </button>
+          <label className="selection-bar__all">
+            <SelectionCheckbox
+              inputRef={bulkSelectAll}
+              label={copy.projects.inflowBulkSelectAll(allItems.length)}
+              checked={allItems.length > 0 && allPicked}
+              mixed={selectedForBulk.length > 0 && !allPicked}
+              disabled={saving || !!bulkSaving || !allItems.length}
+              onChange={(checked) =>
+                setPicked(
+                  new Set(checked ? allItems.map(inflowReviewSnapshotKey) : []),
+                )
+              }
+            />
+            {copy.projects.inflowBulkSelectAll(allItems.length)}
+          </label>
+          <span className="selection-bar__count" role="status">
+            {copy.projects.inflowBulkCount(selectedForBulk.length)}
+          </span>
           <button
             ref={bulkCancel}
             className="secondary-button focus-visible-control"
@@ -768,13 +1271,12 @@ function HomeInflowGroup({
         {showDetail && (
           <div
             className="home-inflow-review__selection"
-            data-mobile-detail={isSingleDetail}
+            data-mobile-detail={isSingleDetail && !splitDecision}
+            data-decision-split={(splitDecision && isSingleDetail) || undefined}
             data-has-selection={Boolean(displayedItem)}
           >
             <aside
-              ref={view === "calendar" ? calendarResultRef : undefined}
               className="home-inflow-review__queue"
-              tabIndex={view === "calendar" ? -1 : undefined}
               aria-labelledby={
                 view === "calendar"
                   ? `${queueTitleId} ${queueCountId}`
@@ -782,11 +1284,21 @@ function HomeInflowGroup({
               }
             >
               <div className="home-inflow-review__queue-heading">
-                <strong id={queueTitleId}>
-                  {view === "calendar"
-                    ? copy.projects.inflowHomeReceivedOn(dateLabel)
-                    : copy.projects.inflowHomeQueueTitle}
-                </strong>
+                {view === "calendar" ? (
+                  <h3
+                    ref={calendarResultTitleRef}
+                    className="home-inflow-review__result-title focus-visible-control"
+                    id={queueTitleId}
+                    aria-describedby={queueCountId}
+                    tabIndex={-1}
+                  >
+                    {copy.projects.inflowHomeReceivedOn(dateLabel)}
+                  </h3>
+                ) : (
+                  <strong id={queueTitleId}>
+                    {copy.projects.inflowHomeQueueTitle}
+                  </strong>
+                )}
                 <span id={queueCountId}>
                   {view === "calendar"
                     ? `${visibleItems.length}건`
@@ -803,13 +1315,11 @@ function HomeInflowGroup({
                         reviewRef.current?.querySelector<HTMLButtonElement>(
                           '.planning-calendar__day[aria-pressed="true"], .planning-week__date[aria-pressed="true"]',
                         );
-                      if (mobile) {
-                        selectedDate?.scrollIntoView({
-                          block: "nearest",
-                          inline: "nearest",
-                          behavior: "instant",
-                        });
-                      }
+                      selectedDate?.scrollIntoView({
+                        block: "nearest",
+                        inline: "nearest",
+                        behavior: "instant",
+                      });
                       selectedDate?.focus({ preventScroll: true });
                     }}
                   >
@@ -829,9 +1339,15 @@ function HomeInflowGroup({
                       (selectedItem
                         ? inflowConversationKey(selectedItem)
                         : undefined);
-                  const Mark = active ? CheckCircle2 : Circle;
+                  const workCue = workCueFor(item);
+                  const decision =
+                    decisionInbox && workCue === "review" && !selecting
+                      ? savedHomeAssignmentDecision(item)
+                      : undefined;
                   const priority =
-                    kind === "new" ? newWorkPriority(item) : undefined;
+                    kind === "new" && workCue === "review"
+                      ? newWorkPriority(item)
+                      : undefined;
                   const receivedAt = new Date(item.receivedAt);
                   const age = formatHomeInflowAge(receivedAt.getTime(), nowMs);
                   return (
@@ -839,11 +1355,24 @@ function HomeInflowGroup({
                       <button
                         className="home-inflow-review__queue-item focus-visible-control"
                         type="button"
-                        aria-pressed={active}
-                        data-active={!selecting && active}
+                        role={selecting ? "checkbox" : undefined}
+                        aria-checked={selecting ? active : undefined}
+                        aria-pressed={
+                          selecting
+                            ? undefined
+                            : active && (!decisionInbox || isSingleDetail)
+                        }
+                        data-active={
+                          !selecting &&
+                          active &&
+                          (!decisionInbox || isSingleDetail)
+                        }
+                        data-decision-row={
+                          decisionInbox ? conversationId : undefined
+                        }
                         data-picked={selecting ? active : undefined}
                         disabled={selecting && (saving || !!bulkSaving)}
-                        onClick={() => {
+                        onClick={(event) => {
                           if (selecting) {
                             setPicked((current) => {
                               const next = new Set(current);
@@ -856,21 +1385,27 @@ function HomeInflowGroup({
                           returnQueue.current = {
                             scrollTop: queueRef.current?.scrollTop ?? 0,
                             rowIndex,
+                            ...(decisionInbox && {
+                              viewportTop:
+                                event.currentTarget.getBoundingClientRect().top,
+                              id: conversationId,
+                            }),
                           };
                           setSelectedConversationId(conversationId);
                           setMobileDetailOpen(true);
                         }}
                       >
                         {selecting && (
-                          <Mark
-                            aria-hidden="true"
+                          <SelectionMark
+                            checked={active}
                             className="home-inflow-bulk__mark"
                           />
                         )}
                         <span className="home-inflow-review__queue-summary">
                           <span className="home-inflow-review__queue-title-line">
                             <span className="home-inflow-review__queue-title">
-                              {item.suggestedTaskTitle}
+                              {item.suggestedTaskTitle ||
+                                (decisionInbox ? studio.untitled : "")}
                             </span>
                             {priority !== undefined && (
                               <span
@@ -883,18 +1418,50 @@ function HomeInflowGroup({
                                 {copy.projects.inflowPriorityLevels[priority]}
                               </span>
                             )}
+                            {decisionInbox && (
+                              <ChevronRight
+                                className="assignment-decision-row__open"
+                                aria-hidden="true"
+                              />
+                            )}
                           </span>
                           <span className="home-inflow-review__queue-origin">
-                            {kind === "existing" && (
-                              <span>
-                                {copy.projects.inflowExistingRowBadge}
+                            {decision ? (
+                              <span
+                                className="assignment-decision-cue"
+                                data-decision={decision.kind}
+                              >
+                                {decision.kind === "ready" ? (
+                                  <CheckCircle2 aria-hidden="true" />
+                                ) : (
+                                  <ListFilter aria-hidden="true" />
+                                )}
+                                <b>
+                                  {decision.kind === "ready"
+                                    ? studio.ready
+                                    : studio.judgment}
+                                </b>
+                                <span>
+                                  {decision.kind === "ready"
+                                    ? decision.assignee || studio.noAssignee
+                                    : studio.choose(
+                                        decision.missing
+                                          .map((field) => studio.fields[field])
+                                          .join("·"),
+                                      )}
+                                </span>
                               </span>
+                            ) : (
+                              !selecting && (
+                                <QueueWorkCue item={item} cue={workCue} />
+                              )
                             )}
                             <small>{item.sourceName}</small>
                           </span>
                         </span>
                         <span className="home-inflow-review__queue-meta">
                           <strong>
+                            {decisionInbox && <span>{studio.sender} </span>}
                             {item.senderName ??
                               copy.projects.inflowSenderPending}
                           </strong>
@@ -962,7 +1529,7 @@ function HomeInflowGroup({
                 aria-labelledby={detailId}
               >
                 <header>
-                  {mobile && (
+                  {mobile && !requestOnly && (
                     <button
                       ref={mobileBackRef}
                       type="button"
@@ -971,21 +1538,43 @@ function HomeInflowGroup({
                         setMobileDetailOpen(false);
                       }}
                     >
-                      <ArrowLeft aria-hidden="true" />
-                      요청 목록으로
+                      {splitDecision ? (
+                        <X aria-hidden="true" />
+                      ) : (
+                        <ArrowLeft aria-hidden="true" />
+                      )}
+                      {splitDecision ? studio.closeDetail : "요청 목록으로"}
                     </button>
                   )}
                   <span>{copy.projects.inflowHomeSelectedLabel}</span>
-                  <strong id={detailId}>
-                    {copy.projects.inflowHomeSelectedRequest(
-                      displayedItem.senderName || "",
-                    )}
+                  <strong
+                    id={detailId}
+                    tabIndex={-1}
+                    data-workspace-action-target
+                    className="focus-visible-control"
+                  >
+                    {decisionInbox
+                      ? `${studio.sender} · ${displayedItem.senderName || copy.projects.inflowSenderPending}`
+                      : copy.projects.inflowHomeSelectedRequest(
+                          displayedItem.senderName || "",
+                        )}
                   </strong>
                 </header>
                 <ul>
                   <InflowItemRow
                     key={inflowConversationKey(displayedItem)}
                     inlinePromotion
+                    planFirst={planFirst}
+                    onDecisionDraftChange={
+                      decisionInbox ? refreshDecision : undefined
+                    }
+                    questionRequest={
+                      briefReviewRequest?.question &&
+                      briefReviewRequest.itemId === displayedItem.id
+                        ? briefReviewRequest
+                        : undefined
+                    }
+                    homeAssignmentResult={inlineAssignment}
                     item={displayedItem}
                     saving={saving}
                     onPromote={onPromote}
@@ -1025,6 +1614,15 @@ export function isUncertainInflow(item: ProjectInflowItem): boolean {
     (item.analysisStatus === "failed" ||
       (item.analysisClassification != null &&
         item.analysisClassification !== "new_task"))
+  );
+}
+
+export function isNewHomeInflow(item: ProjectInflowItem): boolean {
+  return (
+    item.status === "pending" &&
+    !item.reviewed &&
+    !item.promotedTaskId &&
+    !isUncertainInflow(item)
   );
 }
 

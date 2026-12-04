@@ -24,7 +24,8 @@ const MAX_REFERENCE_DOCUMENTS: usize = 4;
 const MAX_REFERENCE_URL_CHARS: usize = 2_048;
 const MAX_REFERENCE_ID_CHARS: usize = 64;
 const MAX_REFERENCE_CONTENT_CHARS: usize = 40_000;
-const ANALYSIS_VERSION: &str = "inflow-v2";
+const ANALYSIS_VERSION: &str = "inflow-v3";
+pub const MAX_ASSIGNMENT_QUOTE_CHARS: usize = 180;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InflowAnalysisState {
@@ -64,6 +65,8 @@ pub struct ProjectInflowAnalysis {
     pub suggested_assignee_name: Option<String>,
     pub suggested_due_at: Option<OffsetDateTime>,
     pub suggested_priority: Option<i16>,
+    pub assignment_evidence: Option<InflowAssignmentEvidence>,
+    pub urgent_bug_evidence: Option<InflowUrgentBugEvidence>,
     pub reference_documents: Vec<InflowReferenceDocument>,
     pub linked_task_id: Option<Uuid>,
     pub error_code: Option<String>,
@@ -113,7 +116,31 @@ pub struct InflowAnalysisResult {
     pub suggested_assignee_name: Option<String>,
     pub suggested_due_at: Option<OffsetDateTime>,
     pub suggested_priority: Option<i16>,
+    pub assignment_evidence: Option<InflowAssignmentEvidence>,
+    pub urgent_bug_evidence: Option<InflowUrgentBugEvidence>,
     pub reference_documents: Vec<InflowReferenceDocument>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct InflowAssignmentEvidence {
+    pub assignee: Option<InflowAssignmentQuote>,
+    pub priority: Option<InflowAssignmentQuote>,
+    pub deadline: Option<InflowAssignmentQuote>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct InflowAssignmentQuote {
+    pub quote: String,
+    pub itsm_issue_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct InflowUrgentBugEvidence {
+    pub production_impact: InflowAssignmentQuote,
+    pub immediate_fix: InflowAssignmentQuote,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +173,8 @@ struct ProjectInflowAnalysisRow {
     suggested_assignee_name: Option<String>,
     suggested_due_at: Option<OffsetDateTime>,
     suggested_priority: Option<i16>,
+    assignment_evidence: Option<Json<InflowAssignmentEvidence>>,
+    urgent_bug_evidence: Option<Json<InflowUrgentBugEvidence>>,
     reference_documents: Json<Vec<InflowReferenceDocument>>,
     linked_task_id: Option<Uuid>,
     error_code: Option<String>,
@@ -208,6 +237,21 @@ impl InflowAnalysisResult {
                 .reference_documents
                 .iter()
                 .any(|document| !document.is_valid())
+            || self.assignment_evidence.as_ref().is_some_and(|evidence| {
+                self.classification != InflowClassification::NewTask
+                    || (evidence.assignee.is_some() != self.suggested_assignee_name.is_some())
+                    || (self.suggested_due_at.is_some() && evidence.deadline.is_none())
+                    || [&evidence.assignee, &evidence.priority, &evidence.deadline]
+                        .into_iter()
+                        .flatten()
+                        .any(|quote| !valid_source_quote(quote, &self.reference_documents))
+            })
+            || self.urgent_bug_evidence.as_ref().is_some_and(|evidence| {
+                self.classification != InflowClassification::NewTask
+                    || [&evidence.production_impact, &evidence.immediate_fix]
+                        .iter()
+                        .any(|quote| !valid_source_quote(quote, &self.reference_documents))
+            })
         {
             return Err(StorageError::InvalidConfiguration);
         }
@@ -294,6 +338,8 @@ impl TryFrom<ProjectInflowAnalysisRow> for ProjectInflowAnalysis {
             suggested_assignee_name: row.suggested_assignee_name,
             suggested_due_at: row.suggested_due_at,
             suggested_priority: row.suggested_priority,
+            assignment_evidence: row.assignment_evidence.map(|value| value.0),
+            urgent_bug_evidence: row.urgent_bug_evidence.map(|value| value.0),
             reference_documents: row.reference_documents.0,
             linked_task_id: row.linked_task_id,
             error_code: row.error_code,
@@ -352,6 +398,7 @@ impl Database {
                 analysis.suggested_task_title, analysis.suggested_action_items,
                 analysis.suggested_completion_criteria, analysis.suggested_assignee_name,
                 analysis.suggested_due_at, analysis.suggested_priority, analysis.linked_task_id,
+                analysis.assignment_evidence, analysis.urgent_bug_evidence,
                 analysis.reference_documents, analysis.error_code, analysis.version
              FROM (
                 SELECT DISTINCT item.project_id, item.source_id,
@@ -615,6 +662,7 @@ impl Database {
                  suggested_priority = $12, linked_task_id = $13,
                  analysis_model_id = $14, analysis_version = $15,
                  reference_documents = $16,
+                 assignment_evidence = $17, urgent_bug_evidence = $18,
                  analyzed_revision = source_revision, analyzed_at = NOW(),
                  claim_owner = NULL, claim_expires_at = NULL,
                  error_code = NULL
@@ -640,6 +688,8 @@ impl Database {
         .bind(job.processing_model_id.as_deref())
         .bind(ANALYSIS_VERSION)
         .bind(Json(&reference_documents))
+        .bind(result.assignment_evidence.as_ref().map(Json))
+        .bind(result.urgent_bug_evidence.as_ref().map(Json))
         .fetch_one(&mut *transaction)
         .await
         .map_err(classify)?;
@@ -883,6 +933,7 @@ async fn analyses(
             suggested_task_title, suggested_action_items,
             suggested_completion_criteria, suggested_assignee_name,
             suggested_due_at, suggested_priority, linked_task_id,
+            assignment_evidence, urgent_bug_evidence,
             reference_documents, error_code, version
          FROM project_inflow_analyses
          WHERE user_id = $1 AND ($2::UUID IS NULL OR project_id = $2)
@@ -1045,6 +1096,23 @@ fn reference_documents_for_persistence(
         .collect()
 }
 
+fn valid_source_quote(
+    quote: &InflowAssignmentQuote,
+    documents: &[InflowReferenceDocument],
+) -> bool {
+    valid_text(&quote.quote, MAX_ASSIGNMENT_QUOTE_CHARS)
+        && quote.itsm_issue_id.as_ref().is_none_or(|id| {
+            documents.iter().any(|document| {
+                document.external_id == *id
+                    && document.error_code.is_none()
+                    && document
+                        .original_content
+                        .as_ref()
+                        .is_some_and(|text| text.contains(&quote.quote))
+            })
+        })
+}
+
 fn valid_text(value: &str, maximum: usize) -> bool {
     let value = value.trim();
     !value.is_empty()
@@ -1105,6 +1173,8 @@ mod tests {
             suggested_assignee_name: None,
             suggested_due_at: None,
             suggested_priority: Some(1),
+            assignment_evidence: None,
+            urgent_bug_evidence: None,
             reference_documents: Vec::new(),
         };
         assert!(result.validate().is_ok());
@@ -1122,6 +1192,8 @@ mod tests {
             suggested_assignee_name: None,
             suggested_due_at: None,
             suggested_priority: None,
+            assignment_evidence: None,
+            urgent_bug_evidence: None,
             reference_documents: Vec::new(),
         };
         assert!(result.validate().is_err());
@@ -1141,6 +1213,8 @@ mod tests {
             suggested_assignee_name: None,
             suggested_due_at: None,
             suggested_priority: Some(1),
+            assignment_evidence: None,
+            urgent_bug_evidence: None,
             reference_documents: vec![InflowReferenceDocument {
                 provider: "itsm".to_owned(),
                 url: "https://itsm.example/issues/3876".to_owned(),

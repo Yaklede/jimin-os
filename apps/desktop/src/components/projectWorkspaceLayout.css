@@ -1,0 +1,236 @@
+.projects-page--work-first > .projects-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.projects-page--work-first .projects-list {
+  position: static;
+  max-height: none;
+}
+
+.projects-page--work-first .projects-list .projects-surface {
+  max-height: none;
+  overflow: visible;
+}
+
+.projects-page--work-first .projects-heading,
+.projects-page--work-first .project-detail__heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.projects-heading__actions,
+.project-chat-settings__actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.projects-page--work-first > .workspace-tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.projects-page--work-first .workspace-tabs__button {
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.projects-page--work-first .workspace-tabs__button svg {
+  flex: none;
+}
+
+.projects-page--work-first
+  :is(
+    .workspace-tabs__button,
+    .project-detail-tabs__button
+  )[aria-selected="true"] {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.projects-page--work-first
+  .project-detail-tabs__button[aria-selected="true"]
+  small {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  color: var(--text-strong);
+}
+
+.projects-page--work-first .project-detail__back {
+  display: inline-flex;
+  min-height: 44px;
+  justify-self: start;
+}
+
+.projects-page--work-first .project-detail__work-header {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.project-detail__work-header h1 {
+  margin: 0 0 4px;
+  color: var(--text-strong);
+  font-size: 24px;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+.projects-page--work-first .project-overview-disclosure > summary {
+  min-height: 44px;
+  align-items: center;
+}
+
+.projects-secondary-tools__body {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding-block: 8px 16px;
+}
+
+.projects-secondary-tools__body > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.projects-page--work-first .project-detail-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.projects-page--work-first .project-detail-tabs__button {
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.project-chat-settings,
+.chat-recovery-notice {
+  min-width: 0;
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  background: var(--surface);
+}
+
+.project-chat-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.project-connections .project-chat-settings {
+  padding: 0;
+  background: transparent;
+}
+
+.project-chat-settings__heading,
+.project-chat-settings__problem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.project-chat-settings h3,
+.project-chat-settings__subheading,
+.project-chat-settings p,
+.chat-recovery-notice p {
+  margin: 0;
+}
+
+.project-chat-settings__heading p,
+.chat-recovery-notice__copy p + p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.project-chat-settings__actions button,
+.project-chat-settings__heading button,
+.project-chat-settings__problem button,
+.chat-recovery-notice button {
+  min-height: 44px;
+}
+
+.project-chat-settings .project-inflow__sources li strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.chat-recovery-notice {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+
+.chat-recovery-notice > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--warning);
+}
+
+.chat-recovery-notice__copy {
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.chat-recovery-notice__copy strong {
+  color: var(--text-strong);
+}
+
+.chat-recovery-notice__copy p:first-child span {
+  display: inline-block;
+  margin-inline-start: 8px;
+}
+
+.chat-recovery-notice .project-chat-settings__error {
+  color: var(--text-strong);
+}
+
+@media (max-width: 720px) {
+  .os-shell .projects-page--work-first .project-detail-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin-inline: 0;
+    padding: 4px;
+    overflow: visible;
+    border-radius: var(--radius-control);
+    background: var(--surface-subtle);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .os-shell .projects-page--work-first .project-detail-tabs__button {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding: 4px;
+    white-space: normal;
+  }
+
+  .projects-page--work-first .project-detail__heading {
+    align-items: start;
+  }
+
+  .chat-recovery-notice {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .chat-recovery-notice > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .chat-recovery-notice__copy p:first-child span {
+    display: block;
+    margin-inline-start: 0;
+  }
+}

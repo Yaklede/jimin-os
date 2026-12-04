@@ -1,8 +1,10 @@
+mod assignment_receipt;
 pub mod auth;
 pub mod calendar_oauth;
 mod chat_routing;
 mod completion_reviews;
 pub mod config;
+mod deadline_followup;
 mod delivery_recovery;
 mod device_signals;
 pub mod gmail_oauth;
@@ -449,6 +451,8 @@ pub struct TaskResponse {
     completion_note: Option<String>,
     workflow_state: String,
     waiting_reason: Option<String>,
+    /// The original registration time, not the last edit or deadline.
+    created_at: String,
     version: i64,
 }
 
@@ -1027,6 +1031,9 @@ pub struct ProjectInflowItemResponse {
     suggested_assignee_name: Option<String>,
     suggested_due_at: Option<String>,
     suggested_priority: Option<i16>,
+    assignment_evidence: Option<InflowAssignmentEvidenceResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    urgent_bug_evidence: Option<InflowUrgentBugEvidenceResponse>,
     analysis_status: String,
     source_revision: Option<i32>,
     analyzed_revision: Option<i32>,
@@ -1040,6 +1047,8 @@ pub struct ProjectInflowItemResponse {
     messages: Vec<ProjectInflowMessageResponse>,
     status: String,
     promoted_task_id: Option<uuid::Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    registered_task: Option<TaskResponse>,
     acknowledged: bool,
     reviewed: bool,
     dismissal_reason: Option<String>,
@@ -1053,6 +1062,37 @@ pub struct ProjectInflowItemResponse {
     notifiable_assignee_names: Vec<String>,
     assignee_notification_available: bool,
     version: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct InflowAssignmentEvidenceResponse {
+    assignee: Option<InflowAssignmentQuoteResponse>,
+    priority: Option<InflowAssignmentQuoteResponse>,
+    deadline: Option<InflowAssignmentQuoteResponse>,
+}
+
+#[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct InflowUrgentBugEvidenceResponse {
+    production_impact: InflowAssignmentQuoteResponse,
+    immediate_fix: InflowAssignmentQuoteResponse,
+}
+
+#[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct InflowAssignmentQuoteResponse {
+    quote: String,
+    itsm_issue_id: Option<String>,
+}
+
+impl From<jimin_storage::inflow_analysis::InflowAssignmentQuote> for InflowAssignmentQuoteResponse {
+    fn from(value: jimin_storage::inflow_analysis::InflowAssignmentQuote) -> Self {
+        Self {
+            quote: value.quote,
+            itsm_issue_id: value.itsm_issue_id,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
@@ -1805,7 +1845,9 @@ pub(crate) fn error_response(
         sync_project_google_chat_source,
         list_project_inflow_items,
         decide_project_inflow_item,
+        assignment_receipt::get_assignment_receipt,
         ticket_prompt::generate,
+        ticket_prompt::review_question,
         get_home_snapshot,
         refresh_work_brief,
         list_recommendations,
@@ -1948,6 +1990,9 @@ pub(crate) fn error_response(
         DeleteProjectItsmConnectionQuery,
         ProjectInflowDecisionRequest,
         ProjectInflowListQuery,
+        jimin_storage::assignment_receipt::AssignmentReceipt,
+        jimin_storage::assignment_receipt::AssignmentDelivery,
+        assignment_receipt::AssignmentReceiptResponse,
         TaskResponse,
         TaskListResponse,
         project_completed_history::HistoryQuery,
@@ -1975,6 +2020,8 @@ pub(crate) fn error_response(
         HomeSnapshotResponse,
         jimin_storage::delivery_recovery::DeliveryRecovery,
         jimin_storage::ticket_prompt::DraftRequest,
+        jimin_storage::ticket_prompt::ReviewQuestion,
+        jimin_storage::ticket_prompt::ReviewAnswer,
         jimin_storage::ticket_prompt::DraftResponse,
         jimin_storage::ticket_prompt::SkillCandidate,
         jimin_storage::ticket_prompt::SkillSuggestion,
@@ -2068,6 +2115,7 @@ pub fn openapi_document() -> utoipa::openapi::OpenApi {
     document.merge(scheduled_work::ScheduledWorkApiDoc::openapi());
     document.merge(completion_reviews::CompletionReviewsApiDoc::openapi());
     document.merge(chat_routing::ChatRoutingApiDoc::openapi());
+    document.merge(deadline_followup::FollowupApiDoc::openapi());
     document
 }
 
@@ -2204,6 +2252,7 @@ pub fn router(state: ApiState) -> Router {
         .merge(scheduled_work::routes())
         .merge(completion_reviews::routes())
         .merge(chat_routing::routes())
+        .merge(deadline_followup::routes())
         .merge(meetings::routes());
 
     let allowed_origins = allowed_client_origins(state.trusted_network());
@@ -2378,6 +2427,10 @@ fn google_chat_router() -> Router<ApiState> {
         .route(
             "/v1/projects/{project_id}/inflow/{item_id}/decision",
             post(decide_project_inflow_item),
+        )
+        .route(
+            "/v1/projects/{project_id}/inflow/{item_id}/receipt",
+            get(assignment_receipt::get_assignment_receipt),
         )
 }
 
@@ -2704,48 +2757,13 @@ pub fn spawn_webhook_delivery_worker(state: &ApiState) -> Option<tokio::task::Jo
                     if delivery.payload.get("replyCompletion").is_some()
                         || delivery.payload.get("taskChatKind").is_some()
                     {
-                        let result = if let Some(runtime) = &reply_runtime {
-                            scheduled_chat_reply::deliver_reminder(
-                                &planning,
-                                runtime,
-                                delivery.id,
-                                &worker_id,
-                                delivery.attempt_count,
-                            )
-                            .await
-                        } else {
-                            Err(GoogleChatOAuthError::Configuration)
-                        };
-                        match result {
-                            Ok(message) => {
-                                let _ = planning
-                                    .complete_scheduled_reply_delivery(
-                                        delivery.id,
-                                        &worker_id,
-                                        delivery.attempt_count,
-                                        &message.message_name,
-                                        &message.thread_name,
-                                    )
-                                    .await;
-                            }
-                            Err(error) => {
-                                let code = error.failure_code();
-                                let _ = planning
-                                    .fail_webhook_delivery(
-                                        delivery.id,
-                                        &worker_id,
-                                        delivery.attempt_count,
-                                        None,
-                                        code,
-                                    )
-                                    .await;
-                                warn!(
-                                    event = "scheduled_chat_reply.delivery_failed",
-                                    error_code = code,
-                                    attempt = delivery.attempt_count
-                                );
-                            }
-                        }
+                        scheduled_chat_reply::dispatch_claimed_reminder(
+                            &planning,
+                            reply_runtime.as_deref(),
+                            &delivery,
+                            &worker_id,
+                        )
+                        .await;
                         continue;
                     }
                     match runtime.deliver(&delivery).await {
@@ -8056,7 +8074,14 @@ async fn decide_project_inflow_item(
                     item = refreshed;
                 }
             }
-            project_inflow_decision_response(planning, user_id, item, request_id).await
+            project_inflow_decision_response(
+                planning,
+                user_id,
+                item,
+                request.decision == "promote",
+                request_id,
+            )
+            .await
         }
         Ok(_) => {
             let (code, message) = match request.decision.as_str() {
@@ -8088,8 +8113,20 @@ async fn project_inflow_decision_response(
     planning: &Database,
     user_id: uuid::Uuid,
     item: ProjectInflowItem,
+    include_registered_task: bool,
     request_id: RequestId,
 ) -> Response {
+    let registered_task = if include_registered_task {
+        assignment_receipt::registered_task(
+            planning,
+            user_id,
+            item.project_id,
+            item.promoted_task_id,
+        )
+        .await
+    } else {
+        None
+    };
     let mut candidate = single_project_inflow_candidate(item);
     let read_failed = match planning
         .project_inflow_analyses_for_items(user_id, &[candidate.representative.id])
@@ -8102,13 +8139,14 @@ async fn project_inflow_decision_response(
         Err(_) => true,
     };
     match project_inflow_item_response(candidate) {
-        Ok(mut response) if read_failed => {
-            // The decision already committed. Do not claim the analysis is absent
-            // or invite the client to submit the decision again.
-            response.analysis_error_code = Some("inflow.analysis_unavailable".to_owned());
+        Ok(mut response) => {
+            response.registered_task = registered_task;
+            if read_failed {
+                // The decision already committed. Do not invite the client to submit it again.
+                response.analysis_error_code = Some("inflow.analysis_unavailable".to_owned());
+            }
             no_store_json(response)
         }
-        Ok(response) => no_store_json(response),
         Err(()) => unavailable_response(request_id),
     }
 }
@@ -9041,6 +9079,18 @@ fn project_inflow_item_response(
     };
     let message_count = messages.len();
     let analysis_status = inflow_analysis_status(analysis.as_ref());
+    let urgent_bug_evidence = analysis
+        .as_ref()
+        .filter(|value| {
+            analysis_status == "ready"
+                && value.classification == Some(InflowClassification::NewTask)
+                && value.analyzed_revision == Some(value.source_revision)
+        })
+        .and_then(|value| value.urgent_bug_evidence.clone())
+        .map(|evidence| InflowUrgentBugEvidenceResponse {
+            production_impact: evidence.production_impact.into(),
+            immediate_fix: evidence.immediate_fix.into(),
+        });
     let conversation_id = analysis.as_ref().map(|analysis| analysis.id);
     let representative_item_id = analysis
         .as_ref()
@@ -9100,6 +9150,23 @@ fn project_inflow_item_response(
     let suggested_assignee_name = analysis
         .as_ref()
         .and_then(|analysis| analysis.suggested_assignee_name.clone());
+    let assignment_evidence = analysis
+        .as_ref()
+        .filter(|value| value.classification == Some(InflowClassification::NewTask))
+        .and_then(|value| {
+            value
+                .assignment_evidence
+                .clone()
+                .map(|evidence| InflowAssignmentEvidenceResponse {
+                    assignee: evidence.assignee.map(Into::into),
+                    priority: if value.suggested_priority == suggested_priority {
+                        evidence.priority.map(Into::into)
+                    } else {
+                        None
+                    },
+                    deadline: evidence.deadline.map(Into::into),
+                })
+        });
     let suggested_due_at = analysis
         .as_ref()
         .and_then(|analysis| analysis.suggested_due_at)
@@ -9144,6 +9211,8 @@ fn project_inflow_item_response(
         suggested_assignee_name,
         suggested_due_at,
         suggested_priority,
+        assignment_evidence,
+        urgent_bug_evidence,
         analysis_status: analysis_status.to_owned(),
         source_revision,
         analyzed_revision,
@@ -9161,6 +9230,7 @@ fn project_inflow_item_response(
         messages,
         status: project_inflow_status_name(representative.status).to_owned(),
         promoted_task_id: representative.promoted_task_id,
+        registered_task: None,
         acknowledged,
         reviewed,
         dismissal_reason,
@@ -9678,6 +9748,7 @@ fn task_response(task: Task) -> Result<TaskResponse, ()> {
         completion_note: task.completion_note,
         workflow_state: task.workflow_state,
         waiting_reason: task.waiting_reason,
+        created_at: task.created_at.format(&Rfc3339).map_err(|_| ())?,
         version: task.version,
     })
 }
@@ -11440,6 +11511,7 @@ mod tests {
                 "/v1/google-chat/connections/{account_id}",
                 "/v1/google-chat/connections/{account_id}/spaces",
                 "/v1/home",
+                "/v1/inflow/review-question",
                 "/v1/inflow/{item_id}/change-approval",
                 "/v1/me",
                 "/v1/meeting-recordings",
@@ -11463,6 +11535,7 @@ mod tests {
                 "/v1/projects/{project_id}/google-chat-sources/{source_id}/sync",
                 "/v1/projects/{project_id}/inflow",
                 "/v1/projects/{project_id}/inflow/{item_id}/decision",
+                "/v1/projects/{project_id}/inflow/{item_id}/receipt",
                 "/v1/projects/{project_id}/itsm-connection",
                 "/v1/projects/{project_id}/itsm-connection/confirm",
                 "/v1/projects/{project_id}/webhook-deliveries",
@@ -11495,8 +11568,10 @@ mod tests {
                 "/v1/task-completion-reviews",
                 "/v1/task-completion-reviews/{id}/decision",
                 "/v1/tasks",
+                "/v1/tasks/deadline-followups",
                 "/v1/tasks/{task_id}",
                 "/v1/tasks/{task_id}/complete",
+                "/v1/tasks/{task_id}/deadline-followup",
                 "/v1/ticket-prompt/draft",
                 "/v1/workspaces"
             ]
@@ -11553,6 +11628,7 @@ mod tests {
             "/v1/schedule-entries",
             "/v1/tasks",
             "/v1/tasks/{task_id}/complete",
+            "/v1/tasks/{task_id}/deadline-followup",
             "/v1/recommendations/{recommendation_id}/decisions",
             "/v1/gmail/accounts/authorizations",
             "/v1/google-chat/connections/authorizations",
@@ -11807,6 +11883,27 @@ mod tests {
             .await
             .expect("handler should respond");
         assert_eq!(decision_response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn deadline_followups_require_a_live_signed_session() {
+        let (state, _, _) = signed_auth_state(true);
+        let id = Uuid::now_v7();
+        let requests = [
+            Request::builder().uri("/v1/tasks/deadline-followups").body(Body::empty()).unwrap(),
+            Request::builder().method("POST").uri(format!("/v1/tasks/{id}/deadline-followup")).header("content-type","application/json")
+                .body(Body::from(serde_json::json!({"assignmentId":id,"expectedVersion":1,"message":"확인 요청"}).to_string())).unwrap(),
+        ];
+        for request in requests {
+            assert_eq!(
+                router(state.clone())
+                    .oneshot(request)
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::UNAUTHORIZED
+            );
+        }
     }
 
     #[tokio::test]
@@ -12375,6 +12472,8 @@ mod tests {
                 suggested_assignee_name: None,
                 suggested_due_at: None,
                 suggested_priority: Some(1),
+                assignment_evidence: None,
+                urgent_bug_evidence: None,
                 reference_documents: Vec::new(),
                 linked_task_id: None,
                 error_code: None,
@@ -12398,6 +12497,8 @@ mod tests {
                 suggested_assignee_name: None,
                 suggested_due_at: None,
                 suggested_priority: None,
+                assignment_evidence: None,
+                urgent_bug_evidence: None,
                 reference_documents: Vec::new(),
                 linked_task_id: None,
                 error_code: None,
@@ -12550,6 +12651,8 @@ mod tests {
                 suggested_assignee_name: None,
                 suggested_due_at: None,
                 suggested_priority: None,
+                assignment_evidence: None,
+                urgent_bug_evidence: None,
                 reference_documents: Vec::new(),
                 linked_task_id: Some(promoted_task_id),
                 error_code: None,
@@ -12636,6 +12739,8 @@ mod tests {
             suggested_assignee_name: None,
             suggested_due_at: None,
             suggested_priority: Some(1),
+            assignment_evidence: None,
+            urgent_bug_evidence: None,
             reference_documents: vec![jimin_storage::inflow_analysis::InflowReferenceDocument {
                 provider: "itsm".to_owned(),
                 url: "https://itsm.example.test/issues/3876".to_owned(),
@@ -12935,6 +13040,12 @@ mod tests {
                 .body(Body::empty())
                 .expect("request should be valid"),
             Request::builder()
+                .uri(format!(
+                    "/v1/projects/{project_id}/inflow/{item_id}/receipt"
+                ))
+                .body(Body::empty())
+                .expect("receipt request should be valid"),
+            Request::builder()
                 .method("POST")
                 .uri(format!(
                     "/v1/projects/{project_id}/inflow/{item_id}/decision"
@@ -13090,6 +13201,60 @@ mod tests {
                 .expect("handler should respond");
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         }
+    }
+
+    #[tokio::test]
+    async fn review_question_auth_validation_and_scoped_answer() {
+        let path =
+            std::env::temp_dir().join(format!("jimin-qa-{}.sock", uuid::Uuid::now_v7().simple()));
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let fake = Router::new().route(
+            "/review-question",
+            post(
+                |Json(input): Json<jimin_storage::ticket_prompt::ReviewQuestion>| async move {
+                    assert_eq!(input.context, "selected item");
+                    Json(serde_json::json!({"answer":"해당 원문에 담당자 정보가 없어요."}))
+                },
+            ),
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, fake).await });
+        let (state, token, _) = signed_auth_state(true);
+        let state = state.with_ticket_prompt_socket(path.clone());
+        for (authorized, question, expected) in [
+            (false, "담당자는?", StatusCode::UNAUTHORIZED),
+            (true, "   ", StatusCode::BAD_REQUEST),
+            (true, "담당자는?", StatusCode::OK),
+        ] {
+            let mut req = Request::builder()
+                .method("POST")
+                .uri("/v1/inflow/review-question")
+                .header("content-type", "application/json");
+            if authorized {
+                req = req.header("authorization", format!("Bearer {token}"));
+            }
+            let res = router(state.clone())
+                .oneshot(
+                    req.body(Body::from(
+                        serde_json::json!({"context":"selected item","question":question})
+                            .to_string(),
+                    ))
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), expected);
+            if expected == StatusCode::OK {
+                assert_eq!(res.headers()["cache-control"], "no-store");
+                let bytes = res.into_body().collect().await.unwrap().to_bytes();
+                assert!(
+                    serde_json::from_slice::<jimin_storage::ticket_prompt::ReviewAnswer>(&bytes)
+                        .unwrap()
+                        .is_valid()
+                );
+            }
+        }
+        server.abort();
+        tokio::fs::remove_file(path).await.unwrap();
     }
 
     #[tokio::test]

@@ -1,7 +1,8 @@
 export const ticketPromptCopy = {
   title: "나만 보는 프롬프트",
   help: "버튼을 누르면 AI가 티켓 분석을 바탕으로 초안을 만들어요. 고쳐서 복사할 수 있고, 여기서 실행하거나 Google Chat에 보내지 않아요.",
-  draftHelp: "내용을 고쳐서 복사할 수 있어요. 여기서 실행하거나 Google Chat에 보내지 않아요.",
+  draftHelp:
+    "내용을 고쳐서 복사할 수 있어요. 여기서 실행하거나 Google Chat에 보내지 않아요.",
   chooseTicket: "티켓 선택",
   chooseTicketHint: "어떤 티켓을 분석할지 선택해 주세요.",
   project: "스킬을 고를 프로젝트",
@@ -23,7 +24,8 @@ export const ticketPromptCopy = {
   regenerating: "초안 다시 만드는 중…",
   regenerated: "새 초안을 만들었어요.",
   generatedPair: "두 프로젝트 초안이 준비됐어요.",
-  regenerateFailed: "새 초안을 못 만들었어요. 기존 초안은 그대로예요. 다시 시도해 주세요.",
+  regenerateFailed:
+    "새 초안을 못 만들었어요. 기존 초안은 그대로예요. 다시 시도해 주세요.",
   restoreDraft: "이전 초안으로 되돌리기",
   restoredDraft: "이전 초안으로 되돌렸어요.",
   openSavedDraft: "이전에 만든 초안 열기",

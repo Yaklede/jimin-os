@@ -728,7 +728,9 @@ impl Database {
                 }
             }
             Some("queued" | "retry_wait") => RetryWebhookDeliveryOutcome::AlreadyQueued,
-            Some("sending" | "delivered") | None => RetryWebhookDeliveryOutcome::Conflict,
+            Some("sending" | "delivered" | "skipped") | None => {
+                RetryWebhookDeliveryOutcome::Conflict
+            }
             Some(_) => return Err(StorageError::PersistenceUnavailable),
         };
         transaction.commit().await.map_err(classify)?;

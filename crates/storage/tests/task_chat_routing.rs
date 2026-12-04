@@ -1,6 +1,6 @@
 //! No real account, message, notification or Redmine request is used here.
 use jimin_storage::{
-    Database, StorageError,
+    Database, EXPECTED_SCHEMA_VERSION, StorageError,
     google_chat::{NewProjectGoogleChatSource, ProviderGoogleChatMessage},
     planning::{NewTask, Task, TaskStatus, TaskUpdate},
     task_chat::ChatSourcePurpose,
@@ -13,6 +13,18 @@ use uuid::Uuid;
 
 async fn number(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
+}
+
+async fn migrate_through(pool: &PgPool, version: i64) {
+    let mut migrations = sqlx::migrate!("../../migrations");
+    migrations.migrations = Cow::Owned(
+        migrations
+            .iter()
+            .filter(|m| m.version <= version)
+            .cloned()
+            .collect(),
+    );
+    migrations.run(pool).await.unwrap();
 }
 fn message(
     space: &str,
@@ -158,15 +170,7 @@ fn assert_assignment_body(payload: &serde_json::Value) {
 async fn separate_collection_and_general_assignment_completion_contract() {
     let url = std::env::var("JIMIN_TEST_DATABASE_URL").expect("isolated test database required");
     let pool = PgPool::connect(&url).await.unwrap();
-    let mut baseline = sqlx::migrate!("../../migrations");
-    baseline.migrations = Cow::Owned(
-        baseline
-            .iter()
-            .filter(|m| m.version <= 65)
-            .cloned()
-            .collect(),
-    );
-    baseline.run(&pool).await.unwrap();
+    migrate_through(&pool, 65).await;
     let (owner, workspace, project, account, webhook, legacy_source, legacy_rule) = (
         Uuid::now_v7(),
         Uuid::now_v7(),
@@ -201,9 +205,9 @@ async fn separate_collection_and_general_assignment_completion_contract() {
     sqlx::query("INSERT INTO project_google_chat_sources(id,user_id,project_id,account_id,space_name,display_name) VALUES($1,$2,$3,$4,'spaces/legacy','기존 예약방')").bind(legacy_source).bind(owner).bind(project).bind(account).execute(&pool).await.unwrap();
     let legacy_definition = serde_json::json!({"title":"기존 예약","workspaceId":workspace,"projectId":project,"webhookId":webhook,"replyCompletionSourceId":legacy_source,"weekdays":[1,2,3,4,5],"time":"09:00","followUpTime":null,"timeZone":"Asia/Seoul","taskScope":"all_open","includeOverdue":true,"assigneeNames":[],"destination":"google_chat","mentionAssignees":true,"mentionNames":[],"includeSchedules":false});
     sqlx::query("INSERT INTO scheduled_work(id,user_id,workspace_id,project_id,definition,next_run_at) VALUES($1,$2,$3,$4,$5,NOW()+INTERVAL '1 day')").bind(legacy_rule).bind(owner).bind(workspace).bind(project).bind(&legacy_definition).execute(&pool).await.unwrap();
-    let db = Database::connect_lazy(&SecretString::from(url), 8, Duration::from_secs(3)).unwrap();
-    db.migrate().await.unwrap();
-    db.migrate().await.unwrap();
+    // Exercise the historical routing upgrade at its own version, then verify
+    // the same pre-existing route and rule still work on the current schema.
+    migrate_through(&pool, 66).await;
     assert_eq!(
         number(&pool, "SELECT schema_version FROM jimin_schema_metadata").await,
         66
@@ -211,6 +215,25 @@ async fn separate_collection_and_general_assignment_completion_contract() {
     assert_eq!(
         number(&pool, "SELECT COUNT(*) FROM _sqlx_migrations WHERE success").await,
         66
+    );
+    let db = Database::connect_lazy(&SecretString::from(url), 8, Duration::from_secs(3)).unwrap();
+    db.migrate().await.unwrap();
+    db.migrate().await.unwrap();
+    assert_eq!(
+        number(&pool, "SELECT schema_version FROM jimin_schema_metadata").await,
+        EXPECTED_SCHEMA_VERSION
+    );
+    let applied: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success ORDER BY version")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        applied,
+        sqlx::migrate!("../../migrations")
+            .iter()
+            .map(|m| m.version)
+            .collect::<Vec<_>>()
     );
     let legacy_purpose: String =
         sqlx::query_scalar("SELECT purpose FROM project_google_chat_sources WHERE id=$1")

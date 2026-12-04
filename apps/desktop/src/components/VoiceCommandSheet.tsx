@@ -2,7 +2,6 @@ import {
   CalendarDays,
   Circle,
   CircleAlert,
-  LoaderCircle,
   Mic,
   SendHorizontal,
   X,
@@ -22,6 +21,7 @@ import {
   startNativeVoiceDictation,
   stopNativeVoiceDictation,
 } from "../mobile-capabilities";
+import { Spinner } from "./Spinner";
 
 type RecognitionState =
   | "listening"
@@ -127,6 +127,7 @@ export function VoiceCommandSheet({
         ? document.activeElement
         : null;
     const previousOverflow = document.body.style.overflow;
+    const sheet = dialogRef.current;
     document.body.style.overflow = "hidden";
     const focusFrame = window.requestAnimationFrame(() => {
       closeButtonRef.current?.focus({ preventScroll: true });
@@ -135,7 +136,12 @@ export function VoiceCommandSheet({
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
-      previousFocusRef.current?.focus({ preventScroll: true });
+      // Dismissal returns to the mic. A deliberate hand-off (e.g. to the
+      // visible home input) already has a focus owner; don't steal it back.
+      const active = document.activeElement;
+      if (!active || active === document.body || sheet?.contains(active)) {
+        previousFocusRef.current?.focus({ preventScroll: true });
+      }
       previousFocusRef.current = null;
     };
   }, [open]);
@@ -437,7 +443,7 @@ export function VoiceCommandSheet({
           aria-hidden="true"
         >
           {isRecordingState(state) || commandIsProcessing ? (
-            <LoaderCircle className="spin" />
+            <Spinner />
           ) : (
             <Mic />
           )}
@@ -519,7 +525,7 @@ export function VoiceCommandSheet({
         <div className="voice-sheet__actions">
           {commandIsProcessing ? (
             <button className="primary-button" type="button" disabled>
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.voice.processingCommandAction}
             </button>
           ) : commandOutcome?.kind === "handled" ||
@@ -589,7 +595,7 @@ export function VoiceCommandSheet({
             </>
           ) : state === "finalizing" ? (
             <button className="primary-button" type="button" disabled>
-              <LoaderCircle className="spin" aria-hidden="true" />
+              <Spinner />
               {copy.voice.finalizingAction}
             </button>
           ) : (

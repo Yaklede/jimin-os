@@ -304,6 +304,11 @@ impl Database {
         {
             return Err(StorageError::IdentityConflict);
         }
+        if context.payload["taskChatKind"] == "deadline_followup"
+            && context.thread_name.as_deref() != Some(thread)
+        {
+            return Err(StorageError::IdentityConflict);
+        }
         if context.payload["taskChatKind"] == "completion" {
             let target = serde_json::from_value::<crate::task_chat::TaskCompletionTarget>(
                 context

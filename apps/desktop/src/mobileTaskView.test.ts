@@ -79,6 +79,23 @@ describe("mobile task views", () => {
       groupMobileTasks(tasks.slice(0, 5), "date").map(([key]) => key),
     ).toEqual(["2026-10-06", "2026-10-07", "2026-10-08", "기한 없음"]);
   });
+  it("places the newest registration first regardless of deadline or priority", () => {
+    const list = [
+      make("old", "2026-10-06T15:00:00Z", {
+        priority: 3,
+        createdAt: "2026-10-06T08:00:00Z",
+      }),
+      make("new", null, { priority: 0, createdAt: "2026-10-06T09:00:00Z" }),
+      make("no-timestamp", "2026-10-06T14:00:00Z"),
+    ];
+    const ordered = filterMobileTasks(list, "all", now, "latest");
+    expect(
+      groupMobileTasks(ordered, "latest")[0]?.[1].map((task) => task.id),
+    ).toEqual(["new", "old", "no-timestamp"]);
+    expect(
+      filterMobileTasks(list, "today", now, "latest").map((task) => task.id),
+    ).toEqual(["old"]);
+  });
   it("never resurrects completed work from an older home response", () => {
     expect(
       mergeMobileTasks(

@@ -51,6 +51,7 @@ it("renders the dedicated conversation list without a composer or previous trans
       onInitialDraftApplied() {},
       onStartConversation: async () => true,
       onDeleteConversation: async () => {},
+      runFeedback: (_action, operation) => operation(),
       onStartAuthentication: async () => {},
       onSend: async () => true,
       onResolveAction: async () => {},

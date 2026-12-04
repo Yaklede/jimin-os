@@ -4,7 +4,11 @@ import {
   type ProjectCompletedPage,
 } from "./api/projects";
 
-export function appendPreviewProjectHistory(tasks: Task[], now: number) {
+export function appendPreviewProjectHistory(
+  tasks: Task[],
+  now: number,
+  end = 390,
+) {
   const topics = [
     "정산 내역 확인",
     "결제 오류 수정",
@@ -12,12 +16,12 @@ export function appendPreviewProjectHistory(tasks: Task[], now: number) {
     "로그인 문구 정리",
     "배정 알림 확인",
   ];
-  for (let index = 1; index < 390; index += 1) {
+  for (let index = 1; index < end; index += 1) {
     tasks.push({
       id: `preview-archived-task-${index}`,
       projectId: "preview-project",
       title:
-        index === 389
+        index === end - 1
           ? "예시 · 오래된 거래 승인 점검"
           : `예시 · ${topics[index % topics.length]} ${index}`,
       notes: `예시 자료: https://itsm.example/issues/${90000 + index}`,

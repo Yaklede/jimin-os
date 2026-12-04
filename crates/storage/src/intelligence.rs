@@ -1901,6 +1901,7 @@ mod tests {
             completion_note: None,
             workflow_state: "not_started".to_owned(),
             waiting_reason: None,
+            created_at: now,
             version: 1,
         };
         let schedule = ScheduleEntry {

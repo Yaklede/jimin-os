@@ -343,13 +343,6 @@
 }
 
 @media (max-width: 1000px) {
-  .home-inflow-primary .home-inflow-review__queue[tabindex="-1"] {
-    scroll-margin-block-start: 16px;
-  }
-  .home-inflow-primary .home-inflow-review__queue[tabindex="-1"]:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
   .home-inflow-primary .home-inflow-review__selection {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -361,6 +354,31 @@
     > .home-inflow-review__queue {
     display: none;
   }
+}
+
+/* These full-width controls touch an overflow boundary on both axes. */
+.home-inflow-primary
+  :is(
+    .home-inflow-review__queue-item,
+    .home-inflow-review__expand
+  ):focus-visible,
+.home-inflow-primary .home-inflow-tabs__empty:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+.home-inflow-review__queue-heading > .home-inflow-review__result-title {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.home-inflow-review__result-title + span {
+  margin-inline-start: auto;
 }
 
 @media (max-width: 720px) {
@@ -545,7 +563,7 @@
   .home-command--compact button {
     transition: none;
   }
-  .home-command--compact .button-spinner {
+  .home-command--compact .spinner {
     animation: none;
   }
 }
