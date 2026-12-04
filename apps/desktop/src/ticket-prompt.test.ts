@@ -55,7 +55,12 @@ describe("assigned task prompt controls", () => {
       promotedTaskId: assigned.id,
     };
     session.write(inflowTicketPromptSource(linkedItem).key, "303", [
-      { text: "보존된 두 번째 티켓 초안", skills: [], notices: [], revision: 1 },
+      {
+        text: "보존된 두 번째 티켓 초안",
+        skills: [],
+        notices: [],
+        revision: 1,
+      },
     ]);
     const markup = renderToStaticMarkup(
       createElement(
@@ -141,7 +146,9 @@ describe("private ticket prompt", () => {
     const next = {
       text: "비스킷링크용 새 초안",
       project: "biscuitlink" as const,
-      skills: [{ name: "biscuitlink-cs-auto-resolver", reason: "프로젝트 절차" }],
+      skills: [
+        { name: "biscuitlink-cs-auto-resolver", reason: "프로젝트 절차" },
+      ],
       notices: [],
       revision: 3,
     };

@@ -130,7 +130,8 @@ export function TicketPromptDraft({
     tickets.length === 1
       ? tickets[0]
       : tickets.find((value) => value.id === selectedTicketId);
-  const canChooseProject = ticket && !ticket.project && !ticket.combinedProjects;
+  const canChooseProject =
+    ticket && !ticket.project && !ticket.combinedProjects;
   const canChooseRegeneration = canChooseProject && drafts.length === 1;
   const regenerationScope =
     (canChooseRegeneration ? regenerateProject : undefined) ??
@@ -295,7 +296,9 @@ export function TicketPromptDraft({
         setRegenerateProject(undefined);
       }
       if (succeeded < targets.length)
-        setFeedback(pairFromEditor && succeeded > 0 ? "generateFailed" : failure);
+        setFeedback(
+          pairFromEditor && succeeded > 0 ? "generateFailed" : failure,
+        );
       else if (replacement)
         setFeedback(pairFromEditor ? "generatedPair" : "regenerated");
       else setFeedback(undefined);
@@ -368,8 +371,7 @@ export function TicketPromptDraft({
   }
 
   const retry = missing.length > 0 &&
-    (feedback === "generateFailed" ||
-      (draftOpen && pairRequested)) && (
+    (feedback === "generateFailed" || (draftOpen && pairRequested)) && (
       <div className="ticket-prompt-draft__recovery">
         {feedback === "generateFailed" && (
           <p role="alert">{draftOpen ? c.partialFailure : c.generateFailed}</p>
@@ -552,7 +554,9 @@ export function TicketPromptDraft({
             <ProjectSkillSelect
               helpId={`${id}-regenerate-project-help`}
               help={
-                regenerationScope === "both" ? c.combinedHint : c.regenerateProjectHint
+                regenerationScope === "both"
+                  ? c.combinedHint
+                  : c.regenerateProjectHint
               }
               project={regenerationScope}
               disabled={!analysisReady || Boolean(busy)}

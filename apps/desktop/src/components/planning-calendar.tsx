@@ -82,8 +82,18 @@ export function PlanningCalendar({
       event.metaKey ||
       event.shiftKey ||
       event.nativeEvent.isComposing
-    ) return;
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))
+    )
+      return;
+    if (
+      ![
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "End",
+      ].includes(event.key)
+    )
       return;
     // The grid owns these keys even at its edges; Tab still leaves the grid.
     event.preventDefault();

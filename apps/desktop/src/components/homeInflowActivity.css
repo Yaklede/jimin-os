@@ -180,10 +180,16 @@
 }
 
 .inflow-work-stage[data-working="true"]
-  li[aria-current="step"] .inflow-work-stage__rail::after {
+  li[aria-current="step"]
+  .inflow-work-stage__rail::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 25%, var(--surface) 50%, transparent 75%);
+  background: linear-gradient(
+    90deg,
+    transparent 25%,
+    var(--surface) 50%,
+    transparent 75%
+  );
   content: "";
   animation: inflow-reading 1200ms ease-in-out 4;
 }
@@ -227,18 +233,29 @@
 }
 
 @keyframes inflow-reading {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes inflow-plan-reveal {
-  from { opacity: 0.68; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0.68;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .inflow-work-stage[data-working="true"]
-    li[aria-current="step"] .inflow-work-stage__rail::after,
+    li[aria-current="step"]
+    .inflow-work-stage__rail::after,
   .project-inflow-item[data-home-reveal="true"]
     .project-inflow-item__promote[data-inline="true"] {
     animation: none;

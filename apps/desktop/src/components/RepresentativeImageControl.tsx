@@ -87,11 +87,7 @@ export function RepresentativeImageControl() {
             disabled={busy}
             onClick={() => inputRef.current?.click()}
           >
-            {busy ? (
-              <Spinner />
-            ) : (
-              <ImagePlus aria-hidden="true" />
-            )}
+            {busy ? <Spinner /> : <ImagePlus aria-hidden="true" />}
             {busy
               ? copy.appearance.image.preparing
               : copy.appearance.image.change}

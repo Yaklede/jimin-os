@@ -6,7 +6,10 @@ export function workspaceScrollport(source: Element | null) {
   const workspace = source?.closest(".os-workspace");
   if (!(workspace instanceof HTMLElement)) return null;
   const content = workspace.querySelector<HTMLElement>(":scope > .os-content");
-  return [content, workspace].find(
-    (node): node is HTMLElement => !!node && getComputedStyle(node).overflowY === "auto",
-  ) ?? null;
+  return (
+    [content, workspace].find(
+      (node): node is HTMLElement =>
+        !!node && getComputedStyle(node).overflowY === "auto",
+    ) ?? null
+  );
 }

@@ -6,5 +6,10 @@ import { LoaderCircle } from "lucide-react";
  * label or a live region, never here.
  */
 export function Spinner({ className }: { className?: string }) {
-  return <LoaderCircle className={["spinner", className].filter(Boolean).join(" ")} aria-hidden="true" />;
+  return (
+    <LoaderCircle
+      className={["spinner", className].filter(Boolean).join(" ")}
+      aria-hidden="true"
+    />
+  );
 }

@@ -19,16 +19,22 @@
   font-weight: 500;
   cursor: pointer;
 }
-.selection-bar__all:has(input:disabled) { cursor: default; }
+.selection-bar__all:has(input:disabled) {
+  cursor: default;
+}
 .selection-bar__count {
   margin-inline-end: auto;
   color: var(--muted);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.selection-bar > button { min-height: 44px; }
+.selection-bar > button {
+  min-height: 44px;
+}
 @media (max-width: 480px) {
-  .selection-bar > .primary-button { flex: 1 0 100%; }
+  .selection-bar > .primary-button {
+    flex: 1 0 100%;
+  }
 }
 
 .selection-check {
@@ -37,7 +43,9 @@
   inline-size: 20px;
   block-size: 20px;
 }
-.selection-check > * { grid-area: 1 / 1; }
+.selection-check > * {
+  grid-area: 1 / 1;
+}
 .selection-check > input {
   inline-size: 100%;
   block-size: 100%;
@@ -57,13 +65,20 @@
 .selection-mark[data-checked="true"] {
   color: var(--accent-text);
 }
-.selection-check > input:disabled + svg { opacity: 0.55; }
+.selection-check > input:disabled + svg {
+  opacity: 0.55;
+}
 .selection-check > input:focus-visible + svg {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  label:hover .selection-check > input:not(:disabled, :checked, :indeterminate) + svg { color: var(--text-strong); }
+  label:hover
+    .selection-check
+    > input:not(:disabled, :checked, :indeterminate)
+    + svg {
+    color: var(--text-strong);
+  }
 }
 
 /* A picked item takes the same tint as a chosen tab, in every list. */

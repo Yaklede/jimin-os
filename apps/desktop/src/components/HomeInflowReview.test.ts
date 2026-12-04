@@ -54,18 +54,28 @@ describe("home inflow review", () => {
         suggestedAssigneeName: "후보 목록에 없는 담당자",
         assigneeOptions: ["김경주"],
       }),
-      inflow("reading", { analysisStatus: "running", analysisClassification: null }),
-      inflow("queued", { analysisStatus: "queued", analysisClassification: null }),
+      inflow("reading", {
+        analysisStatus: "running",
+        analysisClassification: null,
+      }),
+      inflow("queued", {
+        analysisStatus: "queued",
+        analysisClassification: null,
+      }),
       inflow("stale", { sourceRevision: 2 }),
       inflow("failed", { analysisStatus: "failed" }),
       inflow("follow-up", { promotedTaskId: "registered" }),
       inflow("seen", { reviewed: true }),
     ]);
-    for (const [kind, count] of Object.entries({ review: 1, working: 1, queued: 1, attention: 2 }) as Array<[
-      keyof typeof copy.projects.inflowHomeWorkCounts,
-      number,
-    ]>) {
-      expect(markup).toContain(`data-work-count="${kind}">${copy.projects.inflowHomeWorkCounts[kind](count)}`);
+    for (const [kind, count] of Object.entries({
+      review: 1,
+      working: 1,
+      queued: 1,
+      attention: 2,
+    }) as Array<[keyof typeof copy.projects.inflowHomeWorkCounts, number]>) {
+      expect(markup).toContain(
+        `data-work-count="${kind}">${copy.projects.inflowHomeWorkCounts[kind](count)}`,
+      );
     }
     expect(markup).toContain(copy.projects.inflowHomeWorkCue.review);
     expect(markup).toContain(copy.projects.inflowHomePlanMissing.both);

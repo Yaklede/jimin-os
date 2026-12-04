@@ -536,7 +536,6 @@ svg {
   gap: 12px;
 }
 
-
 .workspace-route-fallback__heading {
   width: min(36%, 280px);
   height: 28px;
@@ -4200,10 +4199,13 @@ svg {
 }
 .deadline-picker .deadline-picker__inputs select {
   padding-inline-end: var(--deadline-select-clearance);
-  background-position: right 14px center, right 8px center;
+  background-position:
+    right 14px center,
+    right 8px center;
 }
 
-.deadline-picker :is(.deadline-picker__date-presets, .deadline-picker__presets) {
+.deadline-picker
+  :is(.deadline-picker__date-presets, .deadline-picker__presets) {
   min-width: 0;
   gap: 8px;
 }
@@ -4219,7 +4221,9 @@ svg {
   grid-auto-rows: 1fr;
 }
 
-.deadline-picker :is(.deadline-picker__date-presets, .deadline-picker__presets) button {
+.deadline-picker
+  :is(.deadline-picker__date-presets, .deadline-picker__presets)
+  button {
   min-height: 44px;
   border: 0;
   border-radius: var(--radius-control);
@@ -4231,7 +4235,9 @@ svg {
   font-weight: 600;
   cursor: pointer;
 }
-.deadline-picker :is(.deadline-picker__date-presets, .deadline-picker__presets) button:is(:hover, :focus-visible):not(:disabled) {
+.deadline-picker
+  :is(.deadline-picker__date-presets, .deadline-picker__presets)
+  button:is(:hover, :focus-visible):not(:disabled) {
   background: var(--surface-hover);
 }
 .deadline-picker .deadline-picker__presets button[aria-pressed="true"] {
@@ -4260,14 +4266,26 @@ svg {
   visibility: hidden;
   pointer-events: none;
 }
-.deadline-picker__presets button[aria-pressed="true"] .deadline-picker__preset-check {
+.deadline-picker__presets
+  button[aria-pressed="true"]
+  .deadline-picker__preset-check {
   visibility: visible;
 }
-.deadline-picker :is(.deadline-picker__calendar, .deadline-picker__date-presets button, .deadline-picker__presets button):focus-visible {
+.deadline-picker
+  :is(
+    .deadline-picker__calendar,
+    .deadline-picker__date-presets button,
+    .deadline-picker__presets button
+  ):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.deadline-picker :is(.deadline-picker__calendar, .deadline-picker__date-presets button, .deadline-picker__presets button):disabled {
+.deadline-picker
+  :is(
+    .deadline-picker__calendar,
+    .deadline-picker__date-presets button,
+    .deadline-picker__presets button
+  ):disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -4286,7 +4304,9 @@ svg {
   font-weight: 500;
 }
 
-.deadline-picker[data-invalid="true"] .deadline-picker__inputs :is(input, select) {
+.deadline-picker[data-invalid="true"]
+  .deadline-picker__inputs
+  :is(input, select) {
   border-color: var(--danger);
 }
 

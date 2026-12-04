@@ -21,7 +21,14 @@ body {
  * Buttons sit on the page; they don't float. In dark mode a drop shadow on a #2a2a2a button
  * was its only edge, so give it the raised surface instead.
  */
-:root[data-preview-theme="dark"] :is(.secondary-button, .workspace-tabs, .workspace-tabs__button, .planning-range-tabs, .destructive-button) {
+:root[data-preview-theme="dark"]
+  :is(
+    .secondary-button,
+    .workspace-tabs,
+    .workspace-tabs__button,
+    .planning-range-tabs,
+    .destructive-button
+  ) {
   box-shadow: none;
 }
 :root[data-preview-theme="dark"] .secondary-button {
@@ -110,7 +117,6 @@ body {
   }
 }
 
-
 /* ── "더 보기" menu: size to its labels, never to the narrow button it hangs from. ── */
 .home-focus-bar__more-items {
   width: max-content;
@@ -141,11 +147,26 @@ body {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-.home-page--focused .home-pagebar__label { visibility: hidden; }
-.home-page:not([data-mobile-assistant]) .home-greeting { flex-wrap: wrap; row-gap: 8px; align-items: flex-start; align-content: flex-start; padding-block-start: 0; }
-.home-page .home-greeting .home-appearance-heading { gap: 4px 12px; }
-.home-page--focused:not([data-mobile-assistant]) > .home-greeting { grid-column: 1 / -1; justify-content: stretch; }
-.home-page .home-greeting .home-appearance-switch { margin-inline-start: auto; }
+.home-page--focused .home-pagebar__label {
+  visibility: hidden;
+}
+.home-page:not([data-mobile-assistant]) .home-greeting {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  align-items: flex-start;
+  align-content: flex-start;
+  padding-block-start: 0;
+}
+.home-page .home-greeting .home-appearance-heading {
+  gap: 4px 12px;
+}
+.home-page--focused:not([data-mobile-assistant]) > .home-greeting {
+  grid-column: 1 / -1;
+  justify-content: stretch;
+}
+.home-page .home-greeting .home-appearance-switch {
+  margin-inline-start: auto;
+}
 
 /* ── Home, urgent bug: an alert card rather than a page title. ── */
 @media (min-width: 901px) {
@@ -164,11 +185,15 @@ body {
     /* One flat danger tint with a full border; the "긴급 수정 필요" label carries the signal. */
     background: color-mix(in srgb, var(--danger-tint) 60%, var(--surface));
   }
-  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__message :is(h1, .home-appearance-heading > h2) {
+  .home-work-brief[data-home-brief="urgent-bug"]
+    .home-work-brief__message
+    :is(h1, .home-appearance-heading > h2) {
     font-size: 24px;
     line-height: 32px;
   }
-  .home-work-brief[data-home-brief="urgent-bug"] .home-work-brief__reason strong {
+  .home-work-brief[data-home-brief="urgent-bug"]
+    .home-work-brief__reason
+    strong {
     color: var(--danger);
   }
 }
@@ -183,19 +208,26 @@ body {
     gap: 8px;
   }
   .home-page .home-greeting.home-work-brief .home-quick-actions > *,
-  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) {
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut) {
     width: 100%;
     height: 100%;
     max-width: none;
   }
-  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) {
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut) {
     justify-content: flex-start;
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     background: var(--surface);
     text-align: start;
   }
-  .home-page .home-greeting.home-work-brief :is(.scheduled-summary, .home-today-shortcut) > :is(span, div):not(:first-child) {
+  .home-page
+    .home-greeting.home-work-brief
+    :is(.scheduled-summary, .home-today-shortcut)
+    > :is(span, div):not(:first-child) {
     flex: 1;
     min-width: 0;
   }
@@ -230,8 +262,12 @@ body {
   background: var(--warning-tint);
   color: var(--text-strong);
 }
-.home-board__rail .home-delivery-attention > svg:first-child { color: var(--warning); }
-.home-board__rail .home-delivery-attention > svg:last-child { margin-inline-start: auto; }
+.home-board__rail .home-delivery-attention > svg:first-child {
+  color: var(--warning);
+}
+.home-board__rail .home-delivery-attention > svg:last-child {
+  margin-inline-start: auto;
+}
 
 /* ── Calendar: on a wide window the month and the chosen day read side by side. ──
    Month view only: the week view needs all seven columns at full width. From 1400px so day cells keep about 100px for their entries. */
@@ -243,31 +279,84 @@ body {
     row-gap: 16px;
     align-items: start;
   }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > :is(.page-heading, .planning-toolbar, .planning-archive-grid) {
     grid-column: 1 / -1;
   }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-calendar { grid-column: 1; grid-row: 3 / span 4; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-selected-date { grid-column: 2; grid-row: 3; margin: 0; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks { grid-column: 2; grid-row: 4; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-schedule { grid-column: 2; grid-row: 5; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-archive-grid { grid-row: 7; margin-block-start: 16px; }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-calendar {
+    grid-column: 1;
+    grid-row: 3 / span 4;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-selected-date {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-schedule {
+    grid-column: 2;
+    grid-row: 5;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-archive-grid {
+    grid-row: 7;
+    margin-block-start: 16px;
+  }
   /* In the rail a task's due label goes under its title, as on a phone, so the title and notes keep the width. */
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list li {
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    li {
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     grid-template-rows: auto auto;
     column-gap: 6px;
   }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list__complete { grid-row: 1 / 3; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list li > div:not(.task-selection-control) { grid-column: 2; grid-row: 1; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-task-list time { grid-column: 2; grid-row: 2; justify-self: start; margin: 2px 0 0; }
-  .planning-page:has(> .planning-calendar:not(.planning-week)) > .planning-tasks .planning-row-edit { grid-column: 3; grid-row: 1 / 3; }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list__complete {
+    grid-row: 1 / 3;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    li
+    > div:not(.task-selection-control) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-task-list
+    time {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin: 2px 0 0;
+  }
+  .planning-page:has(> .planning-calendar:not(.planning-week))
+    > .planning-tasks
+    .planning-row-edit {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
 }
 
 /* Calendar days: quiet when empty, a surface when something is planned, a ring for today. */
 .planning-calendar__day:not([data-selected="true"]) {
-  transition: background 140ms ease, box-shadow 140ms ease;
+  transition:
+    background 140ms ease,
+    box-shadow 140ms ease;
 }
-.planning-calendar__day:not([data-selected="true"]):not(:has(.planning-calendar__entries)) {
+.planning-calendar__day:not([data-selected="true"]):not(
+    :has(.planning-calendar__entries)
+  ) {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -295,7 +384,9 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
 }
-.projects-page[data-project-selected="false"] .project-list li + li { border-top: 0; }
+.projects-page[data-project-selected="false"] .project-list li + li {
+  border-top: 0;
+}
 .projects-page[data-project-selected="false"] .project-list__item {
   height: 100%;
   min-height: 96px;
@@ -308,8 +399,13 @@ body {
   border-color: var(--border-strong);
   background: var(--surface-hover);
 }
-.projects-page[data-project-selected="false"] .project-list__main strong { font-size: 15px; }
-.projects-page[data-project-selected="false"] .project-list__meta { color: var(--muted); font-size: 13px; }
+.projects-page[data-project-selected="false"] .project-list__main strong {
+  font-size: 15px;
+}
+.projects-page[data-project-selected="false"] .project-list__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
 @media (min-width: 1200px) {
   .projects-page--work-first[data-project-selected="false"] {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
@@ -317,26 +413,66 @@ body {
     column-gap: 24px;
     align-items: start;
   }
-  .projects-page--work-first[data-project-selected="false"] > :is(.projects-heading, .workspace-tabs, .workspace-notice) { grid-column: 1 / -1; }
-  .projects-page--work-first[data-project-selected="false"] > .projects-layout { grid-column: 1; grid-row: 3 / span 3; }
-  .projects-page--work-first[data-project-selected="false"] > .scheduled-summary { grid-column: 2; grid-row: 3; }
-  .projects-page--work-first[data-project-selected="false"] > .projects-secondary-tools__body { grid-column: 2; grid-row: 4; padding-block-start: 0; }
+  .projects-page--work-first[data-project-selected="false"]
+    > :is(.projects-heading, .workspace-tabs, .workspace-notice) {
+    grid-column: 1 / -1;
+  }
+  .projects-page--work-first[data-project-selected="false"] > .projects-layout {
+    grid-column: 1;
+    grid-row: 3 / span 3;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    > .scheduled-summary {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    > .projects-secondary-tools__body {
+    grid-column: 2;
+    grid-row: 4;
+    padding-block-start: 0;
+  }
   /* In the rail the report period moves under its summary instead of squeezing it. */
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview--disclosure > summary {
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview--disclosure
+    > summary {
     grid-template-columns: minmax(0, 1fr) 20px;
     grid-template-areas: "summary arrow" "period arrow";
     row-gap: 4px;
   }
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__summary { grid-area: summary; }
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__period { grid-area: period; color: var(--muted); font-size: 13px; }
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview--disclosure > summary > svg { grid-area: arrow; }
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview .project-weekly-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .projects-page--work-first[data-project-selected="false"] .project-weekly-overview__projects { grid-template-columns: minmax(0, 1fr); }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__summary {
+    grid-area: summary;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__period {
+    grid-area: period;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview--disclosure
+    > summary
+    > svg {
+    grid-area: arrow;
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview
+    .project-weekly-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .projects-page--work-first[data-project-selected="false"]
+    .project-weekly-overview__projects {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ── Settings: long rows read better at a measured width. ── */
 @media (min-width: 1200px) {
-  .settings-page { max-width: 960px; margin-inline: 0; }
+  .settings-page {
+    max-width: 960px;
+    margin-inline: 0;
+  }
 }
 
 /* Desk: the AI switch keeps its corner but stops taking a row of its own. It sits beside the briefing,
@@ -351,18 +487,28 @@ body {
     margin-block-end: -12px;
     pointer-events: none;
   }
-  .home-page.home-page--focused:not([data-mobile-assistant]) > .home-greeting .home-appearance-switch { pointer-events: auto; }
-  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk__canvas {
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    > .home-greeting
+    .home-appearance-switch {
+    pointer-events: auto;
+  }
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    .assistant-desk__canvas {
     margin-block-start: 56px;
     max-height: calc(var(--mobile-viewport-height, 100dvh) - 168px);
   }
 }
 @media (min-width: 1001px) and (max-width: 1239px) {
-  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk[data-canvas="closed"] :is(.assistant-feed__brief, .assistant-desk__chat-head) { padding-inline-end: 132px; }
+  .home-page.home-page--focused:not([data-mobile-assistant])
+    .assistant-desk[data-canvas="closed"]
+    :is(.assistant-feed__brief, .assistant-desk__chat-head) {
+    padding-inline-end: 132px;
+  }
 }
 /* Phone AI home: the attention pills and the hide button share one row that scrolls sideways, like the cards below,
    so the first card's buttons are visible above the composer. */
-.home-page[data-mobile-assistant] .home-attention[data-compact]:not([data-hidden]) {
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]:not([data-hidden]) {
   flex-wrap: nowrap;
   margin-inline: -16px;
   padding-inline: 16px;
@@ -370,13 +516,26 @@ body {
   scrollbar-width: none;
   scroll-padding-inline: 16px;
 }
-.home-page[data-mobile-assistant] .home-attention[data-compact]::-webkit-scrollbar { display: none; }
-.home-page[data-mobile-assistant] .home-attention[data-compact] ul { flex-wrap: nowrap; }
-.home-page[data-mobile-assistant] .home-attention[data-compact] :is(.home-attention__row, .home-attention__hide) { flex: none; white-space: nowrap; }
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]::-webkit-scrollbar {
+  display: none;
+}
+.home-page[data-mobile-assistant] .home-attention[data-compact] ul {
+  flex-wrap: nowrap;
+}
+.home-page[data-mobile-assistant]
+  .home-attention[data-compact]
+  :is(.home-attention__row, .home-attention__hide) {
+  flex: none;
+  white-space: nowrap;
+}
 
 /* An older focused layout pinned the header to a narrow first column; the page bar needs the full row. */
 @media (min-width: 1001px) {
-  .home-page.home-page--focused:not([data-mobile-assistant]):has([data-decision-inbox]) > .home-greeting {
+  .home-page.home-page--focused:not([data-mobile-assistant]):has(
+      [data-decision-inbox]
+    )
+    > .home-greeting {
     grid-area: auto / 1 / auto / -1;
   }
 }
@@ -413,7 +572,9 @@ body {
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 .home-attention__row[data-tone="warning"] {
   --attention-hue: var(--warning);
@@ -421,7 +582,11 @@ body {
 }
 .home-attention__row:hover {
   border-color: color-mix(in srgb, var(--attention-hue) 60%, var(--border));
-  background: color-mix(in srgb, var(--attention-hue) 10%, var(--attention-surface));
+  background: color-mix(
+    in srgb,
+    var(--attention-hue) 10%,
+    var(--attention-surface)
+  );
 }
 .home-attention__icon {
   display: inline-flex;
@@ -568,73 +733,110 @@ body {
   box-shadow: 0 0 0 2px var(--focus);
   transform: translateY(calc(-100% - 16px));
 }
-.skip-link:focus-visible { transform: none; outline: none; }
-.os-content:focus { outline: none; }
+.skip-link:focus-visible {
+  transform: none;
+  outline: none;
+}
+.os-content:focus {
+  outline: none;
+}
 
 /* Phone touch targets reach 44px. The chips keep their 36px look and grow an invisible
    hit area instead, so the fixed controls above the composer don't get taller. */
 @media (max-width: 720px) {
-  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut { position: relative; }
-  :root .home-page.home-page--focused[data-mobile-assistant] .mobile-assistant-shortcut::after {
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .mobile-assistant-shortcut {
+    position: relative;
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .mobile-assistant-shortcut::after {
     content: "";
     position: absolute;
     inset: -4px 0;
   }
   :root .assistant-feed[data-mode] .assistant-card__actions .text-button,
   :root .assistant-feed .assistant-feed__link,
-  :root .home-page.home-page--focused[data-mobile-assistant] .home-focus-bar__more > summary,
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more
+    > summary,
   .home-focus-bar__control,
-  :root .meetings-page :is(.meetings-list__mobile-toggle, .destructive-quiet-button) { min-height: 44px; }
+  :root
+    .meetings-page
+    :is(.meetings-list__mobile-toggle, .destructive-quiet-button) {
+    min-height: 44px;
+  }
 }
 
 /* Accent marks only the primary action, focus, the selected place and the one current item.
    Dates, names, labels, icons and calendar entries go neutral so the accent still means "here". */
-:root :is(
-  .page-heading > p,
-  .projects-heading p,
-  .project-detail__heading > div > p,
-  .project-weekly-report > header p,
-  .meeting-action-card__content > small,
-  .home-inflow-review__detail > header span,
-  .home-inflow__heading span,
-  .meetings-page__heading > div > span,
-  .meeting-composer > header > div > span,
-  .meeting-review__summary > span
-) { color: var(--muted); }
-:root .home-inflow__heading > strong { color: var(--text-strong); }
-:root :is(
-  .planning-timeline time strong,
-  .home-inflow-review__queue-meta strong,
-  .project-inflow-item__meta span:first-child,
-  .project-task-list__assignee[data-assigned="true"]
-) { color: var(--text-strong); }
+:root
+  :is(
+    .page-heading > p,
+    .projects-heading p,
+    .project-detail__heading > div > p,
+    .project-weekly-report > header p,
+    .meeting-action-card__content > small,
+    .home-inflow-review__detail > header span,
+    .home-inflow__heading span,
+    .meetings-page__heading > div > span,
+    .meeting-composer > header > div > span,
+    .meeting-review__summary > span
+  ) {
+  color: var(--muted);
+}
+:root .home-inflow__heading > strong {
+  color: var(--text-strong);
+}
+:root
+  :is(
+    .planning-timeline time strong,
+    .home-inflow-review__queue-meta strong,
+    .project-inflow-item__meta span:first-child,
+    .project-task-list__assignee[data-assigned="true"]
+  ) {
+  color: var(--text-strong);
+}
 :root .planning-calendar__entry:is([data-kind="task"], [data-kind="schedule"]) {
   background: var(--surface-subtle);
   color: var(--text-strong);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-:root :is(
-  .meeting-list-item__icon,
-  .meeting-action-card__icon,
-  .settings-row__icon,
-  .settings-list > .settings-row > .settings-row__icon,
-  .settings-gmail__heading > .settings-row__icon,
-  .home-briefing__symbol,
-  .home-voice-callout__icon,
-  .schedule-highlight__icon,
-  .projects-zero-state__icon,
-  .project-weekly-overview__icon,
-  .project-inflow__heading-icon,
-  .project-itsm__icon
-) { background: var(--surface-subtle); color: var(--muted); }
-:root :is(.projects-section-heading svg, .home-inflow-review__queue-heading svg) { color: var(--muted); }
+:root
+  :is(
+    .meeting-list-item__icon,
+    .meeting-action-card__icon,
+    .settings-row__icon,
+    .settings-list > .settings-row > .settings-row__icon,
+    .settings-gmail__heading > .settings-row__icon,
+    .home-briefing__symbol,
+    .home-voice-callout__icon,
+    .schedule-highlight__icon,
+    .projects-zero-state__icon,
+    .project-weekly-overview__icon,
+    .project-inflow__heading-icon,
+    .project-itsm__icon
+  ) {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+:root
+  :is(.projects-section-heading svg, .home-inflow-review__queue-heading svg) {
+  color: var(--muted);
+}
 :root .os-shell .home-inflow-review__priority[data-priority="2"],
-:root[data-workspace-look] .os-shell .home-inflow-review__priority[data-priority="2"] {
+:root[data-workspace-look]
+  .os-shell
+  .home-inflow-review__priority[data-priority="2"] {
   background: var(--control-contrast);
   color: var(--text-strong);
 }
 /* The selected request keeps its tint, without a bar down one side. */
-:root .home-inflow-review__queue-item[data-active="true"]::before { background: transparent; }
+:root .home-inflow-review__queue-item[data-active="true"]::before {
+  background: transparent;
+}
 
 /* Classic request inbox: one panel with a tab row, a toolbar and divided rows,
    instead of a grey tab band and a grey list box nested inside the card. */
@@ -643,19 +845,36 @@ body {
   box-shadow: inset 0 -1px var(--border);
 }
 :root .home-page--classic .inflow-review-queues .home-inflow-review__queue,
-:root .home-page--classic .inflow-review-queues .home-inflow-review__queue > ol {
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue
+  > ol {
   background: transparent;
   border-radius: 0;
 }
-:root .home-page--classic .inflow-review-queues .home-inflow-review__queue > ol > li + li {
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue
+  > ol
+  > li
+  + li {
   border-top: 1px solid var(--border);
 }
-:root .home-page--classic .inflow-review-queues .home-inflow-review__queue-item { padding-inline: 4px; }
+:root
+  .home-page--classic
+  .inflow-review-queues
+  .home-inflow-review__queue-item {
+  padding-inline: 4px;
+}
 
 /* Settings: one panel, one inset. Every row (shortcuts, model, connections) starts on the
    same 24px line and is split from the next by a full-width divider; no card per row and
    no second card (the Gmail workspace) inside one. */
-:root .settings-list { --settings-inset: 24px; }
+:root .settings-list {
+  --settings-inset: 24px;
+}
 :root .settings-shortcuts :is(li, .settings-shortcuts__footer),
 :root .settings-model-field {
   padding-inline: var(--settings-inset);
@@ -668,11 +887,16 @@ body {
   background: transparent;
   box-shadow: none;
 }
-:root .settings-list > :is(.settings-row, .settings-gmail) + :is(.settings-row, .settings-gmail) {
+:root
+  .settings-list
+  > :is(.settings-row, .settings-gmail)
+  + :is(.settings-row, .settings-gmail) {
   border-top: 1px solid var(--border);
 }
 /* The Gmail accounts sit under the Gmail copy, as part of that row. */
-:root .settings-gmail .settings-gmail__workspace-grid { margin-inline-start: 56px; }
+:root .settings-gmail .settings-gmail__workspace-grid {
+  margin-inline-start: 56px;
+}
 :root .settings-gmail .settings-gmail__workspace {
   border: 0;
   border-radius: 0;
@@ -686,20 +910,36 @@ body {
   border: 0;
   background: transparent;
 }
-:root .settings-gmail .settings-gmail__workspace > :is(.settings-gmail__workspace-empty, .settings-gmail__workspace-footer) {
+:root
+  .settings-gmail
+  .settings-gmail__workspace
+  > :is(.settings-gmail__workspace-empty, .settings-gmail__workspace-footer) {
   padding: 0 0 12px;
 }
-:root .settings-gmail .settings-gmail__workspace > .settings-gmail__workspace-footer { padding-bottom: 0; }
-:root .settings-gmail .settings-gmail__account { padding-inline: 0; }
+:root
+  .settings-gmail
+  .settings-gmail__workspace
+  > .settings-gmail__workspace-footer {
+  padding-bottom: 0;
+}
+:root .settings-gmail .settings-gmail__account {
+  padding-inline: 0;
+}
 @media (max-width: 720px) {
-  :root .settings-list { --settings-inset: 16px; }
-  :root .settings-gmail .settings-gmail__workspace-grid { margin-inline-start: 0; }
+  :root .settings-list {
+    --settings-inset: 16px;
+  }
+  :root .settings-gmail .settings-gmail__workspace-grid {
+    margin-inline-start: 0;
+  }
 }
 
 /* Phone AI home: the chip row folds away while scrolling down and returns on the way up
    or when a keyboard user moves focus into it. */
 @media (max-width: 720px) {
-  :root .home-page.home-page--focused[data-mobile-assistant][data-chips-tucked] .home-focus-bar:not(:has(:focus-visible)) {
+  :root
+    .home-page.home-page--focused[data-mobile-assistant][data-chips-tucked]
+    .home-focus-bar:not(:has(:focus-visible)) {
     display: none;
   }
 }
@@ -709,13 +949,36 @@ body {
    always theme + "⋯", and the date, quick actions and refresh live in "⋯" on every page,
    as they already did on the AI home. */
 @media (max-width: 720px) {
-  .os-shell:not([data-platform="desktop"]) .os-command-launcher__full { display: none; }
-  .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact { display: inline; }
-  .os-shell:not([data-platform="desktop"]) .os-topbar :is(.os-topbar__date, .os-quick-launcher, .os-topbar__refresh) { display: none; }
-  .os-shell:not([data-platform="desktop"]) .os-topbar__inner { display: flex; align-items: center; gap: 4px; }
-  .os-shell:not([data-platform="desktop"]) .os-topbar__controls { gap: 0; margin-inline-start: auto; }
-  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools { display: grid; }
-  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools time { padding: 8px 12px; font-size: 13px; color: var(--muted); }
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__full {
+    display: none;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-command-launcher__compact {
+    display: inline;
+  }
+  .os-shell:not([data-platform="desktop"])
+    .os-topbar
+    :is(.os-topbar__date, .os-quick-launcher, .os-topbar__refresh) {
+    display: none;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-topbar__controls {
+    gap: 0;
+    margin-inline-start: auto;
+  }
+  .os-shell:not([data-platform="desktop"]) .os-mobile-more__assistant-tools {
+    display: grid;
+  }
+  .os-shell:not([data-platform="desktop"])
+    .os-mobile-more__assistant-tools
+    time {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
   :root .os-shell:not([data-platform="desktop"]) .os-command-launcher {
     flex: none;
     gap: 4px;
@@ -733,16 +996,26 @@ body {
     font-weight: 500;
     line-height: 20px;
   }
-  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher svg { width: 20px; height: 20px; flex: none; }
-  @media (hover: hover) {
-    :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:hover { background: var(--surface-hover); }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
   }
-  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:active { background: var(--surface-hover); }
+  @media (hover: hover) {
+    :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:hover {
+      background: var(--surface-hover);
+    }
+  }
+  :root .os-shell:not([data-platform="desktop"]) .os-command-launcher:active {
+    background: var(--surface-hover);
+  }
 }
 
 /* The weight ceiling is 600. Browsers default strong, b, headings and th to bold (700);
    :where() keeps this at zero specificity so any weight a component sets still wins. */
-:where(strong, b, h1, h2, h3, h4, h5, h6, th) { font-weight: 600; }
+:where(strong, b, h1, h2, h3, h4, h5, h6, th) {
+  font-weight: 600;
+}
 
 /* Phone AI home report: the report body is the one scroller, so the request list inside
    it grows to its full height instead of scrolling on its own. */
@@ -753,7 +1026,10 @@ body {
 
 /* Light theme details: the switch knob reads as white on the blue track, and the keyboard
    hints sit on visible keycaps rather than blending into the canvas. */
-:root .home-appearance-switch[aria-checked="true"] .home-appearance-switch__track > span {
+:root
+  .home-appearance-switch[aria-checked="true"]
+  .home-appearance-switch__track
+  > span {
   background: var(--surface);
 }
 
@@ -775,7 +1051,9 @@ body {
   background: transparent;
   color: var(--text);
 }
-:where(.icon-button:hover:not(:disabled)) { background: var(--surface-hover); }
+:where(.icon-button:hover:not(:disabled)) {
+  background: var(--surface-hover);
+}
 
 /* Tabs, view switches, sort and range toggles: one segmented look everywhere. No track
    behind the group; the chosen item takes the blue tint and blue label, the rest are
@@ -788,28 +1066,8 @@ body {
   background: transparent;
   box-shadow: none;
 }
-:root :is(
-  .home-inflow-tabs [role="tab"],
-  .home-inflow__view-controls > [aria-pressed],
-  .mobile-task-queue__grouping [aria-pressed],
-  .mobile-task-queue__filters [aria-pressed],
-  .planning-range-tabs [aria-pressed],
-  .workspace-tabs__button,
-  .project-detail-tabs__button,
-  .scheduled-dialog button[aria-pressed],
-  .appearance-panel__mode,
-  .home-direct-tasks__scope-tools > button
-) {
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-@media (hover: hover) {
-  :root :is(
+:root
+  :is(
     .home-inflow-tabs [role="tab"],
     .home-inflow__view-controls > [aria-pressed],
     .mobile-task-queue__grouping [aria-pressed],
@@ -820,23 +1078,56 @@ body {
     .scheduled-dialog button[aria-pressed],
     .appearance-panel__mode,
     .home-direct-tasks__scope-tools > button
-  ):not([aria-selected="true"], [aria-pressed="true"], [aria-expanded="true"], [data-filter-active="true"]):hover:not(:disabled) {
+  ) {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  :root
+    :is(
+      .home-inflow-tabs [role="tab"],
+      .home-inflow__view-controls > [aria-pressed],
+      .mobile-task-queue__grouping [aria-pressed],
+      .mobile-task-queue__filters [aria-pressed],
+      .planning-range-tabs [aria-pressed],
+      .workspace-tabs__button,
+      .project-detail-tabs__button,
+      .scheduled-dialog button[aria-pressed],
+      .appearance-panel__mode,
+      .home-direct-tasks__scope-tools > button
+    ):not(
+      [aria-selected="true"],
+      [aria-pressed="true"],
+      [aria-expanded="true"],
+      [data-filter-active="true"]
+    ):hover:not(:disabled) {
     background: var(--surface-hover);
     color: var(--text);
   }
 }
-:root :is(
-  .home-inflow-tabs [role="tab"],
-  .home-inflow__view-controls > [aria-pressed],
-  .mobile-task-queue__grouping [aria-pressed],
-  .mobile-task-queue__filters [aria-pressed],
-  .planning-range-tabs [aria-pressed],
-  .workspace-tabs__button,
-  .project-detail-tabs__button,
-  .scheduled-dialog button[aria-pressed],
-  .appearance-panel__mode,
-  .home-direct-tasks__scope-tools > button
-):is([aria-selected="true"], [aria-pressed="true"], [aria-expanded="true"], [data-filter-active="true"]) {
+:root
+  :is(
+    .home-inflow-tabs [role="tab"],
+    .home-inflow__view-controls > [aria-pressed],
+    .mobile-task-queue__grouping [aria-pressed],
+    .mobile-task-queue__filters [aria-pressed],
+    .planning-range-tabs [aria-pressed],
+    .workspace-tabs__button,
+    .project-detail-tabs__button,
+    .scheduled-dialog button[aria-pressed],
+    .appearance-panel__mode,
+    .home-direct-tasks__scope-tools > button
+  ):is(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    [data-filter-active="true"]
+  ) {
   background: var(--segment-selected);
   color: var(--accent-text);
   font-weight: 600;
@@ -845,15 +1136,30 @@ body {
 /* Section titles: one size and one ink for every section on a page (20px, 18px on a phone),
    matching "다음 일정", "열린 할 일", "프로젝트 목록", "최근 회의", "처리 설정". These four had
    drifted: 18px, body ink, 16px body ink, and meeting sub-sections at 20px beside 14px. */
-:root { --section-title-size: 20px; }
-@media (max-width: 720px) { :root { --section-title-size: 18px; } }
-:root :is(.home-inflow__heading h2, .mobile-task-queue__heading h2, .settings-shortcuts h2, .settings-list__section-heading > strong) {
+:root {
+  --section-title-size: 20px;
+}
+@media (max-width: 720px) {
+  :root {
+    --section-title-size: 18px;
+  }
+}
+:root
+  :is(
+    .home-inflow__heading h2,
+    .mobile-task-queue__heading h2,
+    .settings-shortcuts h2,
+    .settings-list__section-heading > strong
+  ) {
   color: var(--text-strong);
   font-size: var(--section-title-size);
   line-height: 1.4;
 }
 /* Inside one meeting, its parts are sub-sections: one step below the section title. */
-:root .meeting-review :is(.meeting-review__section, .meeting-review__follow-up) h3 {
+:root
+  .meeting-review
+  :is(.meeting-review__section, .meeting-review__follow-up)
+  h3 {
   color: var(--text-strong);
   font-size: 16px;
   line-height: 24px;
@@ -863,7 +1169,9 @@ body {
    something are panels, so they all take 16px; the projects page's scheduled card (10px)
    and the meeting list cards (12px) had drifted from the project cards beside them.
    --radius-card was referenced but never defined; it now names the same panel radius. */
-:root { --radius-card: var(--radius-panel); }
+:root {
+  --radius-card: var(--radius-panel);
+}
 :root :is(.projects-page .scheduled-summary, .meeting-list-item) {
   border-radius: var(--radius-panel);
 }

@@ -199,8 +199,9 @@
 
   /* Keep the end spacing inside the scroll content so fields never peek below the sticky footer. */
   .home-inflow-review__detail:has(
-    .project-inflow-item__promote[data-inline="true"]
-  ) > ul {
+      .project-inflow-item__promote[data-inline="true"]
+    )
+    > ul {
     padding-block-end: 16px;
   }
 
@@ -219,7 +220,9 @@
    screen below the plan. Keep it pinned to the bottom of the scrolling area, above the nav. */
 @media (width <= 1000px) {
   /* "hidden" made these boxes the sticky container; "clip" still clips without scrolling. */
-  :is(.home-inflow, .inflow-review-queues):has(.project-inflow-item__promote[data-inline="true"]) {
+  :is(.home-inflow, .inflow-review-queues):has(
+    .project-inflow-item__promote[data-inline="true"]
+  ) {
     overflow: clip;
   }
 

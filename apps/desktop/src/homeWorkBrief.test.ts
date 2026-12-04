@@ -15,15 +15,23 @@ const ordinary = {
 describe("home urgent bugs", () => {
   it("keeps the newest ordinary request, nearest deadline and highest task priority in the list", () => {
     expect(selectHomeUrgentBug([items[2], ordinary])).toBeUndefined();
-    expect(selectHomeUrgentBug([ordinary, { ...urgent, suggestedPriority: 1 }])?.id)
-      .toBe(urgent.id);
+    expect(
+      selectHomeUrgentBug([ordinary, { ...urgent, suggestedPriority: 1 }])?.id,
+    ).toBe(urgent.id);
   });
 
   it("requires both evidence excerpts rather than just an urgency label", () => {
-    expect(selectHomeUrgentBug([{
-      ...urgent,
-      urgentBugEvidence: { ...urgent.urgentBugEvidence!, immediateFix: { quote: " ", itsmIssueId: null } },
-    }])).toBeUndefined();
+    expect(
+      selectHomeUrgentBug([
+        {
+          ...urgent,
+          urgentBugEvidence: {
+            ...urgent.urgentBugEvidence!,
+            immediateFix: { quote: " ", itsmIssueId: null },
+          },
+        },
+      ]),
+    ).toBeUndefined();
   });
 
   it("excludes unfinished, stale, reviewed, dismissed and assigned requests", () => {

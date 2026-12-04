@@ -139,7 +139,9 @@
   background: transparent;
   color: var(--text);
 }
-.scheduled-dialog .scheduled-icon:hover:not(:disabled) { background: var(--surface-hover); }
+.scheduled-dialog .scheduled-icon:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
 .scheduled-rule {
   border-bottom: 1px solid var(--border);
   padding: 16px 0;

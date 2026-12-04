@@ -8,7 +8,9 @@ export const APPROVAL_HOLD_MS = 5_000;
 export function approvalHoldMs(): number {
   const previewOff =
     import.meta.env.VITE_DESIGN_PREVIEW === "1" &&
-    new URLSearchParams(globalThis.location?.search ?? "").get("approval-hold") === "0";
+    new URLSearchParams(globalThis.location?.search ?? "").get(
+      "approval-hold",
+    ) === "0";
   return previewOff ? 0 : APPROVAL_HOLD_MS;
 }
 
@@ -26,7 +28,10 @@ export function isApprovalUndone(error: unknown): boolean {
 
 /** Holds approvals by receipt key; each settles once, by timer, by "지금 반영하기" or by "되돌리기". */
 export function createApprovalHolds(delay = APPROVAL_HOLD_MS) {
-  const held = new Map<number, { resolve(go: boolean): void; timer: ReturnType<typeof setTimeout> }>();
+  const held = new Map<
+    number,
+    { resolve(go: boolean): void; timer: ReturnType<typeof setTimeout> }
+  >();
   const settle = (key: number, go: boolean) => {
     const entry = held.get(key);
     if (!entry) return;
@@ -40,7 +45,10 @@ export function createApprovalHolds(delay = APPROVAL_HOLD_MS) {
       // Only one approval waits at a time: a newer one sends the earlier one right away.
       for (const earlier of [...held.keys()]) settle(earlier, true);
       return new Promise<boolean>((resolve) => {
-        held.set(key, { resolve, timer: setTimeout(() => settle(key, true), delay) });
+        held.set(key, {
+          resolve,
+          timer: setTimeout(() => settle(key, true), delay),
+        });
       });
     },
     sendNow(key: number) {

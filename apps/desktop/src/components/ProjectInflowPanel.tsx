@@ -47,7 +47,11 @@ import "./chatRouting.css";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
 import { inflowNeedsDeliveryAttention } from "../inflowDeliveryState";
 import { reviewedAssignmentPreview } from "../assignmentPreview";
-import { homeAssignmentDecision, isAssignmentPriority, type DecisionField } from "../homeAssignmentDecision";
+import {
+  homeAssignmentDecision,
+  isAssignmentPriority,
+  type DecisionField,
+} from "../homeAssignmentDecision";
 import { registerMobileBackHandler } from "../mobileBack";
 import { itsmSyncCandidates } from "../itsmSync";
 import "./assignmentPreview.css";
@@ -59,7 +63,10 @@ import {
   seoulLocalDateTimeToIso,
 } from "./DeadlinePicker";
 import { LinkifiedText, SafeExternalLink } from "./ExternalTextLink";
-import { GoogleChatAccountSettings, GoogleChatRecoveryNotice } from "./ProjectChatAccounts";
+import {
+  GoogleChatAccountSettings,
+  GoogleChatRecoveryNotice,
+} from "./ProjectChatAccounts";
 import { needsGoogleChatReauthorization } from "../googleChatRecovery";
 import type { GoogleChatAuthFeedback } from "../googleChatRecovery";
 import { TicketPromptDraft } from "./TicketPromptDraft";
@@ -291,7 +298,9 @@ export function ProjectInflowPanel({
       {!managing && (
         <GoogleChatRecoveryNotice
           accounts={accounts.filter(
-            (account) => connectedHere.has(account.id) && needsGoogleChatReauthorization(account),
+            (account) =>
+              connectedHere.has(account.id) &&
+              needsGoogleChatReauthorization(account),
           )}
           available={accountsAvailable}
           auth={accountAuthorization}
@@ -456,11 +465,7 @@ export function ProjectInflowPanel({
                 type="submit"
                 disabled={!accountId || !spaceName || saving}
               >
-                {saving ? (
-                  <Spinner />
-                ) : (
-                  <Link2 aria-hidden="true" />
-                )}
+                {saving ? <Spinner /> : <Link2 aria-hidden="true" />}
                 {copy.projects.inflowAddSource}
               </button>
             </div>
@@ -489,8 +494,7 @@ export function ProjectInflowPanel({
         <div className="project-inflow__items" aria-busy={loading}>
           {loading && items.length === 0 ? (
             <p className="project-inflow__empty">
-              <Spinner /> 새 메시지를
-              확인하고 있어요.
+              <Spinner /> 새 메시지를 확인하고 있어요.
             </p>
           ) : items.length === 0 ? (
             <p className="project-inflow__empty">{copy.projects.inflowEmpty}</p>
@@ -706,7 +710,12 @@ export function InflowItemRow({
   inlinePromotion?: boolean;
   planFirst?: boolean;
   questionRequest?: { itemId: string };
-  homeAssignmentResult?: { replaceForm: boolean; working: boolean; holding?: boolean; result: ReactNode };
+  homeAssignmentResult?: {
+    replaceForm: boolean;
+    working: boolean;
+    holding?: boolean;
+    result: ReactNode;
+  };
   onDecisionDraftChange?(): void;
 }) {
   const conversationId = inflowConversationKey(item);
@@ -719,7 +728,9 @@ export function InflowItemRow({
   const [extraFieldsOpen, setExtraFieldsOpen] = useState(false);
   const planFormRef = useRef<HTMLFormElement>(null);
   const planEditButton = useRef<HTMLButtonElement>(null);
-  const planReturnScroll = useRef<{viewport: HTMLElement; top: number} | undefined>(undefined);
+  const planReturnScroll = useRef<
+    { viewport: HTMLElement; top: number } | undefined
+  >(undefined);
   const movePlanFocus = useRef<DecisionField | "return" | undefined>(undefined);
   const [hasDraft, setHasDraft] = useState(Boolean(restoredDraft));
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -741,7 +752,10 @@ export function InflowItemRow({
     },
   ];
   const suggestedTitle =
-    item.suggestedTaskTitle || (planFirst && item.analysisStatus === "ready" ? "" : "대화를 업무로 정리하고 있어요");
+    item.suggestedTaskTitle ||
+    (planFirst && item.analysisStatus === "ready"
+      ? ""
+      : "대화를 업무로 정리하고 있어요");
   const referenceLinks = item.referenceLinks ?? [];
   const referenceDocuments = item.referenceDocuments ?? [];
   const itsmCandidates = itsmSyncCandidates(referenceDocuments);
@@ -786,13 +800,21 @@ export function InflowItemRow({
     () => restoredDraft?.withoutDeadline ?? false,
   );
   const [dueProblem, setDueProblem] = useState(false);
-  const initialPriority = planFirst && !isAssignmentPriority(item.suggestedPriority) ? "" : String(item.suggestedPriority ?? 1);
-  const [priority, setPriority] = useState(() => restoredDraft?.priority ?? initialPriority);
+  const initialPriority =
+    planFirst && !isAssignmentPriority(item.suggestedPriority)
+      ? ""
+      : String(item.suggestedPriority ?? 1);
+  const [priority, setPriority] = useState(
+    () => restoredDraft?.priority ?? initialPriority,
+  );
   const dirtyFieldsRef = useRef(
     new Set<InflowDraftField>(restoredDraft?.dirtyFields ?? []),
   );
-  const priorityChosen = priority !== "" && isAssignmentPriority(Number(priority)) &&
-    (dirtyFieldsRef.current.has("priority") || isAssignmentPriority(item.suggestedPriority));
+  const priorityChosen =
+    priority !== "" &&
+    isAssignmentPriority(Number(priority)) &&
+    (dirtyFieldsRef.current.has("priority") ||
+      isAssignmentPriority(item.suggestedPriority));
   const [draftBaseRevision, setDraftBaseRevision] = useState(
     () => restoredDraft?.baseRevision ?? analyzedRevision ?? sourceRevision,
   );
@@ -824,18 +846,24 @@ export function InflowItemRow({
     (promotionReadiness.canPromote || hasDraft);
   const assignmentDraft = item.analysisClassification === "new_task";
   const queuedAnalysis = item.analysisStatus === "queued";
-  const activeAnalysis = ["claimed", "running", "refreshing"].includes(item.analysisStatus);
+  const activeAnalysis = ["claimed", "running", "refreshing"].includes(
+    item.analysisStatus,
+  );
   const homeStage = homeAssignmentResult?.replaceForm
     ? "reflect"
     : !inlinePromotion || item.status !== "pending" || existingTaskFollowUp
       ? undefined
       : activeAnalysis || queuedAnalysis
         ? "analysis"
-        : inlineReady && assignmentDraft ? "review" : undefined;
+        : inlineReady && assignmentDraft
+          ? "review"
+          : undefined;
   const previousStage = useRef(homeStage);
   const [revealPlan, setRevealPlan] = useState(false);
   useLayoutEffect(() => {
-    setRevealPlan(previousStage.current === "analysis" && homeStage === "review");
+    setRevealPlan(
+      previousStage.current === "analysis" && homeStage === "review",
+    );
     previousStage.current = homeStage;
   }, [homeStage]);
   const priorityLevels = copy.projects.inflowPriorityLevels;
@@ -979,9 +1007,10 @@ export function InflowItemRow({
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     contextFocusFrameRef.current = window.requestAnimationFrame(() => {
       contextFocusFrameRef.current = undefined;
-      const summary = editing && !inlineReady
-        ? modalContextSummaryRef.current
-        : contextSummaryRef.current;
+      const summary =
+        editing && !inlineReady
+          ? modalContextSummaryRef.current
+          : contextSummaryRef.current;
       summary?.focus({ preventScroll: true });
       summary?.scrollIntoView({
         block: "nearest",
@@ -1046,8 +1075,15 @@ export function InflowItemRow({
 
   async function submitPromotion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || promoting || submittingPromotion.current || saving) return;
-    if (planFirst && (!priorityChosen || hasNewReplies || (assigneeName && !assigneeOptions.includes(assigneeName)))) return;
+    if (!title.trim() || promoting || submittingPromotion.current || saving)
+      return;
+    if (
+      planFirst &&
+      (!priorityChosen ||
+        hasNewReplies ||
+        (assigneeName && !assigneeOptions.includes(assigneeName)))
+    )
+      return;
     if (itsmSelectionRequired) {
       setPromotionError(copy.projects.inflowItsmChooseHelp);
       return;
@@ -1090,7 +1126,8 @@ export function InflowItemRow({
       clearInflowDraft(conversationId);
     } catch (error) {
       // Taking an approval back keeps the form as it was, with no error.
-      if (!isApprovalUndone(error)) setPromotionError(copy.projects.inflowDecisionProblem);
+      if (!isApprovalUndone(error))
+        setPromotionError(copy.projects.inflowDecisionProblem);
     } finally {
       submittingPromotion.current = false;
       setPromoting(false);
@@ -1152,7 +1189,11 @@ export function InflowItemRow({
           setPriority(event.target.value);
         }}
       >
-        {planFirst && !priorityChosen && <option value="" disabled>{studio.chooseValue}</option>}
+        {planFirst && !priorityChosen && (
+          <option value="" disabled>
+            {studio.chooseValue}
+          </option>
+        )}
         {priorityLevels.map((level, index) => (
           <option key={level} value={index}>
             {level}
@@ -1174,15 +1215,32 @@ export function InflowItemRow({
       )}
     </label>
   );
-  const showSourcesAfterPlan = planFirst && inlineReady && !dismissEditing && !homeAssignmentResult?.replaceForm;
-  const decisionReceipt = Boolean(planFirst && homeAssignmentResult?.replaceForm);
+  const showSourcesAfterPlan =
+    planFirst &&
+    inlineReady &&
+    !dismissEditing &&
+    !homeAssignmentResult?.replaceForm;
+  const decisionReceipt = Boolean(
+    planFirst && homeAssignmentResult?.replaceForm,
+  );
   const decisionSurface = showSourcesAfterPlan || decisionReceipt;
-  const decision = showSourcesAfterPlan && homeAssignmentDecision(item, {
-    title, assignee: assigneeName, unassignedByChoice: !assigneeName && dirtyFieldsRef.current.has("assigneeName"),
-    priorityChosen, deadlineChosen: Boolean(deadline), ticketChosen: !itsmSelectionRequired, newerReplies: hasNewReplies,
-    manuallySet: {assignee: dirtyFieldsRef.current.has("assigneeName"), priority: dirtyFieldsRef.current.has("priority"),
-      deadline: dirtyFieldsRef.current.has("dueAt") || withoutDeadline},
-  });
+  const decision =
+    showSourcesAfterPlan &&
+    homeAssignmentDecision(item, {
+      title,
+      assignee: assigneeName,
+      unassignedByChoice:
+        !assigneeName && dirtyFieldsRef.current.has("assigneeName"),
+      priorityChosen,
+      deadlineChosen: Boolean(deadline),
+      ticketChosen: !itsmSelectionRequired,
+      newerReplies: hasNewReplies,
+      manuallySet: {
+        assignee: dirtyFieldsRef.current.has("assigneeName"),
+        priority: dirtyFieldsRef.current.has("priority"),
+        deadline: dirtyFieldsRef.current.has("dueAt") || withoutDeadline,
+      },
+    });
   const needsChoice = decision && decision.kind === "judgment";
   function finishPlanEditing() {
     movePlanFocus.current = "return";
@@ -1191,9 +1249,13 @@ export function InflowItemRow({
   function togglePlanEditing() {
     if (planEditing) return finishPlanEditing();
     const viewport = workspaceScrollport(planFormRef.current);
-    planReturnScroll.current = viewport ? {viewport, top:viewport.scrollTop} : undefined;
+    planReturnScroll.current = viewport
+      ? { viewport, top: viewport.scrollTop }
+      : undefined;
     const missing = decision && decision.missing[0];
-    movePlanFocus.current = (missing === "basis" ? decision && decision.unverified[0] : missing) || "assignee";
+    movePlanFocus.current =
+      (missing === "basis" ? decision && decision.unverified[0] : missing) ||
+      "assignee";
     setPlanEditing(true);
   }
   // Move only after an intentional edit/close. API refreshes while typing must never take focus.
@@ -1202,15 +1264,24 @@ export function InflowItemRow({
     if (!field || !showSourcesAfterPlan) return;
     movePlanFocus.current = undefined;
     const form = planFormRef.current;
-    const target = field === "return" ? planEditButton.current : form?.querySelector<HTMLElement>({
-      title: ".project-inflow-item__title-field input",
-      assignee: ".project-inflow-item__assignee-field select",
-      priority: ".inflow-ai-assignment__priority select",
-      deadline: '.deadline-picker input[type="date"]',
-      ticket: ".inflow-assignment-preview select",
-      replies: ".project-inflow-item__revision-alert button:not(:disabled)",
-      basis: ".project-inflow-item__assignee-field select",
-    }[field]) ?? form?.querySelector<HTMLElement>(".project-inflow-item__fields select");
+    const target =
+      field === "return"
+        ? planEditButton.current
+        : (form?.querySelector<HTMLElement>(
+            {
+              title: ".project-inflow-item__title-field input",
+              assignee: ".project-inflow-item__assignee-field select",
+              priority: ".inflow-ai-assignment__priority select",
+              deadline: '.deadline-picker input[type="date"]',
+              ticket: ".inflow-assignment-preview select",
+              replies:
+                ".project-inflow-item__revision-alert button:not(:disabled)",
+              basis: ".project-inflow-item__assignee-field select",
+            }[field],
+          ) ??
+          form?.querySelector<HTMLElement>(
+            ".project-inflow-item__fields select",
+          ));
     if (!target) return;
     const disclosure = target.closest("details");
     if (disclosure) disclosure.open = true;
@@ -1219,8 +1290,12 @@ export function InflowItemRow({
       planReturnScroll.current = undefined;
       if (saved?.viewport.isConnected) saved.viewport.scrollTop = saved.top;
     }
-    target.focus({preventScroll:true});
-    target.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "instant",
+    });
     // Keep the focused field and the approval row together if they both fit.
     // Scroll only the pane, never the fields inside the editor or the dock.
     if (planEditing) {
@@ -1229,9 +1304,16 @@ export function InflowItemRow({
       if (viewport && actions) {
         const bounds = viewport.getBoundingClientRect();
         const actionRect = actions.getBoundingClientRect();
-        const delta = Math.max(actionRect.bottom + 8 - bounds.bottom,
-          viewport.matches(".mobile-report-body") ? target.getBoundingClientRect().bottom + 8 - actionRect.top : 0);
-        if (delta > 0 && target.getBoundingClientRect().top - delta >= bounds.top + 4) {
+        const delta = Math.max(
+          actionRect.bottom + 8 - bounds.bottom,
+          viewport.matches(".mobile-report-body")
+            ? target.getBoundingClientRect().bottom + 8 - actionRect.top
+            : 0,
+        );
+        if (
+          delta > 0 &&
+          target.getBoundingClientRect().top - delta >= bounds.top + 4
+        ) {
           viewport.scrollTop += Math.ceil(delta);
         }
       }
@@ -1246,11 +1328,25 @@ export function InflowItemRow({
     }, 65);
   }, [planEditing, showSourcesAfterPlan]);
   const evidenceRows = [
-    { label: studio.assignee, evidence: suggestedAssignee ? item.assignmentEvidence?.assignee : null, edited: assigneeName !== suggestedAssignee },
-    { label: studio.priority, evidence: item.assignmentEvidence?.priority, edited: Number(priority) !== proposedPriority },
-    { label: studio.deadline, evidence: item.assignmentEvidence?.deadline, edited: withoutDeadline || dueAt !== suggestedDueAt },
+    {
+      label: studio.assignee,
+      evidence: suggestedAssignee ? item.assignmentEvidence?.assignee : null,
+      edited: assigneeName !== suggestedAssignee,
+    },
+    {
+      label: studio.priority,
+      evidence: item.assignmentEvidence?.priority,
+      edited: Number(priority) !== proposedPriority,
+    },
+    {
+      label: studio.deadline,
+      evidence: item.assignmentEvidence?.deadline,
+      edited: withoutDeadline || dueAt !== suggestedDueAt,
+    },
   ];
-  const cited = evidenceRows.filter(row => !row.edited && row.evidence?.quote?.trim());
+  const cited = evidenceRows.filter(
+    (row) => !row.edited && row.evidence?.quote?.trim(),
+  );
   const sourceEvidence = (
     <>
       {referenceLinks.length > 0 && (
@@ -1303,7 +1399,10 @@ export function InflowItemRow({
   );
   const notificationPreview = (
     <details className="inflow-assignment-preview">
-      <summary className="focus-visible-control" data-plan-disclosure={showSourcesAfterPlan || undefined}>
+      <summary
+        className="focus-visible-control"
+        data-plan-disclosure={showSourcesAfterPlan || undefined}
+      >
         {copy.projects.inflowAssignmentPreviewTitle}
         {showSourcesAfterPlan && <ChevronRight aria-hidden="true" />}
       </summary>
@@ -1319,43 +1418,101 @@ export function InflowItemRow({
     </details>
   );
   const approveControl = (
-    <button className={`${needsChoice || planEditing ? "secondary-button" : "primary-button"} focus-visible-control`} type="submit"
-      disabled={!title.trim() || saving || promoting || itsmSelectionRequired || !promotionReadiness.canPromote ||
-        (showSourcesAfterPlan && (!priorityChosen || !deadline || hasNewReplies || Boolean(assigneeName && !assigneeOptions.includes(assigneeName))))}
-      aria-describedby={promotionProblem ? `${registrationSummaryId} inflow-promotion-problem-${item.id}` : registrationSummaryId}>
+    <button
+      className={`${needsChoice || planEditing ? "secondary-button" : "primary-button"} focus-visible-control`}
+      type="submit"
+      disabled={
+        !title.trim() ||
+        saving ||
+        promoting ||
+        itsmSelectionRequired ||
+        !promotionReadiness.canPromote ||
+        (showSourcesAfterPlan &&
+          (!priorityChosen ||
+            !deadline ||
+            hasNewReplies ||
+            Boolean(assigneeName && !assigneeOptions.includes(assigneeName))))
+      }
+      aria-describedby={
+        promotionProblem
+          ? `${registrationSummaryId} inflow-promotion-problem-${item.id}`
+          : registrationSummaryId
+      }
+    >
       {promoting ? <Spinner /> : <Check aria-hidden="true" />}
-      {promoting ? copy.projects.inflowPromoting : assignmentDraft
-        ? assigneeName ? copy.projects.inflowApproveAssignment : showSourcesAfterPlan ? studio.noAssignee : copy.projects.inflowApproveRegistration
-        : canNotifyAssignee ? inflowPromotionDialogCopy.registerAndNotify : copy.projects.inflowRegister}
+      {promoting
+        ? copy.projects.inflowPromoting
+        : assignmentDraft
+          ? assigneeName
+            ? copy.projects.inflowApproveAssignment
+            : showSourcesAfterPlan
+              ? studio.noAssignee
+              : copy.projects.inflowApproveRegistration
+          : canNotifyAssignee
+            ? inflowPromotionDialogCopy.registerAndNotify
+            : copy.projects.inflowRegister}
     </button>
   );
   const destination = (
     <p id={registrationSummaryId} className="inline-assignment__destination">
-      {canNotifyAssignee ? copy.projects.inflowAssignmentNotify(assigneeName) : copy.projects.inflowAssignmentNoNotify}{" "}
+      {canNotifyAssignee
+        ? copy.projects.inflowAssignmentNotify(assigneeName)
+        : copy.projects.inflowAssignmentNoNotify}{" "}
       {copy.projects.inflowAssignmentOriginalReply(item.sourceName)}
-      {itsmCandidates.length > 0 && <>{" "}{skipItsmSync || !itsmIssueUrl
-        ? copy.projects.inflowAssignmentNoItsm
-        : copy.projects.inflowAssignmentItsm(itsmIssueUrl.split("/issues/").pop() ?? "")}</>}
+      {itsmCandidates.length > 0 && (
+        <>
+          {" "}
+          {skipItsmSync || !itsmIssueUrl
+            ? copy.projects.inflowAssignmentNoItsm
+            : copy.projects.inflowAssignmentItsm(
+                itsmIssueUrl.split("/issues/").pop() ?? "",
+              )}
+        </>
+      )}
     </p>
   );
-  const planCommands = <div className="assignment-decision__commands">
-    <div className="assignment-decision__actions">
-      <button ref={planEditButton} className={`${needsChoice || planEditing ? "primary-button" : "secondary-button"} focus-visible-control`}
-        type="button" aria-expanded={planEditing} disabled={saving || promoting}
-        aria-controls={planEditing ? `plan-fields-${item.id}` : undefined} onClick={togglePlanEditing}>
-        {planEditing ? <CornerUpLeft aria-hidden="true" /> : <Pencil aria-hidden="true" />}
-        {planEditing ? studio.collapse : studio.edit}
-      </button>
-      {approveControl}
+  const planCommands = (
+    <div className="assignment-decision__commands">
+      <div className="assignment-decision__actions">
+        <button
+          ref={planEditButton}
+          className={`${needsChoice || planEditing ? "primary-button" : "secondary-button"} focus-visible-control`}
+          type="button"
+          aria-expanded={planEditing}
+          disabled={saving || promoting}
+          aria-controls={planEditing ? `plan-fields-${item.id}` : undefined}
+          onClick={togglePlanEditing}
+        >
+          {planEditing ? (
+            <CornerUpLeft aria-hidden="true" />
+          ) : (
+            <Pencil aria-hidden="true" />
+          )}
+          {planEditing ? studio.collapse : studio.edit}
+        </button>
+        {approveControl}
+      </div>
+      {destination}
     </div>
-    {destination}
-  </div>;
+  );
   const metadata = (
     <div className="project-inflow-item__meta">
-      <span>{item.projectName}</span><span>{item.sourceName}</span><span>대화 {messageCount}개</span>
+      <span>{item.projectName}</span>
+      <span>{item.sourceName}</span>
+      <span>대화 {messageCount}개</span>
       <span>{formatConversationRange(firstReceivedAt, item.receivedAt)}</span>
-      {item.status === "pending" && <span>{item.reviewed ? copy.projects.inflowReviewed : copy.projects.inflowUnread}</span>}
-      {item.acknowledged && <span className="project-inflow-item__acknowledged"><Eye aria-hidden="true" /> 표시 완료</span>}
+      {item.status === "pending" && (
+        <span>
+          {item.reviewed
+            ? copy.projects.inflowReviewed
+            : copy.projects.inflowUnread}
+        </span>
+      )}
+      {item.acknowledged && (
+        <span className="project-inflow-item__acknowledged">
+          <Eye aria-hidden="true" /> 표시 완료
+        </span>
+      )}
     </div>
   );
 
@@ -1365,20 +1522,47 @@ export function InflowItemRow({
       data-home-stage={homeStage}
       data-home-reveal={revealPlan || undefined}
       data-decision-sheet={decisionSurface || undefined}
-      data-decision-phase={decisionSurface ? decisionReceipt ? "receipt" : planEditing ? "edit" : "review" : undefined}
+      data-decision-phase={
+        decisionSurface
+          ? decisionReceipt
+            ? "receipt"
+            : planEditing
+              ? "edit"
+              : "review"
+          : undefined
+      }
       id={`project-inflow-item-${item.id}`}
       tabIndex={-1}
     >
       {!decisionSurface && metadata}
       {homeStage && !decisionSurface && (
-        <div className="inflow-work-stage" data-working={(homeStage === "analysis" && activeAnalysis || homeStage === "reflect" && homeAssignmentResult?.working) || undefined}>
+        <div
+          className="inflow-work-stage"
+          data-working={
+            (homeStage === "analysis" && activeAnalysis) ||
+            (homeStage === "reflect" && homeAssignmentResult?.working) ||
+            undefined
+          }
+        >
           <ol className="inflow-work-stage__steps" aria-label="업무 처리 단계">
             {copy.projects.inflowWorkStages.map((label, index) => {
               // While an approval waits to be written it is still a decision, not a delivery.
-              const current = homeStage === "analysis" ? 0 : homeStage === "review" || homeAssignmentResult?.holding ? 1 : 2;
+              const current =
+                homeStage === "analysis"
+                  ? 0
+                  : homeStage === "review" || homeAssignmentResult?.holding
+                    ? 1
+                    : 2;
               return (
-                <li key={label} aria-current={index === current ? "step" : undefined} data-passed={index < current || undefined}>
-                  <span className="inflow-work-stage__rail" aria-hidden="true" />
+                <li
+                  key={label}
+                  aria-current={index === current ? "step" : undefined}
+                  data-passed={index < current || undefined}
+                >
+                  <span
+                    className="inflow-work-stage__rail"
+                    aria-hidden="true"
+                  />
                   {label}
                 </li>
               );
@@ -1386,9 +1570,13 @@ export function InflowItemRow({
           </ol>
           {homeStage !== "reflect" && (
             <strong className="inflow-work-stage__title" role="status">
-              {planFirst && homeStage === "analysis" && activeAnalysis && <ActivityOrb state="working" />}
+              {planFirst && homeStage === "analysis" && activeAnalysis && (
+                <ActivityOrb state="working" />
+              )}
               {homeStage === "analysis"
-                ? queuedAnalysis ? copy.projects.inflowWorkQueued : copy.projects.inflowWorkPreparing
+                ? queuedAnalysis
+                  ? copy.projects.inflowWorkQueued
+                  : copy.projects.inflowWorkPreparing
                 : copy.projects.inflowWorkReady}
             </strong>
           )}
@@ -1398,30 +1586,43 @@ export function InflowItemRow({
         <div className="inflow-work-outcome">{homeAssignmentResult.result}</div>
       )}
       <div className="project-inflow-item__summary">
-        <strong role={decisionSurface ? "heading" : undefined} aria-level={decisionSurface ? 3 : undefined}
-          tabIndex={decisionSurface ? -1 : undefined} data-decision-heading={decisionSurface || undefined}>
-          {((inlineReady && hasDraft || decisionReceipt) ? title || suggestedTitle : suggestedTitle) || studio.untitled}
+        <strong
+          role={decisionSurface ? "heading" : undefined}
+          aria-level={decisionSurface ? 3 : undefined}
+          tabIndex={decisionSurface ? -1 : undefined}
+          data-decision-heading={decisionSurface || undefined}
+        >
+          {((inlineReady && hasDraft) || decisionReceipt
+            ? title || suggestedTitle
+            : suggestedTitle) || studio.untitled}
         </strong>
-        {!decisionSurface && <p>
-          <LinkifiedText
-            text={
-              item.analysisSummary ??
-              (analysisFailed
-                ? copy.projects.inflowAnalysisHelp
-                : copy.projects.inflowAnalyzing)
-            }
-          />
-        </p>}
-        {!decisionSurface && item.analysisConfidence !== null && hasUsableAnalysis && (
-          <span>
-            {copy.projects.inflowAnalysisSummary} · 확신도{" "}
-            {item.analysisConfidence}%
-          </span>
+        {!decisionSurface && (
+          <p>
+            <LinkifiedText
+              text={
+                item.analysisSummary ??
+                (analysisFailed
+                  ? copy.projects.inflowAnalysisHelp
+                  : copy.projects.inflowAnalyzing)
+              }
+            />
+          </p>
         )}
+        {!decisionSurface &&
+          item.analysisConfidence !== null &&
+          hasUsableAnalysis && (
+            <span>
+              {copy.projects.inflowAnalysisSummary} · 확신도{" "}
+              {item.analysisConfidence}%
+            </span>
+          )}
       </div>
-      {planFirst && homeAssignmentResult && <div className="inflow-work-outcome">{homeAssignmentResult.result}</div>}
+      {planFirst && homeAssignmentResult && (
+        <div className="inflow-work-outcome">{homeAssignmentResult.result}</div>
+      )}
       {!decisionSurface && sourceEvidence}
-      {homeAssignmentResult?.replaceForm || dismissEditing ? null : existingTaskFollowUp &&
+      {homeAssignmentResult?.replaceForm ||
+      dismissEditing ? null : existingTaskFollowUp &&
         !analysisFailed &&
         !analysisStale ? (
         <div className="project-inflow-item__follow-up" role="group">
@@ -1591,7 +1792,13 @@ export function InflowItemRow({
               }
               aria-busy={saving || promoting}
               onKeyDown={(event) => {
-                if (showSourcesAfterPlan && planEditing && event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) {
+                if (
+                  showSourcesAfterPlan &&
+                  planEditing &&
+                  event.key === "Escape" &&
+                  !event.defaultPrevented &&
+                  !event.nativeEvent.isComposing
+                ) {
                   event.preventDefault();
                   event.stopPropagation();
                   finishPlanEditing();
@@ -1612,10 +1819,31 @@ export function InflowItemRow({
                 {assignmentDraft ? (
                   <div className="inflow-ai-assignment__heading">
                     <h3>{copy.projects.inflowAiAssignment}</h3>
-                    {decision ? <span className="assignment-decision-heading-state" data-decision={planEditing ? "editing" : decision.kind}>
-                      {planEditing ? <Pencil aria-hidden="true" /> : decision.kind === "ready" ? <CheckCircle2 aria-hidden="true" /> : <ListFilter aria-hidden="true" />}
-                      {planEditing ? studio.editing : decision.kind === "ready" ? studio.ready : studio.choose(decision.missing.map(field => studio.fields[field]).join("·"))}
-                    </span> : <p>{copy.projects.inflowAiAssignmentHint}</p>}
+                    {decision ? (
+                      <span
+                        className="assignment-decision-heading-state"
+                        data-decision={planEditing ? "editing" : decision.kind}
+                      >
+                        {planEditing ? (
+                          <Pencil aria-hidden="true" />
+                        ) : decision.kind === "ready" ? (
+                          <CheckCircle2 aria-hidden="true" />
+                        ) : (
+                          <ListFilter aria-hidden="true" />
+                        )}
+                        {planEditing
+                          ? studio.editing
+                          : decision.kind === "ready"
+                            ? studio.ready
+                            : studio.choose(
+                                decision.missing
+                                  .map((field) => studio.fields[field])
+                                  .join("·"),
+                              )}
+                      </span>
+                    ) : (
+                      <p>{copy.projects.inflowAiAssignmentHint}</p>
+                    )}
                   </div>
                 ) : (
                   inlineReady && <h3>{copy.projects.inflowInlineAssignment}</h3>
@@ -1716,233 +1944,298 @@ export function InflowItemRow({
                     </div>
                   </div>
                 )}
-                {showSourcesAfterPlan && !planEditing && <div className="request-plan-summary">
-                  <dl>{[
-                    [studio.assignee, registrationSummary.assigneeLabel],
-                    [studio.priority, priorityChosen ? priorityLevels[Number(priority)] : studio.chooseValue],
-                    [studio.deadline, registrationSummary.deadlineLabel],
-                  ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-                  <div className="assignment-decision__basis">
-                    <strong>{studio.basis}</strong>
-                    {decision && decision.missing.includes("basis") && cited.length > 0 && <span>{studio.missingBasis(decision.unverified.map(field => studio.fields[field]).join("·"))}</span>}
-                    {evidenceRows.some(row => row.edited) && <span>{studio.editedBasis}</span>}
-                    {cited.map(({ label, evidence }) => evidence && <span className="assignment-decision__quote" key={label}>
-                      <b>{label}</b><span>{evidence.itsmIssueId && `ITSM #${evidence.itsmIssueId} · `}“{evidence.quote.trim()}”</span>
-                    </span>)}
-                    {!cited.length && !evidenceRows.some(row => row.edited) && <span>{studio.noBasis}</span>}
-                  </div>
-                  {planCommands}
-                </div>}
-                <DecisionEditorRegion editing={Boolean(showSourcesAfterPlan && planEditing)}>
-                {(!showSourcesAfterPlan || planEditing) && <div
-                  className="project-inflow-item__fields"
-                  id={`plan-fields-${item.id}`}
-                  data-ai-draft={assignmentDraft || undefined}
-                >
-                  {!inlineReady && titleField}
-                  <label className="project-inflow-item__assignee-field">
-                    <span>{copy.projects.inflowAssigneeLabel}</span>
-                    <select
-                      aria-label={copy.projects.inflowAssigneeLabel}
-                      aria-describedby={
-                        assignmentDraft
-                          ? `inflow-assignee-basis-${item.id}`
-                          : undefined
-                      }
-                      value={assigneeName}
-                      disabled={saving || promoting}
-                      onChange={(event) => {
-                        markDirty("assigneeName");
-                        setAssigneeName(event.target.value);
-                      }}
-                    >
-                      <option value="">{copy.projects.inflowNoAssignee}</option>
-                      {assigneeOptions.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                    {assignmentDraft && (
-                      <AssignmentBasis
-                        id={`inflow-assignee-basis-${item.id}`}
-                        evidence={
-                          suggestedAssignee
-                            ? item.assignmentEvidence?.assignee
-                            : undefined
-                        }
-                        fallback={
-                          suggestedAssignee
-                            ? copy.projects.inflowAiLegacyBasis
-                            : copy.projects.inflowAiNoAssigneeBasis
-                        }
-                        edited={assigneeName !== suggestedAssignee}
-                        originalValue={suggestedAssignee || undefined}
-                      />
-                    )}
-                  </label>
-                  {assignmentDraft && priorityField}
-                  <div className="project-inflow-item__deadline-field">
-                    <DeadlinePicker
-                      id={`inflow-due-${item.id}`}
-                      label={copy.projects.inflowDueAtLabel}
-                      value={dueAt}
-                      disabled={saving || promoting || withoutDeadline}
-                      invalid={dueProblem}
-                      describedBy={
+                {showSourcesAfterPlan && !planEditing && (
+                  <div className="request-plan-summary">
+                    <dl>
+                      {[
+                        [studio.assignee, registrationSummary.assigneeLabel],
                         [
-                          dueProblem && `inflow-due-problem-${item.id}`,
-                          assignmentDraft && `inflow-due-basis-${item.id}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" ") || undefined
-                      }
-                      showPresets
-                      collapsePresets={inlineReady}
-                      allowClear={false}
-                      onChange={(value) => {
-                        markDirty("dueAt");
-                        setDueAt(value);
-                        setDueProblem(false);
-                        setPromotionError(undefined);
-                      }}
-                    />
-                    {assignmentDraft && (
-                      <AssignmentBasis
-                        id={`inflow-due-basis-${item.id}`}
-                        evidence={item.assignmentEvidence?.deadline}
-                        fallback={
-                          suggestedDueAt
-                            ? copy.projects.inflowAiLegacyBasis
-                            : copy.projects.inflowAiNoDeadlineBasis
-                        }
-                        note={
-                          item.assignmentEvidence?.deadline && !suggestedDueAt
-                            ? copy.projects.inflowAiDateOnlyBasis
-                            : undefined
-                        }
-                        edited={dueAt !== suggestedDueAt || withoutDeadline}
-                        originalValue={
-                          item.suggestedDueAt
-                            ? registrationDeadlineFormat.format(
-                                new Date(item.suggestedDueAt),
-                              )
-                            : undefined
-                        }
-                      />
-                    )}
-                    {dueProblem && (
-                      <small id={`inflow-due-problem-${item.id}`} role="alert">
-                        {copy.projects.inflowDueAtProblem}
-                      </small>
-                    )}
-                  </div>
-                  <label className="project-inflow-item__no-deadline">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      aria-label={copy.projects.inflowWithoutDeadline}
-                      checked={withoutDeadline}
-                      disabled={saving || promoting}
-                      onChange={(event) => {
-                        markDirty("withoutDeadline");
-                        setWithoutDeadline(event.currentTarget.checked);
-                        setDueProblem(false);
-                        setPromotionError(undefined);
-                      }}
-                    />
-                    <span>{copy.projects.inflowWithoutDeadline}</span>
-                  </label>
-                  <PromotionDetailFields
-                    open={extraFieldsOpen}
-                    onOpenChange={setExtraFieldsOpen}
-                    label={
-                      assignmentDraft
-                        ? copy.projects.inflowAiAssignmentDetails
-                        : copy.projects.inflowAssignmentDetails
-                    }
-                    inlinePreview={
-                      inlineReady ? notificationPreview : undefined
-                    }
-                  >
-                    {inlineReady && titleField}
-                    {!assignmentDraft && priorityField}
-                    <label className="project-inflow-item__notes-field">
-                      <span>{copy.projects.inflowTaskNotesLabel}</span>
-                      <textarea
-                        aria-label={copy.projects.inflowTaskNotesLabel}
-                        value={notes}
-                        maxLength={10_000}
-                        rows={5}
-                        disabled={saving}
-                        aria-describedby={`inflow-task-notes-help-${item.id}`}
-                        onChange={(event) => {
-                          markDirty("notes");
-                          setNotes(event.target.value);
-                        }}
-                      />
-                      <small id={`inflow-task-notes-help-${item.id}`}>
-                        {copy.projects.inflowTaskNotesHint}
-                      </small>
-                    </label>
-                  </PromotionDetailFields>
-                </div>}
-                {!inlineReady && notificationPreview}
-                {showSourcesAfterPlan && !planEditing && notificationPreview}
-                {itsmCandidates.length > 0 && (
-                  <div className="inflow-assignment-preview">
-                    <DecisionTicketOptions compact={showSourcesAfterPlan && !planEditing && itsmCandidates.length === 1 && !itsmSelectionRequired}
-                      label={skipItsmSync ? studio.ticketOff : studio.ticketLinked(itsmIssueUrl.split("/issues/").pop() ?? "")}>
-                    <label className="project-inflow-item__no-deadline">
-                      <input
-                        type="checkbox"
-                        aria-label={copy.projects.inflowItsmSyncLabel}
-                        checked={!skipItsmSync}
-                        disabled={saving || promoting}
-                        onChange={(event) => {
-                          markDirty("skipItsmSync");
-                          setSkipItsmSync(!event.target.checked);
-                        }}
-                      />
-                      <span>{copy.projects.inflowItsmSyncLabel}</span>
-                    </label>
-                    {!skipItsmSync && (
-                      <>
-                        <label>
-                          <span>{copy.projects.inflowItsmIssueLabel}</span>
-                          <select
-                            aria-label={copy.projects.inflowItsmIssueLabel}
-                            value={itsmIssueUrl}
-                            disabled={saving || promoting}
-                            onChange={(event) => {
-                              markDirty("itsmIssueUrl");
-                              setItsmIssueUrl(event.target.value);
-                            }}
-                          >
-                            <option value="">
-                              {copy.projects.inflowItsmChoose}
-                            </option>
-                            {itsmCandidates.map((url) => (
-                              <option key={url} value={url}>
-                                {url.split("/issues/").pop()} ·{" "}
-                                {referenceDocuments.find(
-                                  (doc) => doc.url.split(/[?#]/)[0] === url,
-                                )?.title || "ITSM"}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <p>{copy.projects.inflowItsmSyncHelp}</p>
-                        {itsmSelectionRequired && (
-                          <p role="status">
-                            {copy.projects.inflowItsmChooseHelp}
-                          </p>
+                          studio.priority,
+                          priorityChosen
+                            ? priorityLevels[Number(priority)]
+                            : studio.chooseValue,
+                        ],
+                        [studio.deadline, registrationSummary.deadlineLabel],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="assignment-decision__basis">
+                      <strong>{studio.basis}</strong>
+                      {decision &&
+                        decision.missing.includes("basis") &&
+                        cited.length > 0 && (
+                          <span>
+                            {studio.missingBasis(
+                              decision.unverified
+                                .map((field) => studio.fields[field])
+                                .join("·"),
+                            )}
+                          </span>
                         )}
-                      </>
-                    )}
-                    </DecisionTicketOptions>
+                      {evidenceRows.some((row) => row.edited) && (
+                        <span>{studio.editedBasis}</span>
+                      )}
+                      {cited.map(
+                        ({ label, evidence }) =>
+                          evidence && (
+                            <span
+                              className="assignment-decision__quote"
+                              key={label}
+                            >
+                              <b>{label}</b>
+                              <span>
+                                {evidence.itsmIssueId &&
+                                  `ITSM #${evidence.itsmIssueId} · `}
+                                “{evidence.quote.trim()}”
+                              </span>
+                            </span>
+                          ),
+                      )}
+                      {!cited.length &&
+                        !evidenceRows.some((row) => row.edited) && (
+                          <span>{studio.noBasis}</span>
+                        )}
+                    </div>
+                    {planCommands}
                   </div>
                 )}
+                <DecisionEditorRegion
+                  editing={Boolean(showSourcesAfterPlan && planEditing)}
+                >
+                  {(!showSourcesAfterPlan || planEditing) && (
+                    <div
+                      className="project-inflow-item__fields"
+                      id={`plan-fields-${item.id}`}
+                      data-ai-draft={assignmentDraft || undefined}
+                    >
+                      {!inlineReady && titleField}
+                      <label className="project-inflow-item__assignee-field">
+                        <span>{copy.projects.inflowAssigneeLabel}</span>
+                        <select
+                          aria-label={copy.projects.inflowAssigneeLabel}
+                          aria-describedby={
+                            assignmentDraft
+                              ? `inflow-assignee-basis-${item.id}`
+                              : undefined
+                          }
+                          value={assigneeName}
+                          disabled={saving || promoting}
+                          onChange={(event) => {
+                            markDirty("assigneeName");
+                            setAssigneeName(event.target.value);
+                          }}
+                        >
+                          <option value="">
+                            {copy.projects.inflowNoAssignee}
+                          </option>
+                          {assigneeOptions.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                        {assignmentDraft && (
+                          <AssignmentBasis
+                            id={`inflow-assignee-basis-${item.id}`}
+                            evidence={
+                              suggestedAssignee
+                                ? item.assignmentEvidence?.assignee
+                                : undefined
+                            }
+                            fallback={
+                              suggestedAssignee
+                                ? copy.projects.inflowAiLegacyBasis
+                                : copy.projects.inflowAiNoAssigneeBasis
+                            }
+                            edited={assigneeName !== suggestedAssignee}
+                            originalValue={suggestedAssignee || undefined}
+                          />
+                        )}
+                      </label>
+                      {assignmentDraft && priorityField}
+                      <div className="project-inflow-item__deadline-field">
+                        <DeadlinePicker
+                          id={`inflow-due-${item.id}`}
+                          label={copy.projects.inflowDueAtLabel}
+                          value={dueAt}
+                          disabled={saving || promoting || withoutDeadline}
+                          invalid={dueProblem}
+                          describedBy={
+                            [
+                              dueProblem && `inflow-due-problem-${item.id}`,
+                              assignmentDraft && `inflow-due-basis-${item.id}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" ") || undefined
+                          }
+                          showPresets
+                          collapsePresets={inlineReady}
+                          allowClear={false}
+                          onChange={(value) => {
+                            markDirty("dueAt");
+                            setDueAt(value);
+                            setDueProblem(false);
+                            setPromotionError(undefined);
+                          }}
+                        />
+                        {assignmentDraft && (
+                          <AssignmentBasis
+                            id={`inflow-due-basis-${item.id}`}
+                            evidence={item.assignmentEvidence?.deadline}
+                            fallback={
+                              suggestedDueAt
+                                ? copy.projects.inflowAiLegacyBasis
+                                : copy.projects.inflowAiNoDeadlineBasis
+                            }
+                            note={
+                              item.assignmentEvidence?.deadline &&
+                              !suggestedDueAt
+                                ? copy.projects.inflowAiDateOnlyBasis
+                                : undefined
+                            }
+                            edited={dueAt !== suggestedDueAt || withoutDeadline}
+                            originalValue={
+                              item.suggestedDueAt
+                                ? registrationDeadlineFormat.format(
+                                    new Date(item.suggestedDueAt),
+                                  )
+                                : undefined
+                            }
+                          />
+                        )}
+                        {dueProblem && (
+                          <small
+                            id={`inflow-due-problem-${item.id}`}
+                            role="alert"
+                          >
+                            {copy.projects.inflowDueAtProblem}
+                          </small>
+                        )}
+                      </div>
+                      <label className="project-inflow-item__no-deadline">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-label={copy.projects.inflowWithoutDeadline}
+                          checked={withoutDeadline}
+                          disabled={saving || promoting}
+                          onChange={(event) => {
+                            markDirty("withoutDeadline");
+                            setWithoutDeadline(event.currentTarget.checked);
+                            setDueProblem(false);
+                            setPromotionError(undefined);
+                          }}
+                        />
+                        <span>{copy.projects.inflowWithoutDeadline}</span>
+                      </label>
+                      <PromotionDetailFields
+                        open={extraFieldsOpen}
+                        onOpenChange={setExtraFieldsOpen}
+                        label={
+                          assignmentDraft
+                            ? copy.projects.inflowAiAssignmentDetails
+                            : copy.projects.inflowAssignmentDetails
+                        }
+                        inlinePreview={
+                          inlineReady ? notificationPreview : undefined
+                        }
+                      >
+                        {inlineReady && titleField}
+                        {!assignmentDraft && priorityField}
+                        <label className="project-inflow-item__notes-field">
+                          <span>{copy.projects.inflowTaskNotesLabel}</span>
+                          <textarea
+                            aria-label={copy.projects.inflowTaskNotesLabel}
+                            value={notes}
+                            maxLength={10_000}
+                            rows={5}
+                            disabled={saving}
+                            aria-describedby={`inflow-task-notes-help-${item.id}`}
+                            onChange={(event) => {
+                              markDirty("notes");
+                              setNotes(event.target.value);
+                            }}
+                          />
+                          <small id={`inflow-task-notes-help-${item.id}`}>
+                            {copy.projects.inflowTaskNotesHint}
+                          </small>
+                        </label>
+                      </PromotionDetailFields>
+                    </div>
+                  )}
+                  {!inlineReady && notificationPreview}
+                  {showSourcesAfterPlan && !planEditing && notificationPreview}
+                  {itsmCandidates.length > 0 && (
+                    <div className="inflow-assignment-preview">
+                      <DecisionTicketOptions
+                        compact={
+                          showSourcesAfterPlan &&
+                          !planEditing &&
+                          itsmCandidates.length === 1 &&
+                          !itsmSelectionRequired
+                        }
+                        label={
+                          skipItsmSync
+                            ? studio.ticketOff
+                            : studio.ticketLinked(
+                                itsmIssueUrl.split("/issues/").pop() ?? "",
+                              )
+                        }
+                      >
+                        <label className="project-inflow-item__no-deadline">
+                          <input
+                            type="checkbox"
+                            aria-label={copy.projects.inflowItsmSyncLabel}
+                            checked={!skipItsmSync}
+                            disabled={saving || promoting}
+                            onChange={(event) => {
+                              markDirty("skipItsmSync");
+                              setSkipItsmSync(!event.target.checked);
+                            }}
+                          />
+                          <span>{copy.projects.inflowItsmSyncLabel}</span>
+                        </label>
+                        {!skipItsmSync && (
+                          <>
+                            <label>
+                              <span>{copy.projects.inflowItsmIssueLabel}</span>
+                              <select
+                                aria-label={copy.projects.inflowItsmIssueLabel}
+                                value={itsmIssueUrl}
+                                disabled={saving || promoting}
+                                onChange={(event) => {
+                                  markDirty("itsmIssueUrl");
+                                  setItsmIssueUrl(event.target.value);
+                                }}
+                              >
+                                <option value="">
+                                  {copy.projects.inflowItsmChoose}
+                                </option>
+                                {itsmCandidates.map((url) => (
+                                  <option key={url} value={url}>
+                                    {url.split("/issues/").pop()} ·{" "}
+                                    {referenceDocuments.find(
+                                      (doc) => doc.url.split(/[?#]/)[0] === url,
+                                    )?.title || "ITSM"}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <p>{copy.projects.inflowItsmSyncHelp}</p>
+                            {itsmSelectionRequired && (
+                              <p role="status">
+                                {copy.projects.inflowItsmChooseHelp}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </DecisionTicketOptions>
+                    </div>
+                  )}
                 </DecisionEditorRegion>
                 {promotionError && (
                   <p
@@ -1954,43 +2247,49 @@ export function InflowItemRow({
                   </p>
                 )}
                 {showSourcesAfterPlan && planEditing && planCommands}
-                {showSourcesAfterPlan && planEditing && <p className="assignment-decision__edit-hint">{studio.reviewDraft}</p>}
+                {showSourcesAfterPlan && planEditing && (
+                  <p className="assignment-decision__edit-hint">
+                    {studio.reviewDraft}
+                  </p>
+                )}
               </div>
-              {!showSourcesAfterPlan && <div className="project-inflow-item__register-actions work-dialog__footer">
-                {inlineReady ? (
-                  destination
-                ) : (
-                  <dl
-                    id={registrationSummaryId}
-                    className="work-dialog__registration-summary"
-                    aria-label={copy.projects.inflowRegistrationSummary}
-                  >
-                    <div>
-                      <dt>{copy.projects.inflowAssigneeLabel}</dt>
-                      <dd>{registrationSummary.assigneeLabel}</dd>
-                    </div>
-                    <div>
-                      <dt>{copy.projects.inflowDueAtLabel}</dt>
-                      <dd>{registrationSummary.deadlineLabel}</dd>
-                    </div>
-                    <div>
-                      <dt>{copy.projects.inflowSummaryChatLabel}</dt>
-                      <dd>{registrationSummary.chatLabel}</dd>
-                    </div>
-                  </dl>
-                )}
-                {approveControl}
-                {!inlineReady && (
-                  <button
-                    className="secondary-button focus-visible-control"
-                    type="button"
-                    disabled={saving || promoting}
-                    onClick={requestClose}
-                  >
-                    <X aria-hidden="true" /> 취소
-                  </button>
-                )}
-              </div>}
+              {!showSourcesAfterPlan && (
+                <div className="project-inflow-item__register-actions work-dialog__footer">
+                  {inlineReady ? (
+                    destination
+                  ) : (
+                    <dl
+                      id={registrationSummaryId}
+                      className="work-dialog__registration-summary"
+                      aria-label={copy.projects.inflowRegistrationSummary}
+                    >
+                      <div>
+                        <dt>{copy.projects.inflowAssigneeLabel}</dt>
+                        <dd>{registrationSummary.assigneeLabel}</dd>
+                      </div>
+                      <div>
+                        <dt>{copy.projects.inflowDueAtLabel}</dt>
+                        <dd>{registrationSummary.deadlineLabel}</dd>
+                      </div>
+                      <div>
+                        <dt>{copy.projects.inflowSummaryChatLabel}</dt>
+                        <dd>{registrationSummary.chatLabel}</dd>
+                      </div>
+                    </dl>
+                  )}
+                  {approveControl}
+                  {!inlineReady && (
+                    <button
+                      className="secondary-button focus-visible-control"
+                      type="button"
+                      disabled={saving || promoting}
+                      onClick={requestClose}
+                    >
+                      <X aria-hidden="true" /> 취소
+                    </button>
+                  )}
+                </div>
+              )}
             </form>
           )}
         </InflowPromotionDialog>
@@ -2022,23 +2321,61 @@ export function InflowItemRow({
           {reviewAction}
         </div>
       )}
-      {decisionSurface && <div className="request-studio-source">
-        <details className="home-assignment-source" ref={sourceDisclosureRef}>
-          <summary className="focus-visible-control" data-plan-disclosure>{homeAppearanceCopy.sources} <ChevronRight aria-hidden="true" /></summary>
-          <strong>{title || suggestedTitle || studio.untitled}</strong>
-          {metadata}
-          {item.analysisSummary && <p><LinkifiedText text={item.analysisSummary} /></p>}
-          {item.analysisConfidence != null && <small>{copy.projects.inflowAnalysisSummary} · 확신도 {item.analysisConfidence}%</small>}
-          {evidenceRows.some(row => row.evidence) && <dl className="assignment-decision__citations">
-            {evidenceRows.map(({label,evidence}) => evidence?.quote && <div key={label}><dt>{label}</dt>
-              <dd>{evidence.itsmIssueId ? `ITSM #${evidence.itsmIssueId}` : studio.source} · “{evidence.quote}”</dd></div>)}
-          </dl>}
-          {sourceEvidence}
-        </details>
-      </div>}
-      {showSourcesAfterPlan && <RequestQuestion key={`question:${conversationId}`} openRequest={questionRequest} item={item} plan={{
-        title, notes, assignee: assigneeName, priority: priorityLevels[Number(priority)], due: registrationSummary.deadlineLabel
-      }} />}
+      {decisionSurface && (
+        <div className="request-studio-source">
+          <details className="home-assignment-source" ref={sourceDisclosureRef}>
+            <summary className="focus-visible-control" data-plan-disclosure>
+              {homeAppearanceCopy.sources} <ChevronRight aria-hidden="true" />
+            </summary>
+            <strong>{title || suggestedTitle || studio.untitled}</strong>
+            {metadata}
+            {item.analysisSummary && (
+              <p>
+                <LinkifiedText text={item.analysisSummary} />
+              </p>
+            )}
+            {item.analysisConfidence != null && (
+              <small>
+                {copy.projects.inflowAnalysisSummary} · 확신도{" "}
+                {item.analysisConfidence}%
+              </small>
+            )}
+            {evidenceRows.some((row) => row.evidence) && (
+              <dl className="assignment-decision__citations">
+                {evidenceRows.map(
+                  ({ label, evidence }) =>
+                    evidence?.quote && (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>
+                          {evidence.itsmIssueId
+                            ? `ITSM #${evidence.itsmIssueId}`
+                            : studio.source}{" "}
+                          · “{evidence.quote}”
+                        </dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            )}
+            {sourceEvidence}
+          </details>
+        </div>
+      )}
+      {showSourcesAfterPlan && (
+        <RequestQuestion
+          key={`question:${conversationId}`}
+          openRequest={questionRequest}
+          item={item}
+          plan={{
+            title,
+            notes,
+            assignee: assigneeName,
+            priority: priorityLevels[Number(priority)],
+            due: registrationSummary.deadlineLabel,
+          }}
+        />
+      )}
       {inlineReady && !dismissEditing && !homeAssignmentResult?.replaceForm && (
         <div className="project-inflow-item__actions inline-assignment__secondary">
           <button
@@ -2307,17 +2644,47 @@ function AssignmentBasis({
   );
 }
 
-function DecisionEditorRegion({editing,children}:{editing:boolean;children:ReactNode}) {
+function DecisionEditorRegion({
+  editing,
+  children,
+}: {
+  editing: boolean;
+  children: ReactNode;
+}) {
   if (!editing) return <>{children}</>;
-  return <div className="assignment-decision__editor" role="group" aria-label={studio.edit}>{children}</div>;
+  return (
+    <div
+      className="assignment-decision__editor"
+      role="group"
+      aria-label={studio.edit}
+    >
+      {children}
+    </div>
+  );
 }
 
-function DecisionTicketOptions({compact,label,children}:{compact:boolean;label:string;children:ReactNode}) {
+function DecisionTicketOptions({
+  compact,
+  label,
+  children,
+}: {
+  compact: boolean;
+  label: string;
+  children: ReactNode;
+}) {
   if (!compact) return <>{children}</>;
-  return <details className="assignment-decision-ticket-options">
-    <summary className="assignment-decision-ticket focus-visible-control" data-plan-disclosure>{label}<ChevronRight aria-hidden="true" /></summary>
-    {children}
-  </details>;
+  return (
+    <details className="assignment-decision-ticket-options">
+      <summary
+        className="assignment-decision-ticket focus-visible-control"
+        data-plan-disclosure
+      >
+        {label}
+        <ChevronRight aria-hidden="true" />
+      </summary>
+      {children}
+    </details>
+  );
 }
 
 function PromotionDetailFields({
@@ -2336,7 +2703,11 @@ function PromotionDetailFields({
   if (!inlinePreview) return <>{children}</>;
   return (
     <div className="inline-assignment__disclosures">
-      <details className="inline-assignment__details" open={open} onToggle={event => onOpenChange(event.currentTarget.open)}>
+      <details
+        className="inline-assignment__details"
+        open={open}
+        onToggle={(event) => onOpenChange(event.currentTarget.open)}
+      >
         <summary className="focus-visible-control">{label}</summary>
         <div>{children}</div>
       </details>
@@ -2375,17 +2746,33 @@ export function savedHomeAssignmentDecision(item: ProjectInflowItem) {
   if (!draft) return homeAssignmentDecision(item);
   const dirty = new Set(draft.dirtyFields);
   const candidates = itsmSyncCandidates(item.referenceDocuments ?? []);
-  const ticket = draft.itsmIssueUrl ?? (candidates.length === 1 ? candidates[0] : "");
+  const ticket =
+    draft.itsmIssueUrl ?? (candidates.length === 1 ? candidates[0] : "");
   const withoutDeadline = dirty.has("withoutDeadline") && draft.withoutDeadline;
-  const due = dirty.has("dueAt") ? draft.dueAt : isoToSeoulLocalDateTime(item.suggestedDueAt);
+  const due = dirty.has("dueAt")
+    ? draft.dueAt
+    : isoToSeoulLocalDateTime(item.suggestedDueAt);
   return homeAssignmentDecision(item, {
-    ...(dirty.has("title") && {title:draft.title}),
-    ...(dirty.has("assigneeName") && {assignee:draft.assigneeName,unassignedByChoice:!draft.assigneeName}),
-    ...(dirty.has("priority") && {priorityChosen:draft.priority !== "" && isAssignmentPriority(Number(draft.priority))}),
-    deadlineChosen: Boolean(resolvePromotionDeadline(due,withoutDeadline)),
-    ticketChosen: !candidates.length || Boolean(draft.skipItsmSync) || candidates.includes(ticket),
-    newerReplies:(item.sourceRevision ?? 0) > draft.baseRevision,
-    manuallySet: {assignee:dirty.has("assigneeName"),priority:dirty.has("priority"),deadline:dirty.has("dueAt") || withoutDeadline},
+    ...(dirty.has("title") && { title: draft.title }),
+    ...(dirty.has("assigneeName") && {
+      assignee: draft.assigneeName,
+      unassignedByChoice: !draft.assigneeName,
+    }),
+    ...(dirty.has("priority") && {
+      priorityChosen:
+        draft.priority !== "" && isAssignmentPriority(Number(draft.priority)),
+    }),
+    deadlineChosen: Boolean(resolvePromotionDeadline(due, withoutDeadline)),
+    ticketChosen:
+      !candidates.length ||
+      Boolean(draft.skipItsmSync) ||
+      candidates.includes(ticket),
+    newerReplies: (item.sourceRevision ?? 0) > draft.baseRevision,
+    manuallySet: {
+      assignee: dirty.has("assigneeName"),
+      priority: dirty.has("priority"),
+      deadline: dirty.has("dueAt") || withoutDeadline,
+    },
   });
 }
 
@@ -2402,30 +2789,54 @@ export function quickPromotionInput(
   const draft = readInflowDraft(inflowConversationKey(item));
   const dirty = new Set(draft?.dirtyFields ?? []);
   const options = item.assigneeOptions ?? [];
-  const suggested = item.suggestedAssigneeName && options.includes(item.suggestedAssigneeName) ? item.suggestedAssigneeName : "";
-  const assigneeName = override.assigneeName ?? (draft && dirty.has("assigneeName") ? draft.assigneeName : suggested);
+  const suggested =
+    item.suggestedAssigneeName && options.includes(item.suggestedAssigneeName)
+      ? item.suggestedAssigneeName
+      : "";
+  const assigneeName =
+    override.assigneeName ??
+    (draft && dirty.has("assigneeName") ? draft.assigneeName : suggested);
   if (!assigneeName || !options.includes(assigneeName)) return undefined;
-  const title = (draft && dirty.has("title") ? draft.title : item.suggestedTaskTitle ?? "").trim();
+  const title = (
+    draft && dirty.has("title") ? draft.title : (item.suggestedTaskTitle ?? "")
+  ).trim();
   if (!title) return undefined;
-  const priority = draft && dirty.has("priority") ? draft.priority : isAssignmentPriority(item.suggestedPriority) ? String(item.suggestedPriority) : "";
-  if (priority === "" || !isAssignmentPriority(Number(priority))) return undefined;
-  if (draft && (item.sourceRevision ?? 0) > draft.baseRevision) return undefined;
+  const priority =
+    draft && dirty.has("priority")
+      ? draft.priority
+      : isAssignmentPriority(item.suggestedPriority)
+        ? String(item.suggestedPriority)
+        : "";
+  if (priority === "" || !isAssignmentPriority(Number(priority)))
+    return undefined;
+  if (draft && (item.sourceRevision ?? 0) > draft.baseRevision)
+    return undefined;
   const candidates = itsmSyncCandidates(item.referenceDocuments ?? []);
-  const itsmIssueUrl = draft?.itsmIssueUrl ?? (candidates.length === 1 ? candidates[0] : "");
+  const itsmIssueUrl =
+    draft?.itsmIssueUrl ?? (candidates.length === 1 ? candidates[0] : "");
   const skipItsmSync = draft?.skipItsmSync ?? false;
-  if (candidates.length && !skipItsmSync && !candidates.includes(itsmIssueUrl)) return undefined;
-  const withoutDeadline = Boolean(draft && dirty.has("withoutDeadline") && draft.withoutDeadline);
+  if (candidates.length && !skipItsmSync && !candidates.includes(itsmIssueUrl))
+    return undefined;
+  const withoutDeadline = Boolean(
+    draft && dirty.has("withoutDeadline") && draft.withoutDeadline,
+  );
   const deadline = resolvePromotionDeadline(
-    draft && dirty.has("dueAt") ? draft.dueAt : isoToSeoulLocalDateTime(item.suggestedDueAt),
+    draft && dirty.has("dueAt")
+      ? draft.dueAt
+      : isoToSeoulLocalDateTime(item.suggestedDueAt),
     withoutDeadline,
   );
   if (!deadline) return undefined;
-  const notes = (draft && dirty.has("notes") ? draft.notes : item.suggestedTaskNotes ?? "").trim();
+  const notes = (
+    draft && dirty.has("notes") ? draft.notes : (item.suggestedTaskNotes ?? "")
+  ).trim();
   return {
     title,
     notes,
     assignmentContent: notes,
-    ...(candidates.length ? { skipItsmSync, itsmIssueUrl: skipItsmSync ? undefined : itsmIssueUrl } : {}),
+    ...(candidates.length
+      ? { skipItsmSync, itsmIssueUrl: skipItsmSync ? undefined : itsmIssueUrl }
+      : {}),
     assigneeName,
     priority: Number(priority),
     ...deadline,

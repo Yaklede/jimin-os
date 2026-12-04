@@ -154,9 +154,10 @@ export function ConversationWorkspace({
       messages.length === 0 &&
       !job);
   const canSend = authentication?.state === "ready";
-  const contextualStarters = isNewConversation && !historyOnly && canSend
-    ? prepareConversationStarters(workspaceSnapshot, new Date())
-    : [];
+  const contextualStarters =
+    isNewConversation && !historyOnly && canSend
+      ? prepareConversationStarters(workspaceSnapshot, new Date())
+      : [];
 
   useEffect(() => {
     if (
@@ -250,7 +251,9 @@ export function ConversationWorkspace({
     composer.current?.focus({ preventScroll: true });
   }
   const onBack = onReturnToHistory ?? onReturnHome;
-  const backLabel = onReturnToHistory ? homeChatEntryCopy.returnToHistory : copy.conversations.returnHome;
+  const backLabel = onReturnToHistory
+    ? homeChatEntryCopy.returnToHistory
+    : copy.conversations.returnHome;
 
   return (
     <section
@@ -280,45 +283,54 @@ export function ConversationWorkspace({
       )}
 
       <div className="assistant-workbench">
-        {!inlineHome && <ConversationHistory
-          conversations={
-            historyOnly
-              ? conversations.filter((item) => item.title || item.lastMessageAt)
-              : conversations
-          }
-          standalone={historyOnly}
-          jobs={historyOnly ? historyJobs : undefined}
-          loading={loading}
-          selectedConversationId={selectedConversationId}
-          disabled={isWaiting || startingNew}
-          onSelect={onSelect}
-          onDelete={requestDelete}
-          onDeleteConversation={onDeleteConversation}
-          runFeedback={runFeedback}
-          onStartConversation={() => void startConversation()}
-        />}
+        {!inlineHome && (
+          <ConversationHistory
+            conversations={
+              historyOnly
+                ? conversations.filter(
+                    (item) => item.title || item.lastMessageAt,
+                  )
+                : conversations
+            }
+            standalone={historyOnly}
+            jobs={historyOnly ? historyJobs : undefined}
+            loading={loading}
+            selectedConversationId={selectedConversationId}
+            disabled={isWaiting || startingNew}
+            onSelect={onSelect}
+            onDelete={requestDelete}
+            onDeleteConversation={onDeleteConversation}
+            runFeedback={runFeedback}
+            onStartConversation={() => void startConversation()}
+          />
+        )}
 
         {!historyOnly && (
           <section
             className="assistant-conversation"
             aria-label={copy.conversations.identity}
           >
-            {!inlineHome && <MobileAssistantHeader
-              onBack={onBack}
-              backLabel={backLabel}
-              disabled={isWaiting || startingNew}
-              conversations={conversations}
-              selectedConversationId={selectedConversationId}
-              onSelect={onSelect}
-              onDelete={requestDelete}
-              onStartConversation={() => void startConversation()}
-            />}
+            {!inlineHome && (
+              <MobileAssistantHeader
+                onBack={onBack}
+                backLabel={backLabel}
+                disabled={isWaiting || startingNew}
+                conversations={conversations}
+                selectedConversationId={selectedConversationId}
+                onSelect={onSelect}
+                onDelete={requestDelete}
+                onStartConversation={() => void startConversation()}
+              />
+            )}
             {isNewConversation ? (
               <AssistantWelcome
                 authentication={authentication}
                 authenticationRequesting={authenticationRequesting}
                 contextualStarters={contextualStarters}
-                hasDraft={Boolean(draft.trim()) && !contextualStarters.some(({ prompt }) => prompt === draft)}
+                hasDraft={
+                  Boolean(draft.trim()) &&
+                  !contextualStarters.some(({ prompt }) => prompt === draft)
+                }
                 onChooseStarter={chooseStarter}
                 onStartAuthentication={onStartAuthentication}
               />
@@ -367,7 +379,9 @@ export function ConversationWorkspace({
         <ConversationDeleteDialog
           title={deleteTarget.title ?? copy.conversations.untitled}
           onDelete={() =>
-            runFeedback("chatDelete", () => onDeleteConversation(deleteTarget.id))
+            runFeedback("chatDelete", () =>
+              onDeleteConversation(deleteTarget.id),
+            )
           }
           onClose={(deleted) => {
             setDeleteTarget(undefined);
@@ -420,8 +434,16 @@ function MobileAssistantHeader({
   );
   return (
     <header className="assistant-mobile-identity">
-      {onBack && <button type="button" className="assistant-mobile-identity__back focus-visible-control"
-        aria-label={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" /></button>}
+      {onBack && (
+        <button
+          type="button"
+          className="assistant-mobile-identity__back focus-visible-control"
+          aria-label={backLabel}
+          onClick={onBack}
+        >
+          <ArrowLeft aria-hidden="true" />
+        </button>
+      )}
       <span aria-hidden="true">
         <Sparkles />
       </span>
@@ -738,8 +760,10 @@ function ConversationHistory({
           onDelete={async () => {
             outcome.current = await runFeedback(
               "chatBatchDelete",
-              () => deleteSelectedConversations(confirmIds, onDeleteConversation),
-              (result) => result.deleted.length > 0 && result.failed.length === 0,
+              () =>
+                deleteSelectedConversations(confirmIds, onDeleteConversation),
+              (result) =>
+                result.deleted.length > 0 && result.failed.length === 0,
             );
           }}
           onClose={(completed) => {
@@ -817,7 +841,9 @@ function AssistantWelcome({
         >
           {contextualStarters.length > 0 && (
             <div className="assistant-context-starters">
-              <h2 className="assistant-starter-list__label">{nextActionCopy.starterLabel}</h2>
+              <h2 className="assistant-starter-list__label">
+                {nextActionCopy.starterLabel}
+              </h2>
               {contextualStarters.map((starter) => (
                 <button
                   className="assistant-starter-list__item focus-visible-control"
@@ -900,9 +926,9 @@ function ConversationThread({
   // answer is written into it; until the first words arrive it shows a typing mark.
   const awaitingReply = Boolean(
     job &&
-      !isTerminalJob(job.state) &&
-      job.state !== "waiting_approval" &&
-      !latestTurnAssistantMessage?.content.trim(),
+    !isTerminalJob(job.state) &&
+    job.state !== "waiting_approval" &&
+    !latestTurnAssistantMessage?.content.trim(),
   );
   const transcript = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -1105,7 +1131,9 @@ function AssistantComposer({
       <textarea
         ref={composer}
         id="agent-message"
-        aria-describedby={prepared ? "assistant-draft-note" : "agent-message-help"}
+        aria-describedby={
+          prepared ? "assistant-draft-note" : "agent-message-help"
+        }
         value={draft}
         onChange={(event) => onChange(event.target.value)}
         maxLength={24_000}

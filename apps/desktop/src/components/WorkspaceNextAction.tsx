@@ -10,7 +10,8 @@ export function WorkspaceNextAction({
   onOpen,
   disabled = false,
 }: {
-  kind: "inflow" | "project" | "schedule" | "meeting" | "recovery" | "connection";
+  kind:
+    "inflow" | "project" | "schedule" | "meeting" | "recovery" | "connection";
   icon: LucideIcon;
   reason: string;
   detail?: string;
@@ -38,8 +39,14 @@ export function WorkspaceNextAction({
   );
 }
 
-export function focusWorkspaceActionTarget(element: HTMLElement | null | undefined) {
+export function focusWorkspaceActionTarget(
+  element: HTMLElement | null | undefined,
+) {
   if (!element?.getClientRects().length) return;
-  element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  element.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+    behavior: "instant",
+  });
   element.focus({ preventScroll: true });
 }

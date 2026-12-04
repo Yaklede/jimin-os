@@ -3,7 +3,8 @@ export const homeAppearanceCopy = {
   briefing: "업무 브리핑",
   briefingBack: "브리핑으로",
   readyTitle: (count: number) => `배정안 ${count}건을 준비했어요.`,
-  readyHint: "한 건씩 담당자와 기한을 확인해 주세요. 승인하기 전에는 배정하거나 알리지 않아요.",
+  readyHint:
+    "한 건씩 담당자와 기한을 확인해 주세요. 승인하기 전에는 배정하거나 알리지 않아요.",
   pendingTitle: "들어온 요청을 함께 살펴볼까요?",
   pendingHint: "요청함에서 분석 상태와 추가로 확인할 내용을 볼 수 있어요.",
   clearTitle: "지금 확인할 요청은 없어요.",

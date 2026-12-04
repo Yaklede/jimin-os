@@ -67,20 +67,47 @@ export interface DeadlineFollowupActions {
 }
 
 export async function fetchDeadlineFollowups(baseUrl: string, access: string) {
-  const response = await request<{items: DeadlineFollowup[]}>(baseUrl, access, "/v1/tasks/deadline-followups", "GET");
-  if (!Array.isArray(response.items) || !response.items.every(item => isRecord(item)
-    && typeof item.taskId === "string" && typeof item.assignmentId === "string"
-    && Number.isSafeInteger(item.version) && typeof item.roomName === "string"
-    && (item.completionHint == null || typeof item.completionHint === "string"))) {
+  const response = await request<{ items: DeadlineFollowup[] }>(
+    baseUrl,
+    access,
+    "/v1/tasks/deadline-followups",
+    "GET",
+  );
+  if (
+    !Array.isArray(response.items) ||
+    !response.items.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.taskId === "string" &&
+        typeof item.assignmentId === "string" &&
+        Number.isSafeInteger(item.version) &&
+        typeof item.roomName === "string" &&
+        (item.completionHint == null ||
+          typeof item.completionHint === "string"),
+    )
+  ) {
     throw new PlanningRequestError("unavailable");
   }
   return response.items;
 }
 
-export async function approveDeadlineFollowup(baseUrl: string, access: string, item: DeadlineFollowup, message: string) {
-  await request(baseUrl, access, `/v1/tasks/${encodeURIComponent(item.taskId)}/deadline-followup`, "POST", {
-    expectedVersion: item.version, assignmentId: item.assignmentId, message,
-  });
+export async function approveDeadlineFollowup(
+  baseUrl: string,
+  access: string,
+  item: DeadlineFollowup,
+  message: string,
+) {
+  await request(
+    baseUrl,
+    access,
+    `/v1/tasks/${encodeURIComponent(item.taskId)}/deadline-followup`,
+    "POST",
+    {
+      expectedVersion: item.version,
+      assignmentId: item.assignmentId,
+      message,
+    },
+  );
 }
 
 interface DeviceSessionResponse extends SessionTokens {

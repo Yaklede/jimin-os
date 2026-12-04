@@ -1,9 +1,4 @@
-import {
-  CheckCircle2,
-  Database,
-  RefreshCw,
-  Unlink,
-} from "lucide-react";
+import { CheckCircle2, Database, RefreshCw, Unlink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {

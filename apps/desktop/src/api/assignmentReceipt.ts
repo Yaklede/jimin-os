@@ -1,12 +1,14 @@
 import { PlanningRequestError, type Task } from "./planning";
 import type { ProjectInflowItem } from "./googleChat";
 
-export type SourceDeliveryState = "not_requested" | "pending" | "done" | "failed";
+export type SourceDeliveryState =
+  "not_requested" | "pending" | "done" | "failed";
 
 export type AssignmentDelivery = {
   id: string;
   kind: "webhook" | "itsm";
-  status: "queued" | "sending" | "retry_wait" | "delivered" | "succeeded" | "failed";
+  status:
+    "queued" | "sending" | "retry_wait" | "delivered" | "succeeded" | "failed";
 };
 
 export type AssignmentReceiptData = {
@@ -21,27 +23,48 @@ export type AssignmentReceiptData = {
 };
 
 const sourceStates = ["not_requested", "pending", "done", "failed"] as const;
-const states = ["queued", "sending", "retry_wait", "delivered", "succeeded", "failed"] as const;
+const states = [
+  "queued",
+  "sending",
+  "retry_wait",
+  "delivered",
+  "succeeded",
+  "failed",
+] as const;
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function oneOf<T extends string>(value: unknown, choices: readonly T[]): value is T {
-  return typeof value === "string" && choices.some((choice) => choice === value);
+function oneOf<T extends string>(
+  value: unknown,
+  choices: readonly T[],
+): value is T {
+  return (
+    typeof value === "string" && choices.some((choice) => choice === value)
+  );
 }
 
 function isAssignmentReceipt(value: unknown): value is AssignmentReceiptData {
-  return record(value) &&
+  return (
+    record(value) &&
     oneOf(value.registration, ["pending", "promoted", "dismissed"]) &&
-    typeof value.version === "number" && Number.isSafeInteger(value.version) && value.version > 0 &&
+    typeof value.version === "number" &&
+    Number.isSafeInteger(value.version) &&
+    value.version > 0 &&
     (value.taskId === null || typeof value.taskId === "string") &&
     (value.taskTitle === null || typeof value.taskTitle === "string") &&
-    oneOf(value.reaction, sourceStates) && oneOf(value.reply, sourceStates) &&
-    Array.isArray(value.deliveries) && value.deliveries.every((entry: unknown) =>
-      record(entry) && typeof entry.id === "string" &&
-      oneOf(entry.kind, ["webhook", "itsm"]) && oneOf(entry.status, states),
-    );
+    oneOf(value.reaction, sourceStates) &&
+    oneOf(value.reply, sourceStates) &&
+    Array.isArray(value.deliveries) &&
+    value.deliveries.every(
+      (entry: unknown) =>
+        record(entry) &&
+        typeof entry.id === "string" &&
+        oneOf(entry.kind, ["webhook", "itsm"]) &&
+        oneOf(entry.status, states),
+    )
+  );
 }
 
 export async function fetchAssignmentReceipt(
@@ -55,17 +78,26 @@ export async function fetchAssignmentReceipt(
     { headers: { Authorization: `Bearer ${access}` }, signal },
   );
   if (!response.ok)
-    throw new PlanningRequestError(response.status === 401 ? "unauthorized" : "unavailable");
+    throw new PlanningRequestError(
+      response.status === 401 ? "unauthorized" : "unavailable",
+    );
   const data: unknown = await response.json();
   if (!isAssignmentReceipt(data)) throw new PlanningRequestError("unavailable");
   return data;
 }
 
-export function assignmentStillPending(receipt: AssignmentReceiptData): boolean {
-  return receipt.registration === "pending" ||
+export function assignmentStillPending(
+  receipt: AssignmentReceiptData,
+): boolean {
+  return (
+    receipt.registration === "pending" ||
     receipt.reaction === "pending" ||
     receipt.reply === "pending" ||
-    receipt.deliveries.some((x) =>
-      x.status === "queued" || x.status === "sending" || x.status === "retry_wait"
-    );
+    receipt.deliveries.some(
+      (x) =>
+        x.status === "queued" ||
+        x.status === "sending" ||
+        x.status === "retry_wait",
+    )
+  );
 }

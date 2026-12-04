@@ -6,7 +6,9 @@ const key = "jimin-os.home-appearance.v2";
 
 export function readHomeAppearance(): HomeAppearance {
   try {
-    return window.localStorage.getItem(key) === "classic" ? "classic" : "assistant";
+    return window.localStorage.getItem(key) === "classic"
+      ? "classic"
+      : "assistant";
   } catch {
     return "assistant";
   }

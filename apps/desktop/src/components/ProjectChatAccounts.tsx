@@ -43,9 +43,15 @@ export function GoogleChatRecoveryNotice({
         type="button"
         className="secondary-button focus-visible-control"
         disabled={auth.launching || (auth.waiting && !auth.cancelWaiting)}
-        onClick={() => auth.waiting ? auth.cancelWaiting?.() : void onConnect()}
+        onClick={() =>
+          auth.waiting ? auth.cancelWaiting?.() : void onConnect()
+        }
       >
-        {auth.launching ? c.launching : auth.waiting ? c.cancelWaiting : c.reconnectAction}
+        {auth.launching
+          ? c.launching
+          : auth.waiting
+            ? c.cancelWaiting
+            : c.reconnectAction}
       </button>
     </section>
   );
@@ -81,8 +87,15 @@ export function GoogleChatAccountSettings({
         <button
           type="button"
           className="secondary-button focus-visible-control"
-          disabled={!available || busy || auth.launching || (auth.waiting && !auth.cancelWaiting)}
-          onClick={() => auth.waiting ? auth.cancelWaiting?.() : void onConnect()}
+          disabled={
+            !available ||
+            busy ||
+            auth.launching ||
+            (auth.waiting && !auth.cancelWaiting)
+          }
+          onClick={() =>
+            auth.waiting ? auth.cancelWaiting?.() : void onConnect()
+          }
         >
           <Link2 aria-hidden="true" />
           {auth.launching
@@ -90,8 +103,8 @@ export function GoogleChatAccountSettings({
             : auth.waiting
               ? c.cancelWaiting
               : accounts.length
-              ? c.connectAnother
-              : c.connect}
+                ? c.connectAnother
+                : c.connect}
         </button>
       </header>
       {loadFailed ? (
@@ -133,7 +146,11 @@ function AuthorizationFeedback({ auth }: { auth: GoogleChatAuthFeedback }) {
       </p>
     );
   if (auth.waiting)
-    return <p role="status">{auth.externalBrowser ? c.waitingInBrowser : c.waiting}</p>;
+    return (
+      <p role="status">
+        {auth.externalBrowser ? c.waitingInBrowser : c.waiting}
+      </p>
+    );
   return null;
 }
 

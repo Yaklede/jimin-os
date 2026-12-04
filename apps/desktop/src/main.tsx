@@ -45,9 +45,17 @@ if (designPreview) {
   installDesignPreview(snapshot);
 }
 
-const previewHome = designPreview ? new URLSearchParams(location.search).get("preview-home") : null;
+const previewHome = designPreview
+  ? new URLSearchParams(location.search).get("preview-home")
+  : null;
 createRoot(root).render(
   <StrictMode>
-    <App previewHomeAppearance={previewHome === "assistant" || previewHome === "classic" ? previewHome : undefined} />
+    <App
+      previewHomeAppearance={
+        previewHome === "assistant" || previewHome === "classic"
+          ? previewHome
+          : undefined
+      }
+    />
   </StrictMode>,
 );

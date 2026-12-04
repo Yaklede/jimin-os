@@ -436,9 +436,7 @@ export function PlanningCreateDialog({
               type="submit"
               disabled={saving || !title.trim()}
             >
-              {saving ? (
-                <Spinner />
-              ) : null}
+              {saving ? <Spinner /> : null}
               {saving
                 ? copy.actions.saving
                 : taskMode

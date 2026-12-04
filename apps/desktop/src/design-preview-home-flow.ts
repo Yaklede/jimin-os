@@ -11,10 +11,16 @@ export function addHomeFlowEvidence(items: ProjectInflowItem[]) {
   if (!item) return;
   const url = "https://itsm.example/issues/4201";
   item.referenceLinks = [url];
-  item.referenceDocuments = [{
-    provider: "itsm", externalId: "4201", url,
-    title: "결제 결과 조회 오류", originalContent: item.contentText, errorCode: null,
-  }];
+  item.referenceDocuments = [
+    {
+      provider: "itsm",
+      externalId: "4201",
+      url,
+      title: "결제 결과 조회 오류",
+      originalContent: item.contentText,
+      errorCode: null,
+    },
+  ];
 }
 
 export function createHomeFlowPreview() {

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { installDesignPreview } from "./design-preview";
-import { clearDeviceSession, readDeviceSession, readOrCreateInstallationId, saveDeviceSession } from "./device-session";
+import {
+  clearDeviceSession,
+  readDeviceSession,
+  readOrCreateInstallationId,
+  saveDeviceSession,
+} from "./device-session";
 import type { ProjectInflowItem } from "./api/googleChat";
 import type { Task } from "./api/planning";
 
@@ -18,10 +23,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("design preview API isolation", () => {
   it("issues distinct local sessions on startup and refresh without reading or overwriting the device session", async () => {
-    const persisted = { tokens: { accessToken: crypto.randomUUID(), refreshToken: crypto.randomUUID() } };
+    const persisted = {
+      tokens: {
+        accessToken: crypto.randomUUID(),
+        refreshToken: crypto.randomUUID(),
+      },
+    };
     const stored = {
       getItem: vi.fn(() => JSON.stringify(persisted)),
-      setItem: vi.fn(), removeItem: vi.fn(),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
     };
     vi.stubGlobal("sessionStorage", stored);
     vi.stubGlobal("localStorage", stored);
@@ -38,12 +49,20 @@ describe("design preview API isolation", () => {
     const opened = await issue("/server/v1/access/session");
     const renewed = await issue("/server/v1/auth/refresh");
     expect(initial).toBeDefined();
-    const values = [...Object.values(initial!.tokens), ...Object.values(opened), ...Object.values(renewed)];
-    expect(values.every(value => typeof value === "string" && value.length > 0)).toBe(true);
+    const values = [
+      ...Object.values(initial!.tokens),
+      ...Object.values(opened),
+      ...Object.values(renewed),
+    ];
+    expect(
+      values.every((value) => typeof value === "string" && value.length > 0),
+    ).toBe(true);
     expect(new Set(values).size).toBe(6);
     await saveDeviceSession({ tokens: renewed });
     expect((await readDeviceSession())?.tokens).toEqual(renewed);
-    expect(await readOrCreateInstallationId()).toEqual(await readOrCreateInstallationId());
+    expect(await readOrCreateInstallationId()).toEqual(
+      await readOrCreateInstallationId(),
+    );
     await clearDeviceSession();
     expect(await readDeviceSession()).toBeUndefined();
     expect(stored.getItem).not.toHaveBeenCalled();
@@ -97,7 +116,11 @@ describe("design preview API isolation", () => {
     expect((await messages("preview-home")).status).toBe(404);
     expect(
       (await active()).items.map((item: { id: string }) => item.id),
-    ).toEqual(["preview-history-0", "preview-history-1", "preview-blank-draft"]);
+    ).toEqual([
+      "preview-history-0",
+      "preview-history-1",
+      "preview-blank-draft",
+    ]);
     expect((await previewHome()).tasks).toEqual(before.tasks);
     expect(originalFetch).not.toHaveBeenCalled();
   });
@@ -326,7 +349,10 @@ describe("design preview API isolation", () => {
     const tasks = await (await window.fetch("/server/v1/tasks")).json();
     const meetings = await (await window.fetch("/server/v1/meetings")).json();
     expect(tasks.items[0].title).toBe("거래 취소 사유 표기 개선");
-    expect(meetings.items[0]).toMatchObject({ title: "운영 주간 점검", status: "review_ready" });
+    expect(meetings.items[0]).toMatchObject({
+      title: "운영 주간 점검",
+      status: "review_ready",
+    });
     expect(meetings.items[0]).not.toHaveProperty("transcript");
     expect(originalFetch).not.toHaveBeenCalled();
   });
@@ -372,7 +398,9 @@ describe("design preview API isolation", () => {
     for (const request of [
       new Request("https://external.invalid/some-file"),
       new Request(`${local}/server/nonstandard-route`),
-      new Request(`${local}/some-file`, { headers: { Authorization: `Bearer ${credential}` } }),
+      new Request(`${local}/some-file`, {
+        headers: { Authorization: `Bearer ${credential}` },
+      }),
       new Request(`${local}/some-file`, { method: "POST" }),
       new Request(`${local}/server/v1/unknown-action`, { method: "POST" }),
     ]) {

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApprovalUndone, createApprovalHolds, isApprovalUndone } from "./approvalHold";
+import {
+  ApprovalUndone,
+  createApprovalHolds,
+  isApprovalUndone,
+} from "./approvalHold";
 
 describe("approval hold", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -10,7 +14,9 @@ describe("approval hold", () => {
     const result = holds.hold(1);
     await vi.advanceTimersByTimeAsync(4_999);
     let settled = false;
-    void result.then(() => { settled = true; });
+    void result.then(() => {
+      settled = true;
+    });
     await Promise.resolve();
     expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);

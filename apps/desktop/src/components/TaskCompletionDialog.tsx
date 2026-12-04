@@ -105,7 +105,11 @@ export function TaskCompletionDialog({
             >
               {taskCompletionCopy.cancel}
             </button>
-            <button type="submit" className="primary-button focus-visible-control" disabled={busy}>
+            <button
+              type="submit"
+              className="primary-button focus-visible-control"
+              disabled={busy}
+            >
               {taskCompletionCopy.complete}
             </button>
           </div>

@@ -86,21 +86,17 @@ export function RequestQuestion({
           ),
         ),
         summary: item.analysisSummary?.slice(0, 900),
-        previous: history
-          .slice(-2)
-          .map((turn) => ({
-            question: turn.question.slice(0, 400),
-            answer: turn.answer.slice(0, 500),
-          })),
+        previous: history.slice(-2).map((turn) => ({
+          question: turn.question.slice(0, 400),
+          answer: turn.answer.slice(0, 500),
+        })),
         messages: (item.messages?.length ? item.messages : [item])
           .slice(-5)
           .map((m) => m.contentText.slice(0, 650)),
-        documents: item.referenceDocuments
-          ?.slice(0, 2)
-          .map((d) => ({
-            title: d.title,
-            excerpt: d.originalContent?.slice(0, 850),
-          })),
+        documents: item.referenceDocuments?.slice(0, 2).map((d) => ({
+          title: d.title,
+          excerpt: d.originalContent?.slice(0, 850),
+        })),
       });
       // Preserve valid JSON even for escaped or unusually long source text.
       const bounded =
@@ -173,11 +169,7 @@ export function RequestQuestion({
         ) : failed ? (
           <p role="alert">{studio.error}</p>
         ) : (
-          <small>
-            {history.length
-              ? studio.follow
-              : studio.privateHint}
-          </small>
+          <small>{history.length ? studio.follow : studio.privateHint}</small>
         )}
         <span className="sr-only" role="status">
           {!busy && history.length > 0 ? studio.arrived : ""}

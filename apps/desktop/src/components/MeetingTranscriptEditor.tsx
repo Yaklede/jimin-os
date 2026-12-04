@@ -730,9 +730,7 @@ export function MeetingTranscriptEditor({
             disabled={!dirty || !valid || busy}
             onClick={() => void saveNow()}
           >
-            {saveState === "saving" && (
-              <Spinner />
-            )}
+            {saveState === "saving" && <Spinner />}
             {copy.meetings.saveTranscriptNow}
           </button>
           <button
@@ -741,11 +739,7 @@ export function MeetingTranscriptEditor({
             disabled={!valid || busy}
             onClick={() => void reanalyze()}
           >
-            {reanalyzing ? (
-              <Spinner />
-            ) : (
-              <Sparkles aria-hidden="true" />
-            )}
+            {reanalyzing ? <Spinner /> : <Sparkles aria-hidden="true" />}
             {reanalyzing
               ? copy.meetings.reanalyzingTranscript
               : copy.meetings.reanalyzeTranscript}

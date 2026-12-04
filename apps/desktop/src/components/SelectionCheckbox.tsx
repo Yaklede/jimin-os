@@ -46,7 +46,19 @@ export function SelectionCheckbox({
 }
 
 /** The row-level mark for lists where the whole row is the checkbox. */
-export function SelectionMark({ checked, className }: { checked: boolean; className?: string }) {
+export function SelectionMark({
+  checked,
+  className,
+}: {
+  checked: boolean;
+  className?: string;
+}) {
   const Mark = checked ? SquareCheck : Square;
-  return <Mark aria-hidden="true" className={["selection-mark", className].filter(Boolean).join(" ")} data-checked={checked} />;
+  return (
+    <Mark
+      aria-hidden="true"
+      className={["selection-mark", className].filter(Boolean).join(" ")}
+      data-checked={checked}
+    />
+  );
 }

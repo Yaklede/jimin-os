@@ -321,8 +321,7 @@ export const copy = {
     title: "새로 확인할 메일",
     description:
       "개인 메일과 회사 메일을 나눠 읽고, 해야 할 내용만 먼저 정리했어요.",
-    initialScope:
-      "새 요청과 기존 일감에 이어진 답장을 최근 순서대로 보여줘요.",
+    initialScope: "새 요청과 기존 일감에 이어진 답장을 최근 순서대로 보여줘요.",
     count: (count: number) => `${count}개`,
     queueTitle: "확인할 메일",
     selectedTitle: "비서가 정리한 내용",

@@ -68,7 +68,13 @@ export function DeadlineFollowupEditor({
   });
   const overdue = deadline.getTime() <= Date.now();
   const [message, setMessage] = useState(() =>
-    copy.draft(task.assigneeName ?? "", task.title, when, overdue, item.completionHint ?? ""),
+    copy.draft(
+      task.assigneeName ?? "",
+      task.title,
+      when,
+      overdue,
+      item.completionHint ?? "",
+    ),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -100,9 +106,7 @@ export function DeadlineFollowupEditor({
       {current ? (
         <p>{copy.reason(overdue)}</p>
       ) : (
-        <p role="status">
-          {copy.expired}
-        </p>
+        <p role="status">{copy.expired}</p>
       )}
       <label htmlFor={id + "-text"}>{copy.field}</label>
       <textarea

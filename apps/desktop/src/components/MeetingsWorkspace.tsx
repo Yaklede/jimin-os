@@ -20,7 +20,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
-import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 
 import {
   cancelMeetingRecording,
@@ -211,7 +214,13 @@ export function MeetingsWorkspace({
       await runFeedback(
         decision === "approve" ? "meetingApply" : "meetingReject",
         () =>
-          decideMeetingAction(apiBaseUrl, accessToken, detail.id, item.id, decision),
+          decideMeetingAction(
+            apiBaseUrl,
+            accessToken,
+            detail.id,
+            item.id,
+            decision,
+          ),
       );
       await loadDetail(detail.id, true);
     } catch {
@@ -441,7 +450,10 @@ export function MeetingsWorkspace({
         </div>
       )}
 
-      <div className="meetings-layout" data-empty={!loading && meetings.length === 0 || undefined}>
+      <div
+        className="meetings-layout"
+        data-empty={(!loading && meetings.length === 0) || undefined}
+      >
         <aside
           className="meetings-list"
           aria-label={copy.meetings.listLabel}
@@ -450,18 +462,22 @@ export function MeetingsWorkspace({
           <div className="meetings-section-heading">
             <h2>{copy.meetings.recent}</h2>
             {/* No count until the list has loaded: "0개" would read as "no meetings". */}
-            {(!loading || meetings.length > 0) && <span>{copy.meetings.count(meetings.length)}</span>}
-            {meetings.length > 0 && <button
-              className="meetings-list__mobile-toggle focus-visible-control"
-              type="button"
-              aria-expanded={mobileListOpen}
-              onClick={() => setMobileListOpen((current) => !current)}
-            >
-              {mobileListOpen
-                ? copy.meetings.collapseList
-                : copy.meetings.openList}
-              <ChevronDown aria-hidden="true" />
-            </button>}
+            {(!loading || meetings.length > 0) && (
+              <span>{copy.meetings.count(meetings.length)}</span>
+            )}
+            {meetings.length > 0 && (
+              <button
+                className="meetings-list__mobile-toggle focus-visible-control"
+                type="button"
+                aria-expanded={mobileListOpen}
+                onClick={() => setMobileListOpen((current) => !current)}
+              >
+                {mobileListOpen
+                  ? copy.meetings.collapseList
+                  : copy.meetings.openList}
+                <ChevronDown aria-hidden="true" />
+              </button>
+            )}
           </div>
           {loading && meetings.length === 0 && (
             <SkeletonGroup
@@ -505,7 +521,8 @@ export function MeetingsWorkspace({
         </aside>
 
         <main className="meeting-detail" aria-live="polite">
-          {(detailLoading && detail?.id !== selectedMeetingId) || (loading && meetings.length === 0) ? (
+          {(detailLoading && detail?.id !== selectedMeetingId) ||
+          (loading && meetings.length === 0) ? (
             <MeetingDetailSkeleton visible={skeletonVisible} />
           ) : detail ? (
             <MeetingReview
@@ -1156,11 +1173,7 @@ function MeetingComposer({
                 disabled={!title.trim() || recordingBusy}
                 onClick={() => void startRecording()}
               >
-                {recordingBusy ? (
-                  <Spinner />
-                ) : (
-                  <Mic aria-hidden="true" />
-                )}
+                {recordingBusy ? <Spinner /> : <Mic aria-hidden="true" />}
                 {recordingBusy
                   ? copy.meetings.startingRecording
                   : copy.meetings.startRecording}
@@ -1195,9 +1208,7 @@ function MeetingComposer({
                 disabled={recordingBusy}
                 onClick={() => void saveRecordingAndClose()}
               >
-                {recordingBusy && (
-                  <Spinner />
-                )}
+                {recordingBusy && <Spinner />}
                 {recordingBusy
                   ? copy.meetings.savingRecording
                   : copy.meetings.finishRecording}
@@ -1264,9 +1275,7 @@ function MeetingComposer({
                   disabled={recordingBusy}
                   onClick={() => void saveRecordingAndClose()}
                 >
-                  {recordingBusy && (
-                    <Spinner />
-                  )}
+                  {recordingBusy && <Spinner />}
                   {copy.meetings.saveAndExitRecording}
                 </button>
               </div>
@@ -1530,7 +1539,10 @@ function MeetingReview({
           kind="meeting"
           icon={ListChecks}
           reason={nextActionCopy.reviewMeetingActions(pendingActionCount)}
-          detail={visibleActionItems.find((item) => item.status === "suggested")?.title}
+          detail={
+            visibleActionItems.find((item) => item.status === "suggested")
+              ?.title
+          }
           action={nextActionCopy.openMeetingActions}
           disabled={bulkApplying || Boolean(busyItemId)}
           onOpen={() => focusWorkspaceActionTarget(actionSectionRef.current)}
@@ -1566,11 +1578,7 @@ function MeetingReview({
               disabled={deleting}
               onClick={() => void onDelete()}
             >
-              {deleting ? (
-                <Spinner />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
+              {deleting ? <Spinner /> : <Trash2 aria-hidden="true" />}
               {deleting
                 ? copy.meetings.deletingMeeting
                 : copy.meetings.deleteMeeting}
@@ -1657,9 +1665,7 @@ function MeetingReview({
                   disabled={bulkApplying || Boolean(busyItemId)}
                   onClick={onApplyRemaining}
                 >
-                  {bulkApplying && (
-                    <Spinner />
-                  )}
+                  {bulkApplying && <Spinner />}
                   {bulkApplying
                     ? copy.meetings.applyingRemaining
                     : copy.meetings.applyRemaining(pendingActionCount)}
@@ -1879,11 +1885,7 @@ function MeetingActionCard({
               disabled={saving || !title.trim()}
               onClick={() => void save()}
             >
-              {saving ? (
-                <Spinner />
-              ) : (
-                <Save aria-hidden="true" />
-              )}
+              {saving ? <Spinner /> : <Save aria-hidden="true" />}
               {saving ? copy.meetings.savingAction : copy.meetings.saveAction}
             </button>
           </div>

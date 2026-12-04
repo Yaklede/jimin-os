@@ -358,7 +358,10 @@
 
 /* These full-width controls touch an overflow boundary on both axes. */
 .home-inflow-primary
-  :is(.home-inflow-review__queue-item, .home-inflow-review__expand):focus-visible,
+  :is(
+    .home-inflow-review__queue-item,
+    .home-inflow-review__expand
+  ):focus-visible,
 .home-inflow-primary .home-inflow-tabs__empty:focus-visible {
   border-radius: var(--radius-control);
   outline: 2px solid var(--focus);

@@ -63,15 +63,24 @@ type AssignmentReceiptProps = {
 };
 
 export function AssignmentReceipt(props: AssignmentReceiptProps) {
-  return props.receipt.phase === "holding"
-    ? <HeldAssignment receipt={props.receipt} actions={props.actions} />
-    : <SubmittedAssignmentReceipt {...props} />;
+  return props.receipt.phase === "holding" ? (
+    <HeldAssignment receipt={props.receipt} actions={props.actions} />
+  ) : (
+    <SubmittedAssignmentReceipt {...props} />
+  );
 }
 
 /** The few seconds after an approval: what is about to happen, and a way to take it back. */
-function HeldAssignment({ receipt, actions }: Pick<AssignmentReceiptProps, "receipt" | "actions">) {
+function HeldAssignment({
+  receipt,
+  actions,
+}: Pick<AssignmentReceiptProps, "receipt" | "actions">) {
   const undoButton = useRef<HTMLButtonElement>(null);
-  const remaining = () => Math.max(1, Math.ceil(((receipt.holdUntil ?? Date.now()) - Date.now()) / 1000));
+  const remaining = () =>
+    Math.max(
+      1,
+      Math.ceil(((receipt.holdUntil ?? Date.now()) - Date.now()) / 1000),
+    );
   const [seconds, setSeconds] = useState(remaining);
   useEffect(() => {
     const timer = window.setInterval(() => setSeconds(remaining()), 250);
@@ -81,23 +90,43 @@ function HeldAssignment({ receipt, actions }: Pick<AssignmentReceiptProps, "rece
     // The approve button was replaced by this notice; keep keyboard focus next to the way back.
     if (!receipt.focusOnConfirmation) return;
     const frame = window.requestAnimationFrame(() => {
-      if (document.activeElement === document.body) undoButton.current?.focus({ preventScroll: true });
+      if (document.activeElement === document.body)
+        undoButton.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [receipt.focusOnConfirmation]);
   return (
-    <section className="assignment-receipt assignment-receipt--holding" data-state="holding"
-      aria-label={receipt.intent === "registration" ? text.registrationHeading : text.heading}>
+    <section
+      className="assignment-receipt assignment-receipt--holding"
+      data-state="holding"
+      aria-label={
+        receipt.intent === "registration"
+          ? text.registrationHeading
+          : text.heading
+      }
+    >
       <div className="assignment-receipt__hold">
         <p role="status">
           <strong>{text.holding(receipt.assigneeName)}</strong>
           <span>{text.holdingDetail(seconds)}</span>
         </p>
         <div className="assignment-receipt__hold-actions">
-          <button ref={undoButton} type="button" className="secondary-button focus-visible-control" onClick={actions.undo}>
-            <Undo2 aria-hidden="true" />{text.undo}
+          <button
+            ref={undoButton}
+            type="button"
+            className="secondary-button focus-visible-control"
+            onClick={actions.undo}
+          >
+            <Undo2 aria-hidden="true" />
+            {text.undo}
           </button>
-          <button type="button" className="text-button focus-visible-control" onClick={actions.sendNow}>{text.sendNow}</button>
+          <button
+            type="button"
+            className="text-button focus-visible-control"
+            onClick={actions.sendNow}
+          >
+            {text.sendNow}
+          </button>
         </div>
       </div>
     </section>
@@ -161,12 +190,30 @@ function SubmittedAssignmentReceipt({
   const resurfaced = Boolean(taskId && receipt.feedbackHidden);
   const settled = Boolean(taskId && data && !needsAttention && !waiting);
   const webhooks = data?.deliveries.filter(({ kind }) => kind === "webhook");
-  const failedChats = webhooks?.filter(({ status }) => status === "failed") ?? [];
-  const chatStep = !taskId ? "waiting" : receipt.readError ? "unknown" :
-    !webhooks ? "checking" : !webhooks.length ? "skipped" : failedChats.length ? "failed" :
-    webhooks.every(({ status }) => status === "delivered" || status === "succeeded") ? "done" :
-    receipt.pollingPaused ? "unknown" : webhooks.some(({ status }) => status === "retry_wait") ? "retrying" :
-    webhooks.some(({ status }) => status === "sending") ? "sending" : "queued";
+  const failedChats =
+    webhooks?.filter(({ status }) => status === "failed") ?? [];
+  const chatStep = !taskId
+    ? "waiting"
+    : receipt.readError
+      ? "unknown"
+      : !webhooks
+        ? "checking"
+        : !webhooks.length
+          ? "skipped"
+          : failedChats.length
+            ? "failed"
+            : webhooks.every(
+                  ({ status }) =>
+                    status === "delivered" || status === "succeeded",
+                )
+              ? "done"
+              : receipt.pollingPaused
+                ? "unknown"
+                : webhooks.some(({ status }) => status === "retry_wait")
+                  ? "retrying"
+                  : webhooks.some(({ status }) => status === "sending")
+                    ? "sending"
+                    : "queued";
   const mode = submitting
     ? "submitting"
     : !taskId || ((resurfaced || waitForReflection) && needsAttention)
@@ -175,7 +222,9 @@ function SubmittedAssignmentReceipt({
         ? settled
           ? "reflected"
           : "reflecting"
-        : showExecution && !settled ? "reflecting" : "complete";
+        : showExecution && !settled
+          ? "reflecting"
+          : "complete";
   const outcome = submitting
     ? registering
       ? text.registering
@@ -185,14 +234,14 @@ function SubmittedAssignmentReceipt({
       : waitForReflection && needsAttention
         ? text.reflectionUnconfirmed
         : resurfaced
-        ? needsAttention
-          ? text.reflectionUnconfirmed
-          : settled
-            ? text.reflected
-            : text.reflecting
-        : registering
-          ? text.registered
-          : text.saved;
+          ? needsAttention
+            ? text.reflectionUnconfirmed
+            : settled
+              ? text.reflected
+              : text.reflecting
+          : registering
+            ? text.registered
+            : text.saved;
   const supporting = !taskId
     ? ""
     : failed
@@ -205,7 +254,9 @@ function SubmittedAssignmentReceipt({
           ? text.reflectionUnconfirmed
           : !data || waiting
             ? text.reflecting
-            : waitForReflection && settled ? text.reflected : "";
+            : waitForReflection && settled
+              ? text.reflected
+              : "";
   const interacting = expanded || hovered || focused || Boolean(running);
   const shouldHide = Boolean(
     taskId &&
@@ -220,11 +271,7 @@ function SubmittedAssignmentReceipt({
   const panelId = `assignment-receipt-details-${receipt.key}`;
 
   useEffect(() => {
-    if (
-      !receipt.focusOnConfirmation ||
-      receipt.phase === "submitting"
-    )
-      return;
+    if (!receipt.focusOnConfirmation || receipt.phase === "submitting") return;
     const frame = window.requestAnimationFrame(() => {
       if (
         document.activeElement === document.body &&
@@ -279,35 +326,129 @@ function SubmittedAssignmentReceipt({
   if (resurfaced && !needsAttention && !interacting) return null;
   if (line) {
     const l = text.line;
-    const failedSource = Boolean(data && [data.reaction, data.reply].includes("failed"));
-    const failedOther = (data?.deliveries ?? []).filter(({ kind, status }) => kind !== "webhook" && status === "failed");
+    const failedSource = Boolean(
+      data && [data.reaction, data.reply].includes("failed"),
+    );
+    const failedOther = (data?.deliveries ?? []).filter(
+      ({ kind, status }) => kind !== "webhook" && status === "failed",
+    );
     const chat = l.chat[chatStep as keyof typeof l.chat];
-    const parts = submitting ? [l.submitting] : !taskId ? [l.unconfirmed] : [
-      l.registered, chat, failedSource || failedOther.length ? l.otherFailed(Number(failedSource) + failedOther.length) : "",
-    ].filter(Boolean);
-    const retryTargets: ("source" | AssignmentDelivery)[] = [...(failedSource ? ["source" as const] : []), ...failedChats, ...failedOther];
+    const parts = submitting
+      ? [l.submitting]
+      : !taskId
+        ? [l.unconfirmed]
+        : [
+            l.registered,
+            chat,
+            failedSource || failedOther.length
+              ? l.otherFailed(Number(failedSource) + failedOther.length)
+              : "",
+          ].filter(Boolean);
+    const retryTargets: ("source" | AssignmentDelivery)[] = [
+      ...(failedSource ? ["source" as const] : []),
+      ...failedChats,
+      ...failedOther,
+    ];
     const busyNow = submitting || waiting > 0 || chatStep === "checking";
-    const Mark = needsAttention || chatStep === "unknown" ? CircleAlert : busyNow ? Spinner : Check;
+    const Mark =
+      needsAttention || chatStep === "unknown"
+        ? CircleAlert
+        : busyNow
+          ? Spinner
+          : Check;
     return (
-      <section className="assignment-line" aria-label={text.heading} data-state={mode} data-leaving={leaving} ref={section}
+      <section
+        className="assignment-line"
+        aria-label={text.heading}
+        data-state={mode}
+        data-leaving={leaving}
+        ref={section}
         onFocusCapture={() => setFocused(true)}
-        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
-        onPointerMove={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
-        onPointerLeave={() => setHovered(false)}>
-        <span className="assignment-line__mark" aria-hidden="true"><Mark /></span>
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            setFocused(false);
+        }}
+        onPointerMove={(event) => {
+          if (event.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+      >
+        <span className="assignment-line__mark" aria-hidden="true">
+          <Mark />
+        </span>
         <span className="assignment-line__text" aria-live="polite">
-          <strong>{l.who(receipt.data?.taskTitle ?? receipt.title, receipt.assigneeName)}</strong>
-          {parts.map(part => <span key={part}> · {part}</span>)}
+          <strong>
+            {l.who(
+              receipt.data?.taskTitle ?? receipt.title,
+              receipt.assigneeName,
+            )}
+          </strong>
+          {parts.map((part) => (
+            <span key={part}> · {part}</span>
+          ))}
           {error && <span role="alert"> · {error}</span>}
         </span>
         <span className="assignment-line__actions">
-          {retryTargets.length > 0 && <button type="button" className="text-button focus-visible-control" disabled={Boolean(running)}
-            onClick={() => void run("retry", async () => { for (const target of retryTargets) await actions.retry(target); }, text.retryProblem)}>{l.retry}</button>}
-          {(!taskId && !submitting || chatStep === "unknown" || receipt.readError) && <button type="button" className="text-button focus-visible-control" onClick={actions.refresh}>{l.check}</button>}
-          {taskId && <button type="button" className="text-button focus-visible-control" disabled={Boolean(running)}
-            onClick={() => void run("open", () => actions.openTask(taskId), text.openTaskProblem)}>{l.openTask}</button>}
-          {!submitting && <button type="button" className="icon-button focus-visible-control" aria-label={text.close}
-            onClick={() => actions.close(Boolean(section.current?.contains(document.activeElement)))}><X aria-hidden="true" /></button>}
+          {retryTargets.length > 0 && (
+            <button
+              type="button"
+              className="text-button focus-visible-control"
+              disabled={Boolean(running)}
+              onClick={() =>
+                void run(
+                  "retry",
+                  async () => {
+                    for (const target of retryTargets)
+                      await actions.retry(target);
+                  },
+                  text.retryProblem,
+                )
+              }
+            >
+              {l.retry}
+            </button>
+          )}
+          {((!taskId && !submitting) ||
+            chatStep === "unknown" ||
+            receipt.readError) && (
+            <button
+              type="button"
+              className="text-button focus-visible-control"
+              onClick={actions.refresh}
+            >
+              {l.check}
+            </button>
+          )}
+          {taskId && (
+            <button
+              type="button"
+              className="text-button focus-visible-control"
+              disabled={Boolean(running)}
+              onClick={() =>
+                void run(
+                  "open",
+                  () => actions.openTask(taskId),
+                  text.openTaskProblem,
+                )
+              }
+            >
+              {l.openTask}
+            </button>
+          )}
+          {!submitting && (
+            <button
+              type="button"
+              className="icon-button focus-visible-control"
+              aria-label={text.close}
+              onClick={() =>
+                actions.close(
+                  Boolean(section.current?.contains(document.activeElement)),
+                )
+              }
+            >
+              <X aria-hidden="true" />
+            </button>
+          )}
         </span>
       </section>
     );
@@ -376,25 +517,80 @@ function SubmittedAssignmentReceipt({
           </>
         )}
       </header>
-      {showExecution && <div className="request-execution" aria-label={studio.flow}>
-        <ol aria-live="polite" aria-atomic="true">
-          <ExecutionStep progress={taskId ? "done" : submitting ? "active" : "failed"} label={studio.register}
-            value={taskId ? studio.registered : submitting ? studio.registering : studio.check} />
-          <ExecutionStep progress={["checking","sending","queued","retrying"].includes(chatStep) ? "active" : chatStep}
-            label={studio.sendChat} value={studio.chatLabels[chatStep]} />
-        </ol>
-        {(chatStep === "unknown" || (!submitting && !taskId)) && <div className="request-execution__recovery">
-          <span>{taskId ? studio.verifyDelivery : studio.verifyRegistration}</span>
-          <button type="button" className="text-button focus-visible-control" onClick={actions.refresh}>{studio.readAgain}</button>
-        </div>}
-        {chatStep === "failed" && <div className="request-execution__recovery">
-          <span>{studio.retryHint}</span>
-          {failedChats.length === 1 ? <button type="button" className="text-button focus-visible-control" disabled={Boolean(running)}
-            onClick={() => void run("retry", () => actions.retry(failedChats[0]), text.retryProblem)}>{studio.retry}</button> :
-            <button type="button" className="text-button focus-visible-control" onClick={() => setExpanded(true)}>{studio.failures}</button>}
-        </div>}
-        {error && !expanded && <p role="alert" className="inline-alert">{error}</p>}
-      </div>}
+      {showExecution && (
+        <div className="request-execution" aria-label={studio.flow}>
+          <ol aria-live="polite" aria-atomic="true">
+            <ExecutionStep
+              progress={taskId ? "done" : submitting ? "active" : "failed"}
+              label={studio.register}
+              value={
+                taskId
+                  ? studio.registered
+                  : submitting
+                    ? studio.registering
+                    : studio.check
+              }
+            />
+            <ExecutionStep
+              progress={
+                ["checking", "sending", "queued", "retrying"].includes(chatStep)
+                  ? "active"
+                  : chatStep
+              }
+              label={studio.sendChat}
+              value={studio.chatLabels[chatStep]}
+            />
+          </ol>
+          {(chatStep === "unknown" || (!submitting && !taskId)) && (
+            <div className="request-execution__recovery">
+              <span>
+                {taskId ? studio.verifyDelivery : studio.verifyRegistration}
+              </span>
+              <button
+                type="button"
+                className="text-button focus-visible-control"
+                onClick={actions.refresh}
+              >
+                {studio.readAgain}
+              </button>
+            </div>
+          )}
+          {chatStep === "failed" && (
+            <div className="request-execution__recovery">
+              <span>{studio.retryHint}</span>
+              {failedChats.length === 1 ? (
+                <button
+                  type="button"
+                  className="text-button focus-visible-control"
+                  disabled={Boolean(running)}
+                  onClick={() =>
+                    void run(
+                      "retry",
+                      () => actions.retry(failedChats[0]),
+                      text.retryProblem,
+                    )
+                  }
+                >
+                  {studio.retry}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="text-button focus-visible-control"
+                  onClick={() => setExpanded(true)}
+                >
+                  {studio.failures}
+                </button>
+              )}
+            </div>
+          )}
+          {error && !expanded && (
+            <p role="alert" className="inline-alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
       <div className="assignment-receipt__body" id={panelId} hidden={!expanded}>
         {expanded && (
           <>
@@ -516,18 +712,37 @@ function SubmittedAssignmentReceipt({
   );
 }
 
-function ExecutionStep({progress, label, value}:{progress:string;label:string;value:string}) {
+function ExecutionStep({
+  progress,
+  label,
+  value,
+}: {
+  progress: string;
+  label: string;
+  value: string;
+}) {
   const last = useRef(progress);
   const [justFinished, setJustFinished] = useState(false);
   useEffect(() => {
     setJustFinished(progress === "done" && last.current !== "done");
     last.current = progress;
   }, [progress]);
-  const Mark = progress === "done" ? Check : progress === "failed" || progress === "unknown" ? CircleAlert : Clock3;
-  return <li data-progress={progress} data-just-finished={justFinished || undefined}>
-    <span className="request-execution__step"><Mark aria-hidden="true" />{label}</span>
-    <strong>{value}</strong><i aria-hidden="true" />
-  </li>;
+  const Mark =
+    progress === "done"
+      ? Check
+      : progress === "failed" || progress === "unknown"
+        ? CircleAlert
+        : Clock3;
+  return (
+    <li data-progress={progress} data-just-finished={justFinished || undefined}>
+      <span className="request-execution__step">
+        <Mark aria-hidden="true" />
+        {label}
+      </span>
+      <strong>{value}</strong>
+      <i aria-hidden="true" />
+    </li>
+  );
 }
 
 function ReceiptStatus({

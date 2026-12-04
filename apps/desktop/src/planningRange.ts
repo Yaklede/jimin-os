@@ -188,7 +188,11 @@ export function monthCalendarFocusIndex(
   }
   if (key === "ArrowLeft" || key === "ArrowRight") {
     const step = key === "ArrowLeft" ? -1 : 1;
-    for (let day = index + step; day >= 0 && day < enabled.length; day += step) {
+    for (
+      let day = index + step;
+      day >= 0 && day < enabled.length;
+      day += step
+    ) {
       if (enabled[day]) return day;
     }
   }

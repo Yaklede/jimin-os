@@ -15,7 +15,8 @@ export const workspaceNextActionCopy = {
   openTask: "일감 확인",
   conflict: "일정이 겹쳐요",
   openConflict: "겹친 일정 확인",
-  reviewMeetingActions: (count: number) => `회의에서 할 일 ${count}개를 정리했어요`,
+  reviewMeetingActions: (count: number) =>
+    `회의에서 할 일 ${count}개를 정리했어요`,
   openMeetingActions: "할 일 검토",
   recovery: (count: number) => `다시 확인할 반영 실패 ${count}건`,
   recoveryDetail: "제목과 실패 이유를 보고 필요한 것만 다시 시도해요.",

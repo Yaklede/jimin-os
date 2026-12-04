@@ -4,7 +4,11 @@ import {
   type ProjectCompletedPage,
 } from "./api/projects";
 
-export function appendPreviewProjectHistory(tasks: Task[], now: number, end = 390) {
+export function appendPreviewProjectHistory(
+  tasks: Task[],
+  now: number,
+  end = 390,
+) {
   const topics = [
     "정산 내역 확인",
     "결제 오류 수정",

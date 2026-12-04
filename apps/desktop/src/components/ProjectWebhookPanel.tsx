@@ -351,9 +351,7 @@ export function ProjectWebhookPanel({
               type="submit"
               disabled={panelBusy || !url.trim() || events.length === 0}
             >
-              {pendingAction?.kind === "create" ? (
-                <Spinner />
-              ) : null}
+              {pendingAction?.kind === "create" ? <Spinner /> : null}
               {pendingAction?.kind === "create"
                 ? copy.actions.saving
                 : copy.projects.webhookSave}

@@ -53,7 +53,8 @@ export function workspaceControlAvailable(
     control.closest(
       '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]',
     )
-  ) return false;
+  )
+    return false;
 
   // Closed native details can still expose layout rects for unfocusable descendants.
   const closedDetails = "details:not([open])";
@@ -62,7 +63,8 @@ export function workspaceControlAvailable(
     disclosure;
     disclosure = disclosure.parentElement?.closest(closedDetails) ?? null
   ) {
-    if (!disclosure.querySelector(":scope > summary")?.contains(control)) return false;
+    if (!disclosure.querySelector(":scope > summary")?.contains(control))
+      return false;
   }
   return (
     control.getClientRects().length > 0 &&
@@ -144,14 +146,16 @@ export function navigateWorkspaceByKey(
     }
     // Scroll through the page before jumping to the fixed top or bottom bars.
     const vertical = direction === "ArrowUp" || direction === "ArrowDown";
-    const focusScope = !layer && vertical
-      ? source.closest("[data-workspace-focus-scope]")
-      : null;
+    const focusScope =
+      !layer && vertical
+        ? source.closest("[data-workspace-focus-scope]")
+        : null;
     target =
       (focusScope ? nearestIn(focusScope) : undefined) ??
       (!layer && main && vertical && main.contains(source)
         ? nearestIn(main)
-        : undefined) ?? nearestIn(layer ?? shell);
+        : undefined) ??
+      nearestIn(layer ?? shell);
   }
 
   if (

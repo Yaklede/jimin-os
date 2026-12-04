@@ -166,7 +166,9 @@
 .home-direct-tasks .mobile-task-row__complete:focus-visible {
   outline-width: 0;
 }
-.home-direct-tasks .mobile-task-row__complete:focus-visible .mobile-task-row__circle {
+.home-direct-tasks
+  .mobile-task-row__complete:focus-visible
+  .mobile-task-row__circle {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -215,7 +217,8 @@
 }
 .home-direct-tasks .mobile-task-detail {
   padding-block: 4px 16px;
-  padding-inline: calc(var(--task-complete-column) + var(--task-title-inset)) 16px;
+  padding-inline: calc(var(--task-complete-column) + var(--task-title-inset))
+    16px;
   font-size: 14px;
   line-height: 22px;
 }
@@ -235,21 +238,49 @@
 .home-direct-tasks .mobile-task-detail__actions button {
   min-height: 44px;
 }
-.home-direct-tasks .deadline-followup-hint { display: inline-block; white-space: nowrap; color: var(--accent-text, var(--text-strong)); font-weight: 600; }
-.home-direct-tasks .deadline-followup-jump { min-height: 44px; padding-inline: 8px; }
+.home-direct-tasks .deadline-followup-hint {
+  display: inline-block;
+  white-space: nowrap;
+  color: var(--accent-text, var(--text-strong));
+  font-weight: 600;
+}
+.home-direct-tasks .deadline-followup-jump {
+  min-height: 44px;
+  padding-inline: 8px;
+}
 .home-direct-tasks .deadline-followup {
-  display: grid; gap: 8px; margin-block: 12px 16px; padding-block: 12px;
-  border-block: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+  margin-block: 12px 16px;
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.home-direct-tasks .deadline-followup :is(p, label) { margin: 0; }
+.home-direct-tasks .deadline-followup :is(p, label) {
+  margin: 0;
+}
 .home-direct-tasks .deadline-followup textarea {
-  box-sizing: border-box; min-width: 0; width: 100%; resize: vertical;
-  padding: 12px; color: var(--text-strong); background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  color: var(--text-strong);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font: inherit;
 }
-.home-direct-tasks .deadline-followup button { justify-self: start; min-height: 44px; }
+.home-direct-tasks .deadline-followup button {
+  justify-self: start;
+  min-height: 44px;
+}
 @media (max-width: 720px) {
-  .home-direct-tasks .deadline-followup textarea { font-size: 16px; min-height: 10rem; }
+  .home-direct-tasks .deadline-followup textarea {
+    font-size: 16px;
+    min-height: 10rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-direct-tasks .spinner {

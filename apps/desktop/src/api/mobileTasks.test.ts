@@ -4,16 +4,14 @@ import { fetchOpenTasks, PlanningRequestError } from "./planning";
 afterEach(() => vi.unstubAllGlobals());
 describe("mobile complete task listing", () => {
   it("requests the guarded all-open endpoint without an unsupported page limit", async () => {
-    const mock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            items: Array.from({ length: 177 }, (_, i) => ({ id: String(i) })),
-            nextCursor: null,
-          }),
-        ),
-      );
+    const mock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: Array.from({ length: 177 }, (_, i) => ({ id: String(i) })),
+          nextCursor: null,
+        }),
+      ),
+    );
     vi.stubGlobal("fetch", mock);
     expect(await fetchOpenTasks("https://os.example", "token")).toHaveLength(
       177,

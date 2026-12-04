@@ -1,11 +1,7 @@
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
 import { AssistantWorking } from "./AssistantActivity";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CheckCheck,
-  ChevronDown,
-  RefreshCw,
-} from "lucide-react";
+import { CheckCheck, ChevronDown, RefreshCw } from "lucide-react";
 import { SelectionCheckbox } from "./SelectionCheckbox";
 import {
   completionReviewRequest,
@@ -118,7 +114,10 @@ export function CompletionReviewPanel({
       } catch {
         if (epoch === generation.current) setError(c.failed);
       } finally {
-        if (epoch === generation.current) { setLoaded(true); setFetching(false); }
+        if (epoch === generation.current) {
+          setLoaded(true);
+          setFetching(false);
+        }
       }
     },
     [authenticate, baseUrl],
@@ -292,7 +291,11 @@ export function CompletionReviewPanel({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {inlineReport && (working || fetching || loadingMore) && <AssistantWorking label={working ? mobileText.savingReview : c.loading} />}
+      {inlineReport && (working || fetching || loadingMore) && (
+        <AssistantWorking
+          label={working ? mobileText.savingReview : c.loading}
+        />
+      )}
       {!inlineReport && !loaded && !error && <p role="status">{c.loading}</p>}
       {loaded && !pendingCountLabel && !error && <p>{c.empty}</p>}
       {items.length > 0 && (
@@ -319,7 +322,10 @@ export function CompletionReviewPanel({
             />
             {c.selectVisible(eligibleVisible.length)}
           </label>
-          <span className="completion-reviews__count selection-bar__count" role="status">
+          <span
+            className="completion-reviews__count selection-bar__count"
+            role="status"
+          >
             {batch
               ? c.confirming(batch.done, batch.total)
               : c.selectionCount(currentSelection.length)}

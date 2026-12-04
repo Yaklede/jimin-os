@@ -514,8 +514,13 @@ export function ProjectsWorkspace({
   useLayoutEffect(() => {
     if (!selectedProjectId || projectFocusRequest.current !== selectedProjectId)
       return;
-    if (focusActiveProjectTab(projectTabsRef.current, { preventScroll: true })) {
-      workspaceScrollport(workspaceTabsRef.current)?.scrollTo({ top: 0, behavior: "instant" });
+    if (
+      focusActiveProjectTab(projectTabsRef.current, { preventScroll: true })
+    ) {
+      workspaceScrollport(workspaceTabsRef.current)?.scrollTo({
+        top: 0,
+        behavior: "instant",
+      });
       if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
       projectFocusRequest.current = undefined;
     }
@@ -1296,9 +1301,7 @@ export function ProjectsWorkspace({
                             !taskTitle.trim()
                           }
                         >
-                          {creatingTask && (
-                            <Spinner />
-                          )}
+                          {creatingTask && <Spinner />}
                           {creatingTask
                             ? actionCopy.directSaving
                             : copy.actions.addWorkItem}
@@ -1963,7 +1966,10 @@ export function taskHierarchyRows(
   });
 }
 
-function focusActiveProjectTab(tabs: HTMLElement | null, options?: FocusOptions) {
+function focusActiveProjectTab(
+  tabs: HTMLElement | null,
+  options?: FocusOptions,
+) {
   const tab = tabs?.querySelector<HTMLButtonElement>(
     '[role="tab"][aria-selected="true"]',
   );
@@ -2875,11 +2881,7 @@ function ProjectEditForm({
               disabled={busy}
               onClick={() => void removeProject()}
             >
-              {deleting ? (
-                <Spinner />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
+              {deleting ? <Spinner /> : <Trash2 aria-hidden="true" />}
               {deleting ? copy.actions.deleting : copy.projects.deleteProject}
             </button>
           </div>
@@ -3286,11 +3288,7 @@ function TaskEditForm({
               disabled={busy}
               onClick={() => void removeTask()}
             >
-              {deleting ? (
-                <Spinner />
-              ) : (
-                <Trash2 aria-hidden="true" />
-              )}
+              {deleting ? <Spinner /> : <Trash2 aria-hidden="true" />}
               {deleting
                 ? copy.projects.removingWorkItem
                 : copy.projects.removeWorkItem}

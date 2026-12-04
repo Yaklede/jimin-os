@@ -42,7 +42,11 @@ function watchMotion(listener: () => void) {
   return () => media.removeEventListener("change", listener);
 }
 export function ActivityOrb({ state }: { state: OrbState }) {
-  const reduced = useSyncExternalStore(watchMotion, () => window.matchMedia(motionQuery).matches, () => true);
+  const reduced = useSyncExternalStore(
+    watchMotion,
+    () => window.matchMedia(motionQuery).matches,
+    () => true,
+  );
   const theme = useSyncExternalStore(
     subscribeToMode,
     appearanceMode,
@@ -94,7 +98,12 @@ export function AssistantActivity({
 export function AssistantWorking({ label }: { label: string }) {
   const showOrb = useDelayedSkeleton(true, ORB_DELAY_MS, 0);
   return (
-    <p className="assistant-activity assistant-working" data-tone="busy" role="status" aria-live="polite">
+    <p
+      className="assistant-activity assistant-working"
+      data-tone="busy"
+      role="status"
+      aria-live="polite"
+    >
       <span className="assistant-activity__marker" aria-hidden="true">
         {showOrb ? <ActivityOrb state="working" /> : <i />}
       </span>

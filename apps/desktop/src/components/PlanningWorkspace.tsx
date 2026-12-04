@@ -25,8 +25,15 @@ import { type GoogleCalendarConnection } from "../api/calendar";
 import { copy } from "../copy";
 import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
 import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
-import { prepareAlternativeScheduleSlot, prepareScheduleConflict, type ScheduleSlot } from "../workspaceNextActions";
-import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
+import {
+  prepareAlternativeScheduleSlot,
+  prepareScheduleConflict,
+  type ScheduleSlot,
+} from "../workspaceNextActions";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 import {
   planningViewRange,
   samePlanningDay,
@@ -116,7 +123,8 @@ export function PlanningWorkspace({
     const target = activeRangeButton.current;
     if (!keyboardFocusRequest || loading || !target) return;
     target.focus();
-    if (document.activeElement === target) onKeyboardFocusHandled?.(keyboardFocusRequest);
+    if (document.activeElement === target)
+      onKeyboardFocusHandled?.(keyboardFocusRequest);
   }, [keyboardFocusRequest, loading, onKeyboardFocusHandled]);
   const [completedOpen, setCompletedOpen] = useState(false);
   const highlightedScheduleRef = useRef<HTMLLIElement | null>(null);
@@ -141,9 +149,13 @@ export function PlanningWorkspace({
     ) ?? [];
   const plannerRef = useRef<HTMLElement>(null);
   const scheduleConflict = prepareScheduleConflict(visibleSchedule, now);
-  const alternativeSlot = scheduleConflict && prepareAlternativeScheduleSlot(
-    visibleSchedule, scheduleConflict.target, now,
-  );
+  const alternativeSlot =
+    scheduleConflict &&
+    prepareAlternativeScheduleSlot(
+      visibleSchedule,
+      scheduleConflict.target,
+      now,
+    );
   const upcomingSchedule = visibleSchedule.filter(
     (entry) => new Date(entry.endsAt).getTime() >= now,
   );
@@ -344,17 +356,26 @@ export function PlanningWorkspace({
           kind="schedule"
           icon={CalendarClock}
           reason={`${nextActionCopy.conflict} · ${formatTime(new Date(scheduleConflict.startsAt).toISOString())}–${formatTime(new Date(scheduleConflict.endsAt).toISOString())}`}
-          detail={alternativeSlot
-            ? `${scheduleConflict.first.title} / ${scheduleConflict.second.title} · 제안 ${formatTime(alternativeSlot.startsAt)}–${formatTime(alternativeSlot.endsAt)}`
-            : `${scheduleConflict.first.title} / ${scheduleConflict.second.title}`}
-          action={alternativeSlot ? assignmentReceiptCopy.scheduleDraft : nextActionCopy.openConflict}
+          detail={
+            alternativeSlot
+              ? `${scheduleConflict.first.title} / ${scheduleConflict.second.title} · 제안 ${formatTime(alternativeSlot.startsAt)}–${formatTime(alternativeSlot.endsAt)}`
+              : `${scheduleConflict.first.title} / ${scheduleConflict.second.title}`
+          }
+          action={
+            alternativeSlot
+              ? assignmentReceiptCopy.scheduleDraft
+              : nextActionCopy.openConflict
+          }
           disabled={loading}
           onOpen={() => {
             const entry = scheduleConflict.target;
             if (entry.editable) onEditSchedule(entry, alternativeSlot);
-            else focusWorkspaceActionTarget(plannerRef.current?.querySelector<HTMLElement>(
-              `[data-schedule-id="${CSS.escape(entry.id)}"]`,
-            ));
+            else
+              focusWorkspaceActionTarget(
+                plannerRef.current?.querySelector<HTMLElement>(
+                  `[data-schedule-id="${CSS.escape(entry.id)}"]`,
+                ),
+              );
           }}
         />
       )}
@@ -388,7 +409,10 @@ export function PlanningWorkspace({
             <h2 id="planning-task-title">{copy.tasks.title}</h2>
             {calendarVisible && !showingSkeleton && undatedTaskCount > 0 && (
               <p className="planning-section-heading__note">
-                {copy.tasks.dayBreakdown(visibleTasks.length - undatedTaskCount, undatedTaskCount)}
+                {copy.tasks.dayBreakdown(
+                  visibleTasks.length - undatedTaskCount,
+                  undatedTaskCount,
+                )}
               </p>
             )}
           </div>

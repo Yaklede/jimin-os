@@ -52,7 +52,8 @@ export function useAssignmentReceipt({
   }, [sessionActive]);
 
   useEffect(() => {
-    if (key === undefined || !projectId || !itemId || phase === "holding") return;
+    if (key === undefined || !projectId || !itemId || phase === "holding")
+      return;
     const controller = new AbortController();
     const source = { projectId, id: itemId };
     let timer: number | undefined;
@@ -69,7 +70,10 @@ export function useAssignmentReceipt({
           fetchAssignmentReceipt(base, access, source, controller.signal),
         );
         if (controller.signal.aborted) return;
-        if (data.registration === "promoted" && data.registeredTask?.id === data.taskId)
+        if (
+          data.registration === "promoted" &&
+          data.registeredTask?.id === data.taskId
+        )
           onRegisteredTask(data.registeredTask);
         const expired = Date.now() >= deadline && assignmentStillPending(data);
         update({ data, readError: false, pollingPaused: expired });
@@ -98,7 +102,16 @@ export function useAssignmentReceipt({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [authenticate, base, itemId, key, onRegisteredTask, phase, projectId, refresh]);
+  }, [
+    authenticate,
+    base,
+    itemId,
+    key,
+    onRegisteredTask,
+    phase,
+    projectId,
+    refresh,
+  ]);
 
   return {
     receipt: active,

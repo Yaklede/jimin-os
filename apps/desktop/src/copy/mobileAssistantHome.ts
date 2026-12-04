@@ -15,10 +15,18 @@ export const mobileAssistantHomeCopy = {
   reviewExample: "요청 검토하기",
   showFullList: "전체 목록 보기",
   backToBrief: "요약만 보기",
-  newSummary: (ready: number, decision: number) => `승인 가능 ${ready}건 · 내 판단 필요 ${decision}건`,
-  todaySummary: (count: number) => count ? `오늘 마감인 일이 ${count}건 있어요.` : "오늘 마감인 일이 없어요.",
-  newTitle: (count?: number) => typeof count !== "number" ? "새 요청을 확인할게요" : count ? `새 요청 ${count}건이 왔어요` : "새로 들어온 요청이 없어요",
-  completionTitle: (count?: string) => count ? `완료 보고 ${count}건이 기다리고 있어요` : "완료 보고",
+  newSummary: (ready: number, decision: number) =>
+    `승인 가능 ${ready}건 · 내 판단 필요 ${decision}건`,
+  todaySummary: (count: number) =>
+    count ? `오늘 마감인 일이 ${count}건 있어요.` : "오늘 마감인 일이 없어요.",
+  newTitle: (count?: number) =>
+    typeof count !== "number"
+      ? "새 요청을 확인할게요"
+      : count
+        ? `새 요청 ${count}건이 왔어요`
+        : "새로 들어온 요청이 없어요",
+  completionTitle: (count?: string) =>
+    count ? `완료 보고 ${count}건이 기다리고 있어요` : "완료 보고",
   todayTitle: "오늘 할 일",
   scheduleTitle: "예약해 둔 업무예요",
   reading: "업무를 불러오고 있어요",
@@ -34,7 +42,8 @@ export const mobileAssistantHomeCopy = {
   resumeChat: "대화 이어보기",
   linkedTask: "연결된 일감",
   backToRequest: "요청으로 돌아가기",
-  taskLoadError: "일감을 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.",
+  taskLoadError:
+    "일감을 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.",
   retry: "다시 시도",
   reload: "다시 불러오기",
   readingLinked: "연결된 일감을 불러오고 있어요",
@@ -47,5 +56,10 @@ export const mobileAssistantHomeCopy = {
   savingReview: "완료 보고를 반영하고 있어요",
   urgent: "긴급 오류 확인",
   owner: "담당자 선택 필요",
-  action: { new: "검토하기", today: "보기", completion: "확인하기", scheduled: "열기" },
+  action: {
+    new: "검토하기",
+    today: "보기",
+    completion: "확인하기",
+    scheduled: "열기",
+  },
 };

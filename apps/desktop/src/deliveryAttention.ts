@@ -34,7 +34,9 @@ export function actionableDeliveryFailureCount(
   sourceItems: readonly ProjectInflowItem[],
 ): number {
   return (
-    inflowRecoveryItems([...sourceItems]).filter(canRetryInflowDelivery).length +
-    deliveryItems.filter((item) => item.status === "failed" && item.canRetry).length
+    inflowRecoveryItems([...sourceItems]).filter(canRetryInflowDelivery)
+      .length +
+    deliveryItems.filter((item) => item.status === "failed" && item.canRetry)
+      .length
   );
 }

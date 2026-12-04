@@ -315,7 +315,9 @@ describe("runtime model catalog presentation", () => {
 
       expect(markup).toContain('value="gpt-6.2-sol"');
       expect(markup).toContain('value="gpt-6.2-astra"');
-      expect(markup).toContain(`<option value="${selectedModelId}" selected="">`);
+      expect(markup).toContain(
+        `<option value="${selectedModelId}" selected="">`,
+      );
       expect(markup).toContain('<option value="max" selected="">');
     },
   );

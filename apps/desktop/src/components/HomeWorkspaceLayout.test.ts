@@ -28,9 +28,10 @@ function homeProps(): ComponentProps<typeof HomeWorkspace> {
   const done = async () => {};
   const loadTask = async () => task;
   return {
-    scheduledWork: () => createElement("div", {
-      "data-testid": "scheduled-layout-test",
-    }),
+    scheduledWork: () =>
+      createElement("div", {
+        "data-testid": "scheduled-layout-test",
+      }),
     snapshot: {
       schedule: [],
       tasks: [task],
@@ -191,7 +192,9 @@ describe("home request-first layout", () => {
       )?.[1];
       expect(tab).toContain("완료 보고");
       if (count) {
-        expect(tab).toContain(`class="home-inflow-tabs__count">${count}</span>`);
+        expect(tab).toContain(
+          `class="home-inflow-tabs__count">${count}</span>`,
+        );
       } else {
         expect(tab).not.toContain("home-inflow-tabs__count");
       }

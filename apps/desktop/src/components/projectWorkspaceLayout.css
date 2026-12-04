@@ -45,12 +45,17 @@
 }
 
 .projects-page--work-first
-  :is(.workspace-tabs__button, .project-detail-tabs__button)[aria-selected="true"] {
+  :is(
+    .workspace-tabs__button,
+    .project-detail-tabs__button
+  )[aria-selected="true"] {
   color: var(--text-strong);
   font-weight: 600;
 }
 
-.projects-page--work-first .project-detail-tabs__button[aria-selected="true"] small {
+.projects-page--work-first
+  .project-detail-tabs__button[aria-selected="true"]
+  small {
   background: color-mix(in srgb, var(--accent) 24%, var(--surface));
   color: var(--text-strong);
 }

@@ -24,7 +24,8 @@ import { assignmentReceiptCopy } from "../copy/assignmentReceipt";
 import { Spinner } from "./Spinner";
 
 export type PlanningEditTarget =
-  { kind: "task"; item: Task } | { kind: "schedule"; item: ScheduleEntry; proposed?: ScheduleSlot };
+  | { kind: "task"; item: Task }
+  | { kind: "schedule"; item: ScheduleEntry; proposed?: ScheduleSlot };
 
 type TaskEditInput = {
   workflowState?: Task["workflowState"];
@@ -159,10 +160,14 @@ export function PlanningItemEditor({
     setPriority(target.kind === "task" ? target.item.priority : 1);
     setDueAt(target.kind === "task" ? isoToLocalInput(target.item.dueAt) : "");
     setStartsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.proposed?.startsAt ?? target.item.startsAt) : "",
+      target.kind === "schedule"
+        ? isoToLocalInput(target.proposed?.startsAt ?? target.item.startsAt)
+        : "",
     );
     setEndsAt(
-      target.kind === "schedule" ? isoToLocalInput(target.proposed?.endsAt ?? target.item.endsAt) : "",
+      target.kind === "schedule"
+        ? isoToLocalInput(target.proposed?.endsAt ?? target.item.endsAt)
+        : "",
     );
     setLinkedTaskId(
       target.kind === "schedule" ? (target.item.taskId ?? "") : "",
@@ -629,11 +634,7 @@ export function PlanningItemEditor({
                 onClick={() => void deleteItem()}
                 disabled={saving}
               >
-                {saving ? (
-                  <Spinner />
-                ) : (
-                  <Trash2 aria-hidden="true" />
-                )}
+                {saving ? <Spinner /> : <Trash2 aria-hidden="true" />}
                 {saving
                   ? copy.actions.deleting
                   : taskTarget
@@ -667,9 +668,7 @@ export function PlanningItemEditor({
               type="submit"
               disabled={saving || !title.trim()}
             >
-              {saving ? (
-                <Spinner />
-              ) : null}
+              {saving ? <Spinner /> : null}
               {saving ? copy.actions.saving : copy.actions.saveChanges}
             </button>
           </footer>

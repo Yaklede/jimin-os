@@ -27,7 +27,10 @@ import { type GmailAccount } from "../api/gmail";
 import { type Workspace } from "../api/projects";
 import { copy } from "../copy";
 import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
-import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 import {
   deviceSignalsSupported,
   openCallLogSettings,
@@ -465,16 +468,25 @@ export function SettingsWorkspace({
           reason={nextActionCopy.chatgpt}
           action={nextActionCopy.openChatgpt}
           disabled={requesting}
-          onOpen={() => focusWorkspaceActionTarget(assistantConnectionRow.current)}
+          onOpen={() =>
+            focusWorkspaceActionTarget(assistantConnectionRow.current)
+          }
         />
-      ) : calendarConnection?.available && (calendarNeedsAttention || calendarHasSyncProblem) ? (
+      ) : calendarConnection?.available &&
+        (calendarNeedsAttention || calendarHasSyncProblem) ? (
         <WorkspaceNextAction
           kind="connection"
           icon={CalendarDays}
-          reason={calendarNeedsAttention ? nextActionCopy.calendarReconnect : nextActionCopy.calendar}
+          reason={
+            calendarNeedsAttention
+              ? nextActionCopy.calendarReconnect
+              : nextActionCopy.calendar
+          }
           action={nextActionCopy.openCalendar}
           disabled={calendarBusy}
-          onOpen={() => focusWorkspaceActionTarget(calendarConnectionRow.current)}
+          onOpen={() =>
+            focusWorkspaceActionTarget(calendarConnectionRow.current)
+          }
         />
       ) : null}
       <section className="settings-list" aria-label={copy.settings.title}>
@@ -562,9 +574,7 @@ export function SettingsWorkspace({
               disabled={waitingForModels || modelsSaving || !settingsChanged}
               onClick={() => void saveModel()}
             >
-              {modelsSaving ? (
-                <Spinner />
-              ) : null}
+              {modelsSaving ? <Spinner /> : null}
               {modelsSaving
                 ? copy.settings.modelSaving
                 : copy.settings.modelSave}
@@ -619,7 +629,12 @@ export function SettingsWorkspace({
           <strong>{copy.settings.connectionsTitle}</strong>
           <p>{copy.settings.connectionsDescription}</p>
         </div>
-        <div ref={assistantConnectionRow} tabIndex={-1} className="settings-row focus-visible-control" data-state={ready ? "active" : undefined}>
+        <div
+          ref={assistantConnectionRow}
+          tabIndex={-1}
+          className="settings-row focus-visible-control"
+          data-state={ready ? "active" : undefined}
+        >
           <span className="settings-row__icon" aria-hidden="true">
             {ready ? (
               <CheckCircle2 />
@@ -820,9 +835,7 @@ export function SettingsWorkspace({
                 disabled={calendarBusy}
                 onClick={() => void onStartCalendarConnection()}
               >
-                {calendarAction === "authorizing" ? (
-                  <Spinner />
-                ) : null}
+                {calendarAction === "authorizing" ? <Spinner /> : null}
                 {calendarAction === "authorizing"
                   ? copy.settings.calendarOpening
                   : calendarNeedsAttention

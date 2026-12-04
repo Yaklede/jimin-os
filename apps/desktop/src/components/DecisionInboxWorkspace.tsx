@@ -20,7 +20,10 @@ import { copy } from "../copy";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
 import { actionableDeliveryFailureCount } from "../deliveryAttention";
 import { workspaceNextActionCopy as nextActionCopy } from "../copy/workspaceNextActions";
-import { focusWorkspaceActionTarget, WorkspaceNextAction } from "./WorkspaceNextAction";
+import {
+  focusWorkspaceActionTarget,
+  WorkspaceNextAction,
+} from "./WorkspaceNextAction";
 import {
   canRetryInflowDelivery,
   inflowRecoveryItems,
@@ -237,7 +240,8 @@ export function DecisionInboxWorkspace({
           onOpen={() => {
             const section = recoverySection.current;
             if (!section) return;
-            for (const details of section.querySelectorAll("details")) details.open = true;
+            for (const details of section.querySelectorAll("details"))
+              details.open = true;
             focusWorkspaceActionTarget(section.querySelector("summary"));
           }}
         />
@@ -412,9 +416,7 @@ function ItsmConfirmationSection({
                 disabled={Boolean(confirmingId)}
                 onClick={() => void onConfirm(candidate)}
               >
-                {confirmingId === candidate.connection.id && (
-                  <Spinner />
-                )}
+                {confirmingId === candidate.connection.id && <Spinner />}
                 {copy.decisions.confirmItsm}
               </button>
             </div>
@@ -763,7 +765,11 @@ function formatDecisionTime(value: string): string {
 
 function DecisionInboxSkeleton() {
   return (
-    <SkeletonGroup className="decision-page__skeleton" label={copy.home.loadingShort} visible>
+    <SkeletonGroup
+      className="decision-page__skeleton"
+      label={copy.home.loadingShort}
+      visible
+    >
       <SkeletonBlock className="skeleton--card" />
       <SkeletonBlock className="skeleton--card" />
       <SkeletonBlock className="skeleton--card" />

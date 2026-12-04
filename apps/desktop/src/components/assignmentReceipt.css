@@ -181,11 +181,7 @@ body:not(:has(dialog[open])):has(
 @media (prefers-reduced-motion: reduce) {
   .assignment-receipt[data-leaving="true"],
   .assignment-receipt
-    :is(
-      .assignment-receipt__check,
-      .assignment-receipt__spark,
-      .spinner
-    ) {
+    :is(.assignment-receipt__check, .assignment-receipt__spark, .spinner) {
     animation: none;
   }
 }
@@ -306,7 +302,8 @@ body:not(:has(dialog[open])):has(
   }
 
   /* The phone AI home keeps a shortcut row and a composer at the bottom; feedback sits above both. */
-  :root:has(.home-page--focused .home-assistant-entry) .workspace-feedback-stack {
+  :root:has(.home-page--focused .home-assistant-entry)
+    .workspace-feedback-stack {
     inset-block-end: calc(212px + max(8px, var(--safe-area-bottom, 0px)));
   }
 

@@ -444,7 +444,9 @@
   display: flex;
   align-items: center;
 }
-.assistant-mobile-identity__back { display: none; }
+.assistant-mobile-identity__back {
+  display: none;
+}
 
 /* When the keyboard or a short phone leaves little height, the same back
    action occupies the avatar's slot instead of an entire additional row. */
@@ -453,17 +455,30 @@
     grid-template-rows: auto minmax(0, 1fr);
     row-gap: 0;
   }
-  .assistant-page:not([data-view="history"]) > .assistant-home-navigation { display: none; }
-  .assistant-page[data-has-back="true"]:not([data-view="history"]) > .assistant-inline-alert { grid-row: 1; }
-  .assistant-page[data-has-back="true"]:not([data-view="history"]) > .assistant-workbench { grid-row: 2; }
+  .assistant-page:not([data-view="history"]) > .assistant-home-navigation {
+    display: none;
+  }
+  .assistant-page[data-has-back="true"]:not([data-view="history"])
+    > .assistant-inline-alert {
+    grid-row: 1;
+  }
+  .assistant-page[data-has-back="true"]:not([data-view="history"])
+    > .assistant-workbench {
+    grid-row: 2;
+  }
   .assistant-mobile-identity:has(.assistant-mobile-identity__back) {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 8px;
     padding-block: 4px;
   }
-  .assistant-mobile-identity:has(.assistant-mobile-identity__back) > span[aria-hidden],
-  .assistant-mobile-identity > div:has(select) > strong { display: none; }
-  .assistant-mobile-identity__history { margin-block: 0; }
+  .assistant-mobile-identity:has(.assistant-mobile-identity__back)
+    > span[aria-hidden],
+  .assistant-mobile-identity > div:has(select) > strong {
+    display: none;
+  }
+  .assistant-mobile-identity__history {
+    margin-block: 0;
+  }
   .assistant-mobile-identity .assistant-mobile-identity__back {
     display: grid;
     place-items: center;
@@ -475,7 +490,9 @@
     color: var(--text);
     background: var(--surface);
   }
-  .assistant-mobile-identity__back:hover { background: var(--surface-hover); }
+  .assistant-mobile-identity__back:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .work-dialog.conversation-delete-dialog[open] {
@@ -529,15 +546,44 @@
 }
 
 /* The reply's bubble before its first words: three soft dots, still when motion is reduced. */
-.assistant-typing { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; }
-.assistant-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+.assistant-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+}
+.assistant-typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.45;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .assistant-typing i { animation: assistant-typing 1.2s ease-in-out infinite; }
-  .assistant-typing i:nth-child(2) { animation-delay: 0.15s; }
-  .assistant-typing i:nth-child(3) { animation-delay: 0.3s; }
+  .assistant-typing i {
+    animation: assistant-typing 1.2s ease-in-out infinite;
+  }
+  .assistant-typing i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .assistant-typing i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
 }
 @keyframes assistant-typing {
-  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
-  30% { opacity: 0.9; transform: translateY(-3px); }
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-3px);
+  }
 }
-.assistant-message[data-pending] .assistant-message__content { justify-self: start; width: fit-content; min-width: 0; }
+.assistant-message[data-pending] .assistant-message__content {
+  justify-self: start;
+  width: fit-content;
+  min-width: 0;
+}

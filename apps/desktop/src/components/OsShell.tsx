@@ -42,8 +42,15 @@ import {
   type Shortcuts,
 } from "../keyboardShortcuts";
 import { quickActionsCopy } from "../copy/shortcuts";
-import { navigateWorkspaceByKey, workspaceControlAvailable } from "../workspaceKeyboard";
-import { QuickActions, quickMenuCommands, type QuickMenuCommand } from "./QuickActions";
+import {
+  navigateWorkspaceByKey,
+  workspaceControlAvailable,
+} from "../workspaceKeyboard";
+import {
+  QuickActions,
+  quickMenuCommands,
+  type QuickMenuCommand,
+} from "./QuickActions";
 import {
   mobileCapabilitySnapshot,
   type MobilePlatform,
@@ -112,10 +119,14 @@ export function OsShell({
   const navigateFromSidebar = (target: OsDestination) => onNavigate(target);
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState<{ task?: HTMLElement }>();
-  const queuedQuick = useRef<{ command: QuickMenuCommand; task?: HTMLElement }>(undefined);
+  const queuedQuick = useRef<{ command: QuickMenuCommand; task?: HTMLElement }>(
+    undefined,
+  );
   const shellRef = useRef<HTMLDivElement>(null);
   const quickLauncherRef = useRef<HTMLButtonElement>(null);
-  const [phoneHeaderHost, setPhoneHeaderHost] = useState<HTMLDivElement | null>(null);
+  const [phoneHeaderHost, setPhoneHeaderHost] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [runtimePlatform] = useState(
     () => platformOverride ?? mobileCapabilitySnapshot().platform,
   );
@@ -145,9 +156,18 @@ export function OsShell({
   function taskFromFocus(source: EventTarget | null = document.activeElement) {
     if (destination !== "projects") return undefined;
     const workspace = workspaceRef.current;
-    const focused = source instanceof Element ? source.closest<HTMLElement>("[data-quick-task]") : null;
-    if (focused && workspace?.contains(focused) && workspaceControlAvailable(focused)) return focused;
-    const selected = workspace?.querySelector('[data-quick-task-select][aria-expanded="true"]')
+    const focused =
+      source instanceof Element
+        ? source.closest<HTMLElement>("[data-quick-task]")
+        : null;
+    if (
+      focused &&
+      workspace?.contains(focused) &&
+      workspaceControlAvailable(focused)
+    )
+      return focused;
+    const selected = workspace
+      ?.querySelector('[data-quick-task-select][aria-expanded="true"]')
       ?.closest<HTMLElement>("[data-quick-task]");
     return workspaceControlAvailable(selected) ? selected : undefined;
   }
@@ -158,8 +178,16 @@ export function OsShell({
     if (command === "inbox") return Boolean(onInboxShortcut);
     if (command === "today") return Boolean(onTodayShortcut);
     if (command === "homeMode") return Boolean(onHomeModeShortcut);
-    if (command === "taskEdit") return workspaceControlAvailable(task?.querySelector<HTMLElement>("[data-quick-task-edit]"));
-    if (command === "taskComplete") return Boolean(onQuickTaskComplete && workspaceControlAvailable(task) && task.dataset.quickCompletable === "true");
+    if (command === "taskEdit")
+      return workspaceControlAvailable(
+        task?.querySelector<HTMLElement>("[data-quick-task-edit]"),
+      );
+    if (command === "taskComplete")
+      return Boolean(
+        onQuickTaskComplete &&
+        workspaceControlAvailable(task) &&
+        task.dataset.quickCompletable === "true",
+      );
     return true;
   }
 
@@ -170,22 +198,27 @@ export function OsShell({
     else if (command === "calendar") {
       if (onCalendarShortcut) onCalendarShortcut();
       else onNavigate("calendar");
-    }
-    else if (command === "scheduled") onScheduledWorkShortcut?.();
+    } else if (command === "scheduled") onScheduledWorkShortcut?.();
     else if (command === "inbox") onInboxShortcut?.();
     else if (command === "today") onTodayShortcut?.();
     else if (command === "homeMode") onHomeModeShortcut?.();
     else if (command === "taskEdit") {
-      const button = task?.querySelector<HTMLButtonElement>("[data-quick-task-edit]");
+      const button = task?.querySelector<HTMLButtonElement>(
+        "[data-quick-task-edit]",
+      );
       button?.focus();
       button?.click();
     } else if (command === "taskComplete" && task?.dataset.quickTask) {
       task.querySelector<HTMLElement>("[data-quick-task-select]")?.focus();
       void onQuickTaskComplete?.(task.dataset.quickTask).then(() => {
-        if (task.isConnected || document.activeElement !== document.body) return;
+        if (task.isConnected || document.activeElement !== document.body)
+          return;
         const workspace = workspaceRef.current;
-        const next = workspace?.querySelector<HTMLElement>("[data-quick-task-select]") ??
-          workspace?.querySelector<HTMLElement>('.project-detail-tabs [aria-selected="true"]');
+        const next =
+          workspace?.querySelector<HTMLElement>("[data-quick-task-select]") ??
+          workspace?.querySelector<HTMLElement>(
+            '.project-detail-tabs [aria-selected="true"]',
+          );
         if (workspaceControlAvailable(next)) next.focus();
       });
     }
@@ -203,7 +236,10 @@ export function OsShell({
     if (pending.command !== "taskEdit" && pending.command !== "taskComplete") {
       // The opener can be a row in the outgoing route. Keep focus on a stable
       // control until the destination's keyboard target is ready.
-      (quickLauncherRef.current?.getClientRects().length ? quickLauncherRef.current : mobileMoreRef.current?.querySelector("summary"))?.focus({ preventScroll: true });
+      (quickLauncherRef.current?.getClientRects().length
+        ? quickLauncherRef.current
+        : mobileMoreRef.current?.querySelector("summary")
+      )?.focus({ preventScroll: true });
     }
     runQuickCommand(pending.command, pending.task);
   });
@@ -226,7 +262,9 @@ export function OsShell({
       quickOpen &&
       action !== "quick" &&
       target instanceof Element &&
-      target.closest("dialog.quick-actions-dialog")?.querySelector(".quick-actions__list") &&
+      target
+        .closest("dialog.quick-actions-dialog")
+        ?.querySelector(".quick-actions__list") &&
       quickCommandAvailable(action, quickOpen.task)
     ) {
       event.preventDefault();
@@ -234,19 +272,29 @@ export function OsShell({
       return;
     }
     if (
-      (target instanceof Element && target.closest("[data-shortcut-recorder]")) ||
+      (target instanceof Element &&
+        target.closest("[data-shortcut-recorder]")) ||
       Array.from(
-        document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'),
+        document.querySelectorAll(
+          'dialog[open], [role="dialog"][aria-modal="true"]',
+        ),
       ).some((dialog) => dialog.getClientRects().length > 0)
-    ) return;
-    const emptyQuestion = target instanceof HTMLTextAreaElement &&
-      target.id === "agent-message" && !target.value;
-    const refocusingQuestion = action === "ask" && (homeChatVisible ||
-      destination === "chat" ||
-      (target instanceof Element && target.closest(".home-assistant-entry")));
+    )
+      return;
+    const emptyQuestion =
+      target instanceof HTMLTextAreaElement &&
+      target.id === "agent-message" &&
+      !target.value;
+    const refocusingQuestion =
+      action === "ask" &&
+      (homeChatVisible ||
+        destination === "chat" ||
+        (target instanceof Element && target.closest(".home-assistant-entry")));
     if (
-      editableShortcutTarget(target) && !(action === "ask" && (emptyQuestion || refocusingQuestion))
-    ) return;
+      editableShortcutTarget(target) &&
+      !(action === "ask" && (emptyQuestion || refocusingQuestion))
+    )
+      return;
     const task = taskFromFocus(target);
     if (!quickCommandAvailable(action, task)) return;
     event.preventDefault();
@@ -266,7 +314,8 @@ export function OsShell({
 
   useLayoutEffect(() => {
     const viewport = workspaceScrollport(workspaceRef.current);
-    if (viewport) viewport.scrollTop = scrollPositions.current.get(scrollKey) ?? 0;
+    if (viewport)
+      viewport.scrollTop = scrollPositions.current.get(scrollKey) ?? 0;
   }, [scrollKey]);
 
   useEffect(() => {
@@ -330,13 +379,31 @@ export function OsShell({
       <nav className="os-mobile-more__items" aria-label={copy.navigation.more}>
         <div className="os-mobile-more__assistant-tools">
           <time dateTime={new Date().toISOString()}>{todayLabel()}</time>
-          {onSaveShortcuts && <button type="button" className="os-nav__button focus-visible-control" aria-haspopup="dialog"
-            onClick={() => { closeMobileMenu(); setQuickOpen({ task: taskFromFocus() }); }}>
-            <ListTodo aria-hidden="true" />{quickActionsCopy.title}
-          </button>}
-          <button type="button" className="os-nav__button focus-visible-control" disabled={refreshing}
-            onClick={() => { closeMobileMenu(); onRefresh(); }}>
-            <RefreshCw aria-hidden="true" />{copy.actions.refresh}
+          {onSaveShortcuts && (
+            <button
+              type="button"
+              className="os-nav__button focus-visible-control"
+              aria-haspopup="dialog"
+              onClick={() => {
+                closeMobileMenu();
+                setQuickOpen({ task: taskFromFocus() });
+              }}
+            >
+              <ListTodo aria-hidden="true" />
+              {quickActionsCopy.title}
+            </button>
+          )}
+          <button
+            type="button"
+            className="os-nav__button focus-visible-control"
+            disabled={refreshing}
+            onClick={() => {
+              closeMobileMenu();
+              onRefresh();
+            }}
+          >
+            <RefreshCw aria-hidden="true" />
+            {copy.actions.refresh}
           </button>
         </div>
         {(
@@ -455,15 +522,22 @@ export function OsShell({
         className="os-workspace"
         onScrollCapture={(event) => {
           const node = event.target;
-          if (node !== event.currentTarget && node !== workspaceRef.current) return;
-          if (node instanceof HTMLElement && getComputedStyle(node).overflowY === "auto") {
+          if (node !== event.currentTarget && node !== workspaceRef.current)
+            return;
+          if (
+            node instanceof HTMLElement &&
+            getComputedStyle(node).overflowY === "auto"
+          ) {
             scrollPositions.current.set(scrollKey, node.scrollTop);
           }
         }}
       >
         <header className="os-topbar">
           <div className="os-topbar__inner">
-            <div ref={setPhoneHeaderHost} className="os-phone-assistant-header-host" />
+            <div
+              ref={setPhoneHeaderHost}
+              className="os-phone-assistant-header-host"
+            />
             <button
               className="os-command-launcher focus-visible-control"
               type="button"
@@ -480,10 +554,15 @@ export function OsShell({
               }
             >
               <Mic aria-hidden="true" />
-              <span className="os-command-launcher__full">{copy.home.commandPlaceholder}</span>
-              <span className="os-command-launcher__compact">{copy.home.compactCommand}</span>
-              {runtimePlatform !== "android" && runtimePlatform !== "ios" &&
-                <kbd>{shortcutLabel(shortcuts.ask, apple)}</kbd>}
+              <span className="os-command-launcher__full">
+                {copy.home.commandPlaceholder}
+              </span>
+              <span className="os-command-launcher__compact">
+                {copy.home.compactCommand}
+              </span>
+              {runtimePlatform !== "android" && runtimePlatform !== "ios" && (
+                <kbd>{shortcutLabel(shortcuts.ask, apple)}</kbd>
+              )}
             </button>
             <time
               className="os-topbar__date"
@@ -499,7 +578,11 @@ export function OsShell({
                   type="button"
                   aria-label={quickActionsCopy.title}
                   aria-haspopup="dialog"
-                  aria-keyshortcuts={shortcuts.quick ? shortcutLabel(shortcuts.quick, apple, true) : undefined}
+                  aria-keyshortcuts={
+                    shortcuts.quick
+                      ? shortcutLabel(shortcuts.quick, apple, true)
+                      : undefined
+                  }
                   onClick={(event) => {
                     const task = taskFromFocus();
                     event.currentTarget.focus({ preventScroll: true });
@@ -548,7 +631,9 @@ export function OsShell({
             data-route-direction={routeDirection}
             key={destination}
           >
-            <MobileAssistantHeaderHost.Provider value={phoneHeaderHost}>{children}</MobileAssistantHeaderHost.Provider>
+            <MobileAssistantHeaderHost.Provider value={phoneHeaderHost}>
+              {children}
+            </MobileAssistantHeaderHost.Provider>
           </div>
         </main>
       </section>
@@ -601,8 +686,12 @@ export function OsShell({
       )}
       {quickOpen && onSaveShortcuts && (
         <QuickActions
-          taskTitle={quickOpen.task?.querySelector("strong")?.textContent?.trim()}
-          commands={quickMenuCommands.filter((command) => quickCommandAvailable(command, quickOpen.task))}
+          taskTitle={quickOpen.task
+            ?.querySelector("strong")
+            ?.textContent?.trim()}
+          commands={quickMenuCommands.filter((command) =>
+            quickCommandAvailable(command, quickOpen.task),
+          )}
           shortcuts={shortcuts}
           onSaveShortcuts={onSaveShortcuts}
           onCommand={activateQuickMenuCommand}

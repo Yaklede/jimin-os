@@ -23,7 +23,8 @@ export interface StoredDeviceSession {
 
 // A preview can run inside the native app or on the same origin as a real session.
 // Its example device lives only for this page; it never uses the platform store.
-let previewDevice: { session?: StoredDeviceSession; installationId: string } | undefined;
+let previewDevice:
+  { session?: StoredDeviceSession; installationId: string } | undefined;
 
 export function startDesignPreviewSession(tokens: SessionTokens): void {
   previewDevice = { session: { tokens }, installationId: createUuidV7() };
