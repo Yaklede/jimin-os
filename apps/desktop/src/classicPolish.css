@@ -339,6 +339,41 @@ body {
   .settings-page { max-width: 960px; margin-inline: 0; }
 }
 
+/* Desk: the AI switch keeps its corner but stops taking a row of its own. It sits beside the briefing,
+   so the first card's approve button fits above the composer on a 1280×800 screen. The side canvas starts
+   below the switch; where the column reaches the corner, only the briefing text makes room for it. */
+@media (min-width: 1001px) {
+  .home-page.home-page--focused:not([data-mobile-assistant]) > .home-greeting {
+    position: relative;
+    z-index: 3;
+    height: 0;
+    min-height: 0;
+    margin-block-end: -12px;
+    pointer-events: none;
+  }
+  .home-page.home-page--focused:not([data-mobile-assistant]) > .home-greeting .home-appearance-switch { pointer-events: auto; }
+  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk__canvas {
+    margin-block-start: 56px;
+    max-height: calc(var(--mobile-viewport-height, 100dvh) - 168px);
+  }
+}
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk[data-canvas="closed"] .assistant-feed__brief { padding-inline-end: 132px; }
+}
+/* Phone AI home: the attention pills and the hide button share one row that scrolls sideways, like the cards below,
+   so the first card's buttons are visible above the composer. */
+.home-page[data-mobile-assistant] .home-attention[data-compact]:not([data-hidden]) {
+  flex-wrap: nowrap;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 16px;
+}
+.home-page[data-mobile-assistant] .home-attention[data-compact]::-webkit-scrollbar { display: none; }
+.home-page[data-mobile-assistant] .home-attention[data-compact] ul { flex-wrap: nowrap; }
+.home-page[data-mobile-assistant] .home-attention[data-compact] :is(.home-attention__row, .home-attention__hide) { flex: none; white-space: nowrap; }
+
 /* An older focused layout pinned the header to a narrow first column; the page bar needs the full row. */
 @media (min-width: 1001px) {
   .home-page.home-page--focused:not([data-mobile-assistant]):has([data-decision-inbox]) > .home-greeting {

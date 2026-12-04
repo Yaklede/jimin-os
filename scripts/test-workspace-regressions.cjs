@@ -1282,6 +1282,22 @@ for (const [width, height] of [[1280, 800], [390, 844]]) {
   }, { review: "receipt" }, { viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
 }
 
+// The AI home's first card can be approved without scrolling: nothing above the composer covers its button.
+for (const [width, height] of [[1280, 800], [1100, 800], [390, 844]]) {
+  test(`assistant-first-card-approve-is-on-screen-${width}`, async (page) => {
+    await page.locator('[data-home-appearance="assistant"]').waitFor();
+    const approve = page.locator(".assistant-card").first().locator(".primary-button").first();
+    await approve.waitFor();
+    await page.waitForTimeout(600);
+    const clear = await approve.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height - 4);
+      return box.top >= 0 && box.bottom <= innerHeight && Boolean(hit && button.contains(hit));
+    });
+    assert(clear, "the first card's approve button is visible and not covered");
+  }, { "home-choice": "none" }, { viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+}
+
 // An approval waits on screen before anything is written: it can be taken back, or sent right away.
 test("approval-waits-and-can-be-undone", async (page) => {
   const card = page.locator(".assistant-card").first();

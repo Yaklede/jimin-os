@@ -42,19 +42,6 @@ export const assistantBriefCopy = {
     if (!parts.length) parts.push({ text: "지금 처리할 일은 없어요. 새 요청이 오면 먼저 알려드릴게요." });
     return parts;
   },
-  /** Appended to the briefing so what must not slip is said, not only shown. */
-  attention(failures: number, overdue: number, connections: number): { text: string; strong?: boolean }[] {
-    const items: string[] = [];
-    if (failures) items.push(`반영 실패 ${failures}건`);
-    if (overdue) items.push(`기한 지난 할 일 ${overdue}개`);
-    if (connections) items.push(`끊긴 연결 ${connections}곳`);
-    if (!items.length) return [];
-    return [
-      { text: " " },
-      ...items.flatMap((label, i) => [{ text: label, strong: true }, ...(i < items.length - 1 ? [{ text: ", " }] : [])]),
-      { text: "은 바로 아래에 따로 모아뒀어요." },
-    ];
-  },
   section: "지금 처리할 것",
   kind: {
     urgent: "급한 버그",

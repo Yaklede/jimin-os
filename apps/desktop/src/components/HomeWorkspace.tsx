@@ -975,7 +975,6 @@ export function HomeWorkspace({
       </div>
   );
 
-  const attentionCounts = { failures: deliveryFailureCount, overdue: overdueTasks.length, connections: connectionIssues.length };
   const attentionProps = { deliveryFailures: deliveryFailureCount, overdueTasks, connectionIssues,
     onOpenDelivery: onOpenDeliveryHistory, onOpenSettings,
     onOpenOverdue: () => {
@@ -1181,7 +1180,7 @@ export function HomeWorkspace({
             onOpen={item => openPhoneItem(item.id, "mobile-assistant-new")}
             onOpenAll={() => { openPhoneWork("new"); setPhoneListOpen(true); }}
             onOpenCompletion={() => openPhoneWork("completion")}
-            attention={feedAttention} attentionCounts={attentionCounts} />
+            attention={feedAttention} />
         </div>}
         <section id="mobile-assistant-report" aria-label={mobileText.reportLabel} hidden={mobileStart}>
           <div className="mobile-report-body" ref={reportBody}>
@@ -1240,7 +1239,7 @@ export function HomeWorkspace({
               onOpen={openDeskItem}
               onOpenAll={() => openDeskTab("new")}
               onOpenCompletion={() => openDeskTab("completion")}
-              attention={feedAttention} attentionCounts={attentionCounts} />
+              attention={feedAttention} />
             <div className="assistant-desk__composer">
               <div className="assistant-desk__chips" role="group" aria-label={briefText.chipsLabel}>
                 <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "today"} onClick={() => {

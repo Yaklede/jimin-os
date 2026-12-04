@@ -341,7 +341,9 @@
 .assistant-feed[data-mode="phone"] .assistant-card { padding: 16px; }
 .assistant-feed[data-mode="phone"] .assistant-card__fields > div { padding: 8px 10px; }
 .assistant-feed[data-mode="phone"] .assistant-card__fields dd { font-size: 13px; }
-/* "내일 오후 3:00" must read whole on a narrow phone: wrap between words rather than cut it off. */
+/* "내일 오후 3:00" must read whole on a narrow phone. Columns size to their values, so a short name lends
+   width to the deadline and it stays on one line; a longer one still wraps between words rather than being cut. */
+.assistant-feed[data-mode="phone"] .assistant-card__fields { grid-template-columns: repeat(3, minmax(0, auto)); }
 .assistant-feed[data-mode="phone"] .assistant-card__fields dd { white-space: normal; word-break: keep-all; }
 .assistant-feed[data-mode="phone"] .assistant-card__actions > :is(.primary-button, .secondary-button) { flex: 1; min-height: 44px; }
 .assistant-feed[data-mode="phone"] .assistant-card__actions .text-button { flex-basis: 100%; justify-content: flex-start; order: 2; min-height: 36px; }

@@ -32,7 +32,6 @@ export type AssistantBriefFeedProps = {
   attention?: ReactNode;
   /** The request whose approval is waiting a few seconds and can still be taken back. */
   heldItemId?: string;
-  attentionCounts?: { failures: number; overdue: number; connections: number };
 };
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -45,16 +44,15 @@ const reducedMotion = () => window.matchMedia(motionQuery).matches;
 
 export function AssistantBriefFeed({
   mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
-  attention, attentionCounts, heldItemId,
+  attention, heldItemId,
 }: AssistantBriefFeedProps) {
   const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const ready = Boolean(brief) && !loading;
   const completion = Number.parseInt(completionCount ?? "", 10) || 0;
-  const segments = brief ? [
-    ...c.summary(brief.counts, brief.newCount, completion),
-    ...(attentionCounts ? c.attention(attentionCounts.failures, attentionCounts.overdue, attentionCounts.connections) : []),
-  ] : [];
+  // Failures, overdue tasks and broken connections are not repeated here: the pills right under
+  // the briefing already say them, each with its reason in the accessible name.
+  const segments = brief ? c.summary(brief.counts, brief.newCount, completion) : [];
   // The briefing arrives whole, with a short fade: no simulated typing, and a screen
   // reader hears it once instead of in pieces.
   const cardsVisible = ready;
