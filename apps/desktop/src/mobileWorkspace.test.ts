@@ -80,7 +80,7 @@ describe("native phone layout", () => {
     expect(greeting).toContain("transform: none");
     expect(greeting).toContain("min-height: 0");
     expect(styles).toMatch(
-      /\.home-greeting :is\(h1, \.home-appearance-heading > h2\) \{[^}]*line-height: 28px/,
+      /\.os-shell:not\(\[data-platform="desktop"\]\)\s+\.home-greeting\s+:is\(h1,\s*\.home-appearance-heading > h2\)\s*\{[^}]*line-height:\s*28px;/,
     );
     expect(styles).toContain("clip-path: inset(50%)");
   });
