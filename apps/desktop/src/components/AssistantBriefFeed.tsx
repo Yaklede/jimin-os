@@ -41,13 +41,22 @@ function watchMotion(listener: () => void) {
   return () => media.removeEventListener("change", listener);
 }
 const reducedMotion = () => window.matchMedia(motionQuery).matches;
+/** How long "배정 완료" stays after the last approval. */
+export const RECEIPT_VISIBLE_MS = 6000;
 
 export function AssistantBriefFeed({
   mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
   attention, heldItemId,
 }: AssistantBriefFeedProps) {
   const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
+  // Approvals since the last one settled. They show as one line and go away on their own.
   const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [assignedAny, setAssignedAny] = useState(false);
+  useEffect(() => {
+    if (!receipts.length) return;
+    const timer = window.setTimeout(() => setReceipts([]), RECEIPT_VISIBLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [receipts]);
   const ready = Boolean(brief) && !loading;
   const completion = Number.parseInt(completionCount ?? "", 10) || 0;
   // Failures, overdue tasks and broken connections are not repeated here: the pills right under
@@ -59,21 +68,32 @@ export function AssistantBriefFeed({
   const cards = brief?.cards ?? [];
   const feedRef = useRef<HTMLDivElement>(null);
 
-  function moveCard(event: KeyboardEvent<HTMLDivElement>) {
-    if (mode !== "desk" || event.altKey || event.metaKey || event.ctrlKey || editableShortcutTarget(event.target)) return;
-    const key = event.key.toLowerCase();
-    if (key !== "j" && key !== "k") return;
-    const list = [...(feedRef.current?.querySelectorAll<HTMLElement>(".assistant-card") ?? [])];
-    if (!list.length) return;
-    event.preventDefault();
-    const current = list.findIndex(card => card.contains(document.activeElement));
-    const next = list[Math.max(0, Math.min(list.length - 1, current < 0 ? 0 : current + (key === "j" ? 1 : -1)))];
-    next.focus();
-    next.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
-  }
+  // J and K move between cards from anywhere on the home, except while typing, inside the side
+  // canvas or a dialog, or while the briefing is hidden under an open conversation.
+  useEffect(() => {
+    if (mode !== "desk") return;
+    function moveCard(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "j" && key !== "k") return;
+      if (editableShortcutTarget(event.target)) return;
+      if (event.target instanceof Element && event.target.closest(".assistant-desk__canvas, [role=dialog], dialog[open], [aria-modal=true]")) return;
+      const feed = feedRef.current;
+      if (!feed?.getClientRects().length) return;
+      const list = [...feed.querySelectorAll<HTMLElement>(".assistant-card")];
+      if (!list.length) return;
+      event.preventDefault();
+      const current = list.findIndex(card => card.contains(document.activeElement));
+      const next = list[Math.max(0, Math.min(list.length - 1, current < 0 ? 0 : current + (key === "j" ? 1 : -1)))];
+      next.focus();
+      next.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    }
+    document.addEventListener("keydown", moveCard);
+    return () => document.removeEventListener("keydown", moveCard);
+  }, [mode]);
 
   return (
-    <div ref={feedRef} className="assistant-feed" data-mode={mode} aria-label={c.label} role="region" onKeyDown={moveCard}>
+    <div ref={feedRef} className="assistant-feed" data-mode={mode} aria-label={c.label} role="region">
       <section className="assistant-feed__brief" aria-live="polite" aria-busy={!ready}>
         <span className="assistant-feed__portrait" data-thinking={!ready}>
           <RepresentativeImage />
@@ -93,10 +113,15 @@ export function AssistantBriefFeed({
       {ready && attention}
 
       {cardsVisible && <>
-        {receipts.map(receipt => <p key={receipt.id} className="assistant-receipt" role="status">
-          <span className="assistant-receipt__check" aria-hidden="true"><Check /></span>
-          <span><strong>{c.receipt(receipt.title, receipt.assignee)}</strong>{receipt.due && ` · ${receipt.due}`} · {c.receiptDone}</span>
-        </p>)}
+        <div role="status" className="assistant-receipt-region">
+          {receipts.length > 0 && (() => {
+            const latest = receipts[receipts.length - 1];
+            return <p key={latest.id} className="assistant-receipt">
+              <span className="assistant-receipt__check" aria-hidden="true"><Check /></span>
+              <span><strong>{c.receipt(latest.title, latest.assignee)}</strong>{latest.due && ` · ${latest.due}`} · {c.receiptDone}{receipts.length > 1 && ` · ${c.receiptMore(receipts.length - 1)}`}</span>
+            </p>;
+          })()}
+        </div>
         {(cards.length > 0 || completion > 0) && <h2 className="assistant-feed__section">{c.section}</h2>}
         <div className={mode === "phone" ? "assistant-deck" : "assistant-stack"}>
         {cards.map((card, index) => <AssistantActionCard key={card.item.id} card={card} index={index} now={now}
@@ -105,8 +130,14 @@ export function AssistantBriefFeed({
             await onPromote(card.item, input);
             clearSavedInflowDraft(card.item);
             setReceipts(list => [...list, { id: card.item.id, title: input.title, assignee: input.assigneeName, due: dueLabel(input.dueAt, now) }]);
+            setAssignedAny(true);
           }} />)}
-        {completion > 0 && <article className="assistant-card" tabIndex={-1} data-kind="completion" style={{ "--card-index": cards.length } as CSSProperties}>
+        {completion > 0 && <article className="assistant-card" tabIndex={-1} data-kind="completion" style={{ "--card-index": cards.length } as CSSProperties}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            onOpenCompletion();
+          }}>
           <p className="assistant-card__kicker"><span className="assistant-card__dot" aria-hidden="true" />{c.chips.completion}</p>
           <h3 className="assistant-card__title">{c.completionTitle(completionCount ?? String(completion))}</h3>
           <p className="assistant-card__say">{c.completionSay}</p>
@@ -117,7 +148,7 @@ export function AssistantBriefFeed({
           </div>
         </article>}
         </div>
-        {!cards.length && !completion && receipts.length > 0 && <p className="assistant-feed__quiet">{c.allDone}</p>}
+        {!cards.length && !completion && assignedAny && <p className="assistant-feed__quiet">{c.allDone}</p>}
         <p className="assistant-feed__quiet">
           {brief && brief.quietCount > 0 && <span>{c.quiet(brief.quietCount)}</span>}
           <button type="button" className="assistant-feed__link focus-visible-control" onClick={onOpenAll}>
@@ -207,6 +238,12 @@ function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }
 
   return (
     <article className="assistant-card" tabIndex={-1} data-kind={kind} data-open={open || undefined} data-working={working || undefined}
+      onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
+        // Enter on the card itself does what its main button does: approve a ready plan, or open it to decide.
+        if (event.target !== event.currentTarget || event.key !== "Enter" || event.nativeEvent.isComposing || working) return;
+        event.preventDefault();
+        if (input) void approve(); else onOpen();
+      }}
       aria-labelledby={`assistant-card-${item.id}`} style={{ "--card-index": index } as CSSProperties}>
       <p className="assistant-card__kicker">
         <span className="assistant-card__dot" aria-hidden="true" />

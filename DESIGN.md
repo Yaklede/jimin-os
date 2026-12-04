@@ -519,6 +519,13 @@ title; only the 요청함 chip shows the queue and its own tabs. Inside the canv
 the queue and the request detail are flat: no second border, fill or shadow.
 Returning to 요청함 from another view keeps the open request and its edits.
 
+Briefing keys work without clicking into the feed first: J/K move between cards
+from anywhere on the desktop AI home, except while typing, inside the side canvas
+or a dialog, or while a conversation covers the briefing. Enter on a focused card
+does its main button's job: approve a ready plan, otherwise open it in the canvas.
+"배정 완료" is one line in a persistent live region: the latest approval, plus
+"외 N건" when several land together; it clears 6s after the last approval.
+
 Task registration, planning edits and scheduled work share fixed header and
 footer regions with a single scrolling body. Phone dialogs fill the usable
 viewport above the keyboard. Preserve focus return, distinct draft and activate

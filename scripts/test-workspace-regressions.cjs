@@ -500,6 +500,37 @@ test("brief-card-opens-only-its-request", async (page) => {
   assert((await canvas.getByRole("tab").count()) > 0, "the request list keeps its own tabs");
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1440, height: 900 } });
 
+// J/K move between briefing cards without clicking into the feed first; Enter on a card does its main
+// job (approve a ready plan, open one that needs a decision); "배정 완료" shows once and goes away.
+test("brief-keys-and-receipt-settle", async (page) => {
+  const cards = page.locator(".assistant-card");
+  const focusedTitle = () => page.evaluate(() => document.activeElement?.closest(".assistant-card")?.querySelector(".assistant-card__title")?.textContent ?? null);
+  await cards.first().waitFor();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("j");
+  assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가", "J works before anything is clicked");
+  await page.keyboard.press("j");
+  assert.equal(await focusedTitle(), "로그인 안내 문구 개선");
+  const input = page.locator("#home-assistant-command");
+  await input.focus(); await page.keyboard.press("j");
+  assert.equal(await input.inputValue(), "j", "typing J stays in the input");
+  await input.fill("");
+  await cards.nth(1).focus();
+  await page.keyboard.press("Enter");
+  const canvas = page.locator(".assistant-desk__canvas");
+  await canvas.getByRole("heading", { name: "원문과 근거", exact: true }).waitFor();
+  await page.keyboard.press("j");
+  assert.notEqual(await focusedTitle(), "긴급: 결제 결과 조회 불가", "J inside the canvas does not jump to the cards");
+  await canvas.getByRole("button", { name: "업무 패널 닫기" }).click();
+  await page.keyboard.press("k");
+  assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가");
+  await page.keyboard.press("Enter");
+  const receipt = page.locator(".assistant-receipt");
+  await receipt.getByText(/배정 완료/).waitFor({ timeout: 7_000 });
+  assert.equal(await receipt.count(), 1);
+  await receipt.waitFor({ state: "detached", timeout: 9_000 });
+}, { review: "receipt", "preview-home": "assistant", "approval-hold": "0" }, { viewport: { width: 1440, height: 900 } });
+
 test("home-brief-drafts-a-question-without-sending-or-overwriting", async (page) => {
   const brief = page.locator(".home-work-brief");
   const entry = page.locator("#home-assistant-command");

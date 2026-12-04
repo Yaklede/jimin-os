@@ -188,6 +188,8 @@
 .assistant-card__actions .primary-button svg { width: 16px; height: 16px; }
 .assistant-card__error { font-size: 13px; color: var(--danger); }
 
+/* The live region stays mounted so the next approval is announced; it adds no box of its own. */
+.assistant-receipt-region { display: contents; }
 .assistant-receipt {
   position: relative;
   display: flex;

@@ -79,6 +79,7 @@ export const assistantBriefCopy = {
   failed: "배정하지 못했어요. 원문에서 다시 확인해 주세요.",
   receipt: (title: string, name?: string) => name ? `${title} → ${name}` : title,
   receiptDone: "배정 완료",
+  receiptMore: (count: number) => `외 ${count}건`,
   completionTitle: (count: string) => `완료 보고 ${count}건이 기다리고 있어요`,
   completionSay: "담당자가 결과를 남겼어요. 확인하면 CS·Redmine에 완료 처리할게요.",
   completionOpen: "보고 확인하기",
@@ -86,7 +87,7 @@ export const assistantBriefCopy = {
   allDone: "지금 처리할 건 모두 끝났어요.",
   openAll: "전체 요청 보기",
   sender: (name: string | null, time?: string) => [name, time].filter(Boolean).join(" · "),
-  keys: { move: "카드 이동", approve: "승인", open: "상세", input: "입력" },
+  keys: { move: "카드 이동", approve: "승인·열기", open: "상세", input: "입력" },
   chips: { today: (n: number) => `오늘 할 일 ${n}`, schedule: "일정", scheduled: "예약 업무", completion: "완료 보고" },
   canvasClose: "업무 패널 닫기",
   canvasTitles: {
