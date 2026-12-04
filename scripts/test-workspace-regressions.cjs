@@ -500,40 +500,34 @@ test("brief-card-opens-only-its-request", async (page) => {
   assert((await canvas.getByRole("tab").count()) > 0, "the request list keeps its own tabs");
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1440, height: 900 } });
 
-// J/K move between briefing cards without clicking into the feed first; Enter on a card does its main
-// job (approve a ready plan, open one that needs a decision); "배정 완료" shows once and goes away.
-test("brief-keys-and-receipt-settle", async (page) => {
+// With a briefing card focused, ↑/↓ move between cards (elsewhere the arrows scroll); Enter on a card
+// does its main job. After the undo window an approval is reported as one line where its card was,
+// never as a floating box on the AI home; the line goes away once delivery settles.
+test("brief-arrows-and-result-line", async (page) => {
   const cards = page.locator(".assistant-card");
   const focusedTitle = () => page.evaluate(() => document.activeElement?.closest(".assistant-card")?.querySelector(".assistant-card__title")?.textContent ?? null);
   await cards.first().waitFor();
+  assert.equal(await page.locator(".assistant-desk__keys").count(), 0, "no keyboard hint row");
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("j");
-  assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가", "J works before anything is clicked");
-  await page.keyboard.press("j");
+  assert.equal(await focusedTitle(), null, "J is no longer a shortcut");
+  await cards.first().focus();
+  await page.keyboard.press("ArrowDown");
   assert.equal(await focusedTitle(), "로그인 안내 문구 개선");
-  // With Korean input on, the same keys arrive as "ㅏ"/"ㅓ"; only the physical key is stable.
-  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ㅏ", code: "KeyK", bubbles: true, cancelable: true })));
-  assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가", "K works with Korean input");
-  await page.keyboard.press("j");
-  const input = page.locator("#home-assistant-command");
-  await input.focus(); await page.keyboard.press("j");
-  assert.equal(await input.inputValue(), "j", "typing J stays in the input");
-  await input.fill("");
-  await cards.nth(1).focus();
   await page.keyboard.press("Enter");
   const canvas = page.locator(".assistant-desk__canvas");
   await canvas.getByRole("heading", { name: "원문과 근거", exact: true }).waitFor();
-  await page.keyboard.press("j");
-  assert.notEqual(await focusedTitle(), "긴급: 결제 결과 조회 불가", "J inside the canvas does not jump to the cards");
   await canvas.getByRole("button", { name: "업무 패널 닫기" }).click();
-  await page.keyboard.press("k");
+  await page.keyboard.press("ArrowUp");
   assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가");
   await page.keyboard.press("Enter");
-  const receipt = page.locator(".assistant-receipt");
-  await receipt.getByText(/배정 완료/).waitFor({ timeout: 7_000 });
-  assert.equal(await receipt.count(), 1);
-  await receipt.waitFor({ state: "detached", timeout: 9_000 });
-}, { review: "receipt", "preview-home": "assistant", "approval-hold": "0" }, { viewport: { width: 1440, height: 900 } });
+  const line = page.locator(".assistant-stack .assignment-line");
+  await line.getByText("긴급: 결제 결과 조회 불가 → 김경주", { exact: true }).waitFor();
+  assert.equal(await page.locator(".workspace-feedback-stack .assignment-receipt").count(), 0, "no floating box");
+  const stack = await page.locator(".assistant-stack > *").evaluateAll(els => els.map(el => el.className));
+  assert.match(stack[0], /assistant-result-line/, "the line takes the approved card's place");
+  await line.waitFor({ state: "detached", timeout: 20_000 });
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1440, height: 900 } });
 
 test("home-brief-drafts-a-question-without-sending-or-overwriting", async (page) => {
   const brief = page.locator(".home-work-brief");

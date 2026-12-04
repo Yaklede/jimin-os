@@ -188,35 +188,34 @@
 .assistant-card__actions .primary-button svg { width: 16px; height: 16px; }
 .assistant-card__error { font-size: 13px; color: var(--danger); }
 
-/* The live region stays mounted so the next approval is announced; it adds no box of its own. */
-.assistant-receipt-region { display: contents; }
-.assistant-receipt {
+/* An approval's result, in the card's place: who got it, where it stands, a fix if needed. */
+.assignment-line {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   margin: 0;
-  padding: 11px 14px;
+  padding: 8px 8px 8px 14px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
   border-radius: 14px;
   background: color-mix(in srgb, var(--success) 10%, var(--surface));
   font-size: 13px;
   line-height: 20px;
   color: var(--text);
 }
-.assistant-receipt strong { color: var(--text-strong); }
-.assistant-receipt__check {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--success);
-  color: var(--canvas);
-}
-.assistant-receipt__check svg { width: 14px; height: 14px; }
+.assignment-line[data-state="attention"] { background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
+.assignment-line[data-leaving="true"] { animation: assignment-feedback-exit 160ms ease-in both; }
+.assignment-line strong { color: var(--text-strong); }
+.assignment-line__mark { display: grid; flex: none; place-items: center; width: 22px; height: 22px; color: var(--success); }
+.assignment-line[data-state="attention"] .assignment-line__mark { color: var(--warning); }
+.assignment-line[data-state="submitting"] .assignment-line__mark,
+.assignment-line[data-state="reflecting"] .assignment-line__mark { color: var(--accent-text); }
+.assignment-line__mark svg { width: 16px; height: 16px; }
+.assignment-line__text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.assignment-line__actions { display: flex; flex: none; align-items: center; gap: 2px; margin-inline-start: auto; }
+.assignment-line__actions .text-button { min-height: 32px; padding-inline: 8px; font-size: 13px; }
+.assignment-line__actions .icon-button { width: 32px; height: 32px; }
 
 .assistant-feed__quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 2px; font-size: 13px; color: var(--muted); }
 .assistant-feed__link {
@@ -239,8 +238,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .assistant-feed__text { animation: assistant-brief-in 280ms ease-out both; }
   .assistant-card { animation: assistant-card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--card-index, 0) * 90ms); }
-  .assistant-receipt { animation: assistant-card-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .assistant-receipt::after {
+  .assignment-line { animation: assistant-card-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .assignment-line::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -305,16 +304,6 @@
 .assistant-desk__composer { position: sticky; bottom: 0; z-index: 2; padding: 28px 0 4px; background: linear-gradient(to top, var(--canvas) calc(100% - 28px), transparent); }
 /* Cover the page's bottom padding too, so cards never peek out under the stuck composer. */
 .assistant-desk__composer::after { content: ""; position: absolute; inset: 100% 0 auto; height: 48px; background: var(--canvas); pointer-events: none; }
-.assistant-desk__keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 0; font-size: 11px; color: var(--faint, var(--muted)); }
-.assistant-desk__keys kbd {
-  padding: 0 5px;
-  border-radius: 5px;
-  background: var(--surface-subtle);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 17px;
-}
 .assistant-desk__canvas {
   position: sticky;
   top: 0;

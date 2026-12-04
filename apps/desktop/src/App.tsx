@@ -5960,9 +5960,11 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
   );
 
   const receipt = visibleAssignment;
-  const assignmentResult = receipt ? (
+  // The AI home shows the result as one line in its briefing; everywhere else it is the floating box.
+  const renderAssignmentResult = (line: boolean) => receipt ? (
     <AssignmentReceipt
-      key={receipt.key}
+      key={`${receipt.key}-${line ? "line" : "box"}`}
+      line={line}
       receipt={receipt}
       waitForReflection={receipt.origin === "home"}
       showExecution={receipt.origin === "home" && homeAppearance === "assistant"}
@@ -6013,6 +6015,7 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
       }}
     />
   ) : undefined;
+  const assignmentResult = renderAssignmentResult(false);
   const homeAssignmentFeedback = receipt?.origin === "home" && assignmentResult &&
     (!receipt.feedbackHidden || receipt.readError ||
       receipt.data?.reaction === "failed" || receipt.data?.reply === "failed" ||
@@ -6023,6 +6026,7 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
         holding: receipt.phase === "holding",
         working: receipt.phase === "submitting" || Boolean(receipt.data?.deliveries.some(({ status }) => ["queued", "sending", "retry_wait"].includes(status)) || receipt.data?.reaction === "pending" || receipt.data?.reply === "pending"),
         result: assignmentResult,
+        line: homeAppearance === "assistant" ? renderAssignmentResult(true) : undefined,
       }
     : undefined;
 

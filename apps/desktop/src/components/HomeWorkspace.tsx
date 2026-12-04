@@ -687,6 +687,9 @@ export function HomeWorkspace({
   );
   // Opened from a briefing card, the canvas shows that one request: no queue tabs, no way back to a list.
   const deskRequestOnly = focused && !mobile && deskCanvas && workView === "requests" && Boolean(briefReviewRequest);
+  // After the undo window, the AI home reports an approval as one line in its briefing, unless the
+  // request list is open in the canvas, which shows the result itself.
+  const briefingLine = focused && !mobile && assignmentFeedback?.line && !(deskCanvas && workView === "requests") ? assignmentFeedback : undefined;
   const destinations = (
       <div key="destinations" className="home-focus-bar" role="group" aria-label={mobileAssistant ? mobileText.shortcuts : modeText.views}>
         <div className="home-focus-bar__views">
@@ -750,6 +753,7 @@ export function HomeWorkspace({
             planFirst={focused}
             singlePane={focused && !mobile}
             requestOnly={deskRequestOnly}
+            lineInBriefing={Boolean(briefingLine)}
             onReviewingChange={setReviewing}
             hasRequestSnapshot={Boolean(snapshot) && !error}
             briefReviewRequest={briefReviewRequest}
@@ -1229,6 +1233,7 @@ export function HomeWorkspace({
               completionCount={completionReviewCountLabel}
               openItemId={deskCanvas && workView === "requests" ? briefReviewRequest?.itemId : undefined}
               onPromote={onPromoteInflow} heldItemId={assignmentFeedback?.holding ? assignmentFeedback.item.id : undefined}
+              resultLine={briefingLine && !briefingLine.holding ? { itemId: briefingLine.item.id, node: briefingLine.line } : undefined}
               onOpen={openDeskItem}
               onOpenAll={() => openDeskTab("new")}
               onOpenCompletion={() => openDeskTab("completion")}
@@ -1248,11 +1253,6 @@ export function HomeWorkspace({
                   <MessageSquare aria-hidden="true" />{modeText.requests}</button>
               </div>
               {composer}
-              <p className="assistant-desk__keys" aria-hidden="true">
-                <span><kbd>J</kbd> <kbd>K</kbd> {briefText.keys.move}</span>
-                <span><kbd>Enter</kbd> {briefText.keys.approve}</span>
-                <span><kbd>⌘K</kbd> {briefText.keys.input}</span>
-              </p>
             </div>
             </div>
           </div>}

@@ -19,6 +19,7 @@ import { assignmentReceiptCopy as text } from "../copy/assignmentReceipt";
 import type { SubmittedAssignment } from "../useAssignmentReceipt";
 import { registerMobileBackHandler } from "../mobileBack";
 import { useWorkFeedbackExpiry, WorkFeedbackHeading } from "./WorkFeedback";
+import { Spinner } from "./Spinner";
 import "./assignmentReceipt.css";
 
 export type AssignmentReceiptActions = {
@@ -57,6 +58,8 @@ type AssignmentReceiptProps = {
   showExecution?: boolean;
   expandedDetails?: boolean;
   onExpandedDetailsChange?(expanded: boolean): void;
+  /** One line in the AI home briefing instead of a floating box: who got it, where it stands, and a fix if one is needed. */
+  line?: boolean;
 };
 
 export function AssignmentReceipt(props: AssignmentReceiptProps) {
@@ -108,9 +111,11 @@ function SubmittedAssignmentReceipt({
   showExecution = false,
   expandedDetails,
   onExpandedDetailsChange,
+  line = false,
 }: {
   receipt: SubmittedAssignment;
   actions: AssignmentReceiptActions;
+  line?: boolean;
   waitForReflection?: boolean;
   showExecution?: boolean;
   expandedDetails?: boolean;
@@ -272,6 +277,41 @@ function SubmittedAssignmentReceipt({
   }
 
   if (resurfaced && !needsAttention && !interacting) return null;
+  if (line) {
+    const l = text.line;
+    const failedSource = Boolean(data && [data.reaction, data.reply].includes("failed"));
+    const failedOther = (data?.deliveries ?? []).filter(({ kind, status }) => kind !== "webhook" && status === "failed");
+    const chat = l.chat[chatStep as keyof typeof l.chat];
+    const parts = submitting ? [l.submitting] : !taskId ? [l.unconfirmed] : [
+      l.registered, chat, failedSource || failedOther.length ? l.otherFailed(Number(failedSource) + failedOther.length) : "",
+    ].filter(Boolean);
+    const retryTargets: ("source" | AssignmentDelivery)[] = [...(failedSource ? ["source" as const] : []), ...failedChats, ...failedOther];
+    const busyNow = submitting || waiting > 0 || chatStep === "checking";
+    const Mark = needsAttention || chatStep === "unknown" ? CircleAlert : busyNow ? Spinner : Check;
+    return (
+      <section className="assignment-line" aria-label={text.heading} data-state={mode} data-leaving={leaving} ref={section}
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+        onPointerMove={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
+        onPointerLeave={() => setHovered(false)}>
+        <span className="assignment-line__mark" aria-hidden="true"><Mark /></span>
+        <span className="assignment-line__text" aria-live="polite">
+          <strong>{l.who(receipt.data?.taskTitle ?? receipt.title, receipt.assigneeName)}</strong>
+          {parts.map(part => <span key={part}> · {part}</span>)}
+          {error && <span role="alert"> · {error}</span>}
+        </span>
+        <span className="assignment-line__actions">
+          {retryTargets.length > 0 && <button type="button" className="text-button focus-visible-control" disabled={Boolean(running)}
+            onClick={() => void run("retry", async () => { for (const target of retryTargets) await actions.retry(target); }, text.retryProblem)}>{l.retry}</button>}
+          {(!taskId && !submitting || chatStep === "unknown" || receipt.readError) && <button type="button" className="text-button focus-visible-control" onClick={actions.refresh}>{l.check}</button>}
+          {taskId && <button type="button" className="text-button focus-visible-control" disabled={Boolean(running)}
+            onClick={() => void run("open", () => actions.openTask(taskId), text.openTaskProblem)}>{l.openTask}</button>}
+          {!submitting && <button type="button" className="icon-button focus-visible-control" aria-label={text.close}
+            onClick={() => actions.close(Boolean(section.current?.contains(document.activeElement)))}><X aria-hidden="true" /></button>}
+        </span>
+      </section>
+    );
+  }
   return (
     <section
       ref={section}

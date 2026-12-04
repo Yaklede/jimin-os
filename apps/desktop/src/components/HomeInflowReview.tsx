@@ -110,6 +110,8 @@ export type HomeAssignmentFeedback = {
   holding?: boolean;
   working: boolean;
   result: ReactNode;
+  /** The same result as one line, for the AI home briefing. */
+  line?: ReactNode;
 };
 
 export type HomeBriefReviewRequest = { itemId: string; question?: boolean };
@@ -130,6 +132,8 @@ type HomeInflowReviewProps = {
   singlePane?: boolean;
   /** Show only the request named by briefReviewRequest: no queue tabs and no way back to a list. */
   requestOnly?: boolean;
+  /** The AI home briefing shows the assignment result as a line, so no floating box here. */
+  lineInBriefing?: boolean;
   onReviewingChange?(reviewing: boolean): void;
   hasRequestSnapshot?: boolean;
   assignmentFeedback?: HomeAssignmentFeedback;
@@ -358,7 +362,7 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
   return (
     <>
       {receipt}
-      {activeTab !== "new" && props.assignmentFeedback && (
+      {activeTab !== "new" && props.assignmentFeedback && !(props.lineInBriefing && !props.assignmentFeedback.holding) && (
         <DetachedAssignment feedback={props.assignmentFeedback} />
       )}
       {props.planFirst && props.hasRequestSnapshot === false && <p role="status">{homeAppearanceCopy.noSnapshot} {homeAppearanceCopy.reloadHint}</p>}
@@ -486,6 +490,7 @@ function HomeInflowGroup({
   assignmentFeedback,
   briefReviewRequest,
   requestOnly,
+  lineInBriefing,
   saving,
   onPromote,
   onDismiss,
@@ -854,7 +859,7 @@ function HomeInflowGroup({
         }
       }}
     >
-      {assignmentFeedback && !inlineAssignment && (
+      {assignmentFeedback && !inlineAssignment && !(lineInBriefing && !assignmentFeedback.holding) && (
         <DetachedAssignment feedback={assignmentFeedback} />
       )}
       <header className="home-inflow__heading">

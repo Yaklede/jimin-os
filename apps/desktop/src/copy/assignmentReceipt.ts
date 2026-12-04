@@ -1,5 +1,21 @@
 export const assignmentReceiptCopy = {
   heading: "배정 결과",
+  /** One line in the AI home briefing, where the approved card was. */
+  line: {
+    who: (title: string, assignee?: string) => (assignee ? `${title} → ${assignee}` : title),
+    submitting: "등록하고 있어요",
+    registered: "등록 완료",
+    unconfirmed: "등록됐는지 확인하지 못했어요",
+    chat: {
+      waiting: "", checking: "Chat 알림을 확인하고 있어요", unknown: "Chat 알림 결과를 확인하지 못했어요",
+      skipped: "", failed: "Chat 알림을 보내지 못했어요", done: "Chat 알림 보냄",
+      sending: "Chat 알림을 보내고 있어요", queued: "Chat 알림을 보내고 있어요", retrying: "Chat 알림을 다시 보내려고 기다리고 있어요",
+    },
+    otherFailed: (count: number) => `${count}건을 반영하지 못했어요`,
+    retry: "다시 보내기",
+    check: "다시 확인",
+    openTask: "일감 보기",
+  },
   /** While an approval waits a few seconds before anything is written. */
   holding: (assignee?: string) => (assignee ? `${assignee}에게 배정할게요` : "일감으로 등록할게요"),
   holdingDetail: (seconds: number) => `${seconds}초 뒤에 반영해요. 그 전에 되돌릴 수 있어요.`,
