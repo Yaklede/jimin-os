@@ -511,6 +511,14 @@ request can lead with the editable assignment; its supporting sources remain
 available on demand. Both layouts use the same live items, drafts, approval
 and delivery results. Changing presentation must never send or approve work.
 
+The desktop side canvas is one panel, not a dashboard. Its head is a title for
+what is open ("원문과 근거", "요청함", "오늘 할 일", "일정", …), 예약 업무, 더 보기 and
+close; the chips under the briefing are the only view switch. A briefing card
+opens just that request (no queue tabs, no "요청 목록으로"), with focus on its
+title; only the 요청함 chip shows the queue and its own tabs. Inside the canvas
+the queue and the request detail are flat: no second border, fill or shadow.
+Returning to 요청함 from another view keeps the open request and its edits.
+
 Task registration, planning edits and scheduled work share fixed header and
 footer regions with a single scrolling body. Phone dialogs fill the usable
 viewport above the keyboard. Preserve focus return, distinct draft and activate

@@ -667,7 +667,8 @@ export function HomeWorkspace({
             document.getElementById(phoneReturnId.current)?.focus({ preventScroll: true });
             return;
           }
-          focusWorkspaceActionTarget(event.currentTarget.closest(".home-page")?.querySelector<HTMLElement>(".home-focus-bar__control[aria-pressed=true], .home-focus-bar summary[data-selected]"));
+          const page = event.currentTarget.closest(".home-page");
+          focusWorkspaceActionTarget(page?.querySelector<HTMLElement>(".assistant-chip[aria-pressed=true], .home-focus-bar summary[data-selected]") ?? page?.querySelector<HTMLElement>(".assistant-card"));
         }}>
         <HomeChatEntry
           inputRef={briefQuestionInput}
@@ -684,39 +685,15 @@ export function HomeWorkspace({
         />
       </div>
   );
+  // Opened from a briefing card, the canvas shows that one request: no queue tabs, no way back to a list.
+  const deskRequestOnly = focused && !mobile && deskCanvas && workView === "requests" && Boolean(briefReviewRequest);
   const destinations = (
       <div key="destinations" className="home-focus-bar" role="group" aria-label={mobileAssistant ? mobileText.shortcuts : modeText.views}>
         <div className="home-focus-bar__views">
           {mobileAssistant ? <MobileAssistantShortcuts selected={phoneReport} hasScheduled={Boolean(scheduledWork)} counts={{
             new: newPhoneRequests?.length, today: queueTodayCount ?? (snapshot ? todayTasks.length : undefined),
             completion: completionReviewCountLabel,
-          }} onOpen={openPhoneWork} /> : <>
-          <button type="button" className="home-focus-bar__control focus-visible-control"
-            aria-pressed={workView === "requests"} aria-controls="home-focus-requests"
-            onClick={() => setWorkView("requests")}
-          >
-            <MessageSquare aria-hidden="true" /> {modeText.requests}
-          </button>
-          <button type="button" className="home-focus-bar__control focus-visible-control"
-            aria-pressed={workView === "today"} aria-controls="home-focus-today"
-            aria-label={workspaceActionCopy.todayTasks(todayTasks.length)}
-            onClick={() => {
-              setWorkView("today");
-              if (!activatedToday.current) {
-                activatedToday.current = true;
-                setTodayRequest((count) => count + 1);
-              }
-            }}
-          >
-            <ListTodo aria-hidden="true" /> {modeText.today} <span className="home-focus-bar__count">{todayTasks.length}</span>
-          </button>
-          <button type="button" className="home-focus-bar__control focus-visible-control"
-            aria-pressed={workView === "schedule"} aria-controls="home-focus-schedule"
-            onClick={() => setWorkView("schedule")}
-          >
-            <CalendarDays aria-hidden="true" /> {modeText.schedule}
-          </button>
-          </>}
+          }} onOpen={openPhoneWork} /> : null}
           {!mobileAssistant && scheduledWork && <div className="home-inline-scheduled">{scheduledWork()}</div>}
         </div>
         <div className="home-focus-bar__actions">
@@ -772,6 +749,7 @@ export function HomeWorkspace({
             inlineReport={mobileAssistant ? phoneReport === "completion" ? "completion" : "new" : undefined}
             planFirst={focused}
             singlePane={focused && !mobile}
+            requestOnly={deskRequestOnly}
             onReviewingChange={setReviewing}
             hasRequestSnapshot={Boolean(snapshot) && !error}
             briefReviewRequest={briefReviewRequest}
@@ -1263,7 +1241,10 @@ export function HomeWorkspace({
                 <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "schedule"} onClick={() => {
                   setDeskCanvas(true); setWorkView("schedule"); setBriefReviewRequest(undefined);
                 }}><CalendarDays aria-hidden="true" />{briefText.chips.schedule}</button>
-                <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "requests" && !briefReviewRequest} onClick={() => openDeskTab("new")}>
+                <button type="button" className="assistant-chip focus-visible-control" aria-pressed={deskCanvas && workView === "requests" && !briefReviewRequest} onClick={() => {
+                  // Coming back from another view keeps the open request and its unsaved edits.
+                  if (deskCanvas && workView !== "requests") setWorkView("requests"); else openDeskTab("new");
+                }}>
                   <MessageSquare aria-hidden="true" />{modeText.requests}</button>
               </div>
               {composer}
@@ -1283,6 +1264,7 @@ export function HomeWorkspace({
               closeDeskCanvas();
             }}>
             {focused && <div className="assistant-desk__canvas-head">
+              <h2 className="assistant-desk__canvas-title">{deskRequestOnly ? briefText.canvasTitles.request : briefText.canvasTitles[workView]}</h2>
               {destinations}
               <button type="button" className="assistant-desk__close focus-visible-control" aria-label={briefText.canvasClose} title={briefText.canvasClose} onClick={closeDeskCanvas}>
                 <X aria-hidden="true" />

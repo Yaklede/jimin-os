@@ -128,6 +128,8 @@ type HomeInflowReviewProps = {
   planFirst?: boolean;
   /** Show the list or one request at a time, as in a side canvas. */
   singlePane?: boolean;
+  /** Show only the request named by briefReviewRequest: no queue tabs and no way back to a list. */
+  requestOnly?: boolean;
   onReviewingChange?(reviewing: boolean): void;
   hasRequestSnapshot?: boolean;
   assignmentFeedback?: HomeAssignmentFeedback;
@@ -249,7 +251,12 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
     if (!props.inlineReport) focusTarget.current?.querySelector<HTMLElement>(`#home-inflow-tab-${request.tab}`)?.focus({ preventScroll: true });
   }, [props.openTabRequest, props.inlineReport]);
   useLayoutEffect(() => {
-    if (props.briefReviewRequest) setActiveTab("new");
+    const request = props.briefReviewRequest;
+    if (!request) return;
+    const group = (["new", "existing", "uncertain"] as const).find(kind => groups[kind].some(item => item.id === request.itemId));
+    setActiveTab(group ?? "new");
+    // Only a new briefing request moves the tab; a later snapshot keeps the user's choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.briefReviewRequest]);
   useEffect(() => {
     if (!highlightedCompletionId || !hasCompletion) return;
@@ -364,7 +371,7 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
             {props.inlineListDisclosure.open ? mobileText.backToBrief : mobileText.showFullList}<ChevronDown aria-hidden="true" />
           </button>}
         </div>}
-        {!props.inlineReport && <div
+        {!props.inlineReport && !props.requestOnly && <div
           className="home-inflow-tabs"
           role="tablist"
           aria-label={copy.projects.inflowTabsLabel}
@@ -445,7 +452,7 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
                 {...props}
                 deskListRequest={deskListRequest}
                 onReviewingChange={activeTab === kind ? props.onReviewingChange : undefined}
-                briefReviewRequest={kind === "new" && activeTab === "new" ? props.briefReviewRequest : undefined}
+                briefReviewRequest={activeTab === kind && (kind === "new" || props.requestOnly) ? props.briefReviewRequest : undefined}
                 workOverview={kind === "new" ? workOverview : undefined}
                 assignmentFeedback={kind === "new" && activeTab === "new" ? props.assignmentFeedback : undefined}
                 items={groups[kind]}
@@ -478,6 +485,7 @@ function HomeInflowGroup({
   onReviewingChange,
   assignmentFeedback,
   briefReviewRequest,
+  requestOnly,
   saving,
   onPromote,
   onDismiss,
@@ -689,9 +697,9 @@ function HomeInflowGroup({
     if (!briefReviewRequest || consumedBriefReview.current === briefReviewRequest) return;
     consumedBriefReview.current = briefReviewRequest;
     const candidate = allItems.find(({ id }) => id === briefReviewRequest.itemId);
-    if (candidate && projectInflowPromotionReadiness(candidate).canPromote)
+    if (candidate && (requestOnly || projectInflowPromotionReadiness(candidate).canPromote))
       openPreparedItem(candidate);
-  }, [allItems, briefReviewRequest, openPreparedItem]);
+  }, [allItems, briefReviewRequest, openPreparedItem, requestOnly]);
   const displayedItem =
     !selecting && (!mobile || mobileDetailOpen) ? selectedItem : undefined;
   const activeConversation = displayedItem
@@ -787,7 +795,7 @@ function HomeInflowGroup({
         behavior: "instant",
       });
       const focusTarget = decisionInbox ? detail.querySelector<HTMLElement>("[data-decision-heading]") : undefined;
-      (focusTarget ?? mobileBackRef.current)?.focus({ preventScroll: true });
+      (focusTarget ?? mobileBackRef.current ?? detail.querySelector<HTMLElement>("[data-workspace-action-target]"))?.focus({ preventScroll: true });
     } else if (!isSingleDetail && wasOpen) {
       const queue = queueRef.current;
       if (!queue?.getClientRects().length) return;
@@ -1240,7 +1248,7 @@ function HomeInflowGroup({
                 aria-labelledby={detailId}
               >
                 <header>
-                  {mobile && (
+                  {mobile && !requestOnly && (
                     <button
                       ref={mobileBackRef}
                       type="button"

@@ -99,7 +99,7 @@ for (const width of [1280, 390, 320]) {
     await firstTitle.waitFor();
     const nav = page.getByRole("group", {name:width < 560 ? "비서 바로가기" : "홈에서 할 작업"});
     const boundsByAction = await Promise.all([
-      nav.getByRole("button",{name:width < 560 ? /^새 요청/ : "요청함"}), nav.getByRole("button",{name:"예약 업무"}), nav.locator("summary"),
+      ...(width < 560 ? [nav.getByRole("button",{name:/^새 요청/})] : []), nav.getByRole("button",{name:"예약 업무"}), nav.locator("summary"),
     ].map(control => control.boundingBox()));
     assert(boundsByAction.every(rect => rect && Math.abs(rect.y + rect.height/2 - boundsByAction[0].y - boundsByAction[0].height/2) < 4), "work actions share one row");
     if (width < 560) assert(await nav.locator(".home-more-compact").isVisible());
@@ -118,7 +118,8 @@ for (const width of [1280, 390, 320]) {
       await page.keyboard.press(binding);
       assert(await command.evaluate(el => el === document.activeElement));
       await command.press("Escape");
-      assert(await nav.getByRole("button",{name:"요청함"}).evaluate(el => el === document.activeElement));
+      // The chips under the briefing switch the canvas, so Escape returns to the open one.
+      assert(await page.getByRole("group",{name:"바로 열기"}).getByRole("button",{name:"요청함"}).evaluate(el => el === document.activeElement));
       assert(await command.isVisible());
     } else assert(await command.isVisible(),"inline work keeps the original input");
     const originalRow = page.locator(".home-inflow-review__queue-item:visible").first();
@@ -217,7 +218,7 @@ test("desk-question-is-answered-in-place", async page => {
   const input = page.locator("#home-assistant-command");
   await input.fill("오늘 일정 요약해줘"); await input.press("Enter");
   const chat = page.locator(".assistant-desk__chat");
-  await chat.getByText("오늘 일정 요약해줘", { exact: true }).waitFor();
+  await chat.locator(".assistant-message__content").getByText("오늘 일정 요약해줘", { exact: true }).waitFor();
   assert.equal(await page.locator(".workspace-route-fallback").count(), 0, "the home does not blank while the answer loads");
   await chat.locator(".assistant-message[data-role=assistant]").last().getByText("요청을 정리했어요").waitFor({ timeout: 8000 });
   assert.equal(await chat.locator("[data-pending]").count(), 0);
@@ -337,9 +338,10 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
   const assignee = form.getByRole("combobox", { name: "담당자" });
   await assignee.selectOption({ index: 1 });
   await form.getByRole("switch", { name: "기한 없이 등록" }).check();
-  await views.getByRole("button", { name: /오늘 할 일/ }).press("Enter");
+  const chips = page.getByRole("group", { name: "바로 열기" });
+  await chips.getByRole("button", { name: /오늘 할 일/ }).press("Enter");
   assert(await page.locator("#home-focus-today").isVisible());
-  await views.getByRole("button", { name: "요청함" }).press("Enter");
+  await chips.getByRole("button", { name: "요청함" }).press("Enter");
   assert.equal(await title.inputValue(), "모드를 넘나들며 검토한 업무");
   const binding = await mode.getAttribute("aria-keyshortcuts");
   await mode.press(binding);
@@ -474,6 +476,29 @@ test("home-brief-opens-the-exact-request-in-received-date-view", async (page) =>
   assert(await focusedTarget.evaluate((element) => element === document.activeElement));
   assert.equal(await detail.getByRole("region", { name: "배정 결과" }).count(), 0);
 }, { "inflow-states": "1" });
+
+// The AI home's side canvas is one panel, not the old dashboard: a briefing card opens only its own
+// request (no view tabs, no queue tabs, no way back to a list), and a card that still needs a decision
+// opens too. The chips under the briefing are the only view switch.
+test("brief-card-opens-only-its-request", async (page) => {
+  const canvas = page.locator(".assistant-desk__canvas");
+  const cards = page.locator(".assistant-card");
+  await cards.first().getByRole("button", { name: /원문/ }).first().click();
+  await canvas.getByRole("heading", { name: "원문과 근거", exact: true }).waitFor();
+  await canvas.getByRole("form", { name: "AI 배정안" }).waitFor();
+  assert.equal(await canvas.getByRole("tab").count(), 0, "no queue tabs");
+  assert.equal(await canvas.getByRole("button", { name: "요청 목록으로", exact: true }).count(), 0);
+  for (const name of ["요청함", /오늘 할 일/, "일정"]) assert.equal(await canvas.getByRole("button", { name }).count(), 0, `no view tab ${name}`);
+  assert(await canvas.locator("[data-decision-heading]").first().evaluate(el => el === document.activeElement), "focus lands on the request title");
+  const surfaces = await canvas.locator(".inflow-review-queues, .home-inflow-review__detail").evaluateAll(els => els.map(el => getComputedStyle(el).borderTopWidth + getComputedStyle(el).backgroundColor));
+  assert(surfaces.every(v => v === "0pxrgba(0, 0, 0, 0)"), `no box inside the panel: ${surfaces}`);
+  await cards.nth(1).getByRole("button", { name: /원문/ }).first().click();
+  await canvas.locator(".home-inflow-review__detail:visible").getByText("로그인 안내 문구 개선").first().waitFor();
+  assert.equal(await canvas.getByRole("tab").count(), 0);
+  await page.getByRole("group", { name: "바로 열기" }).getByRole("button", { name: "요청함" }).click();
+  await canvas.getByRole("heading", { name: "요청함", exact: true }).waitFor();
+  assert((await canvas.getByRole("tab").count()) > 0, "the request list keeps its own tabs");
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1440, height: 900 } });
 
 test("home-brief-drafts-a-question-without-sending-or-overwriting", async (page) => {
   const brief = page.locator(".home-work-brief");
