@@ -1,12 +1,14 @@
 export type HomeAppearance = "classic" | "assistant";
 
-const key = "jimin-os.home-appearance.v1";
+// v2: the assistant home became the default. v1 was written on every launch, so it cannot tell
+// a deliberate "classic" from an untouched install and is no longer read.
+const key = "jimin-os.home-appearance.v2";
 
 export function readHomeAppearance(): HomeAppearance {
   try {
-    return window.localStorage.getItem(key) === "assistant" ? "assistant" : "classic";
+    return window.localStorage.getItem(key) === "classic" ? "classic" : "assistant";
   } catch {
-    return "classic";
+    return "assistant";
   }
 }
 

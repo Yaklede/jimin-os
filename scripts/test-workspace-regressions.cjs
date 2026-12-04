@@ -333,6 +333,19 @@ test("direct-assistant-preview-keeps-device-preference", async (page) => {
   assert.equal(await mode.getAttribute("aria-checked"), "false");
 }, { "preview-home": "assistant", "inflow-states": "1", "home-urgency": "ordinary" });
 
+test("fresh-install-opens-the-assistant-home", async (page) => {
+  const mode = page.getByRole("switch", { name: "AI 비서 홈" });
+  await page.locator('[data-home-appearance="assistant"]').waitFor();
+  assert.equal(await mode.getAttribute("aria-checked"), "true");
+  await page.reload();
+  await page.locator('[data-home-appearance="assistant"]').waitFor();
+  await mode.click();
+  assert.equal(await mode.getAttribute("aria-checked"), "false");
+  await page.reload();
+  await mode.waitFor();
+  assert.equal(await mode.getAttribute("aria-checked"), "false", "the classic home stays once chosen");
+}, { "home-choice": "none" });
+
 test("assistant-home-shortcut-customization", async (page) => {
   const mode = page.getByRole("switch", { name: "AI 비서 홈" });
   const old = await mode.getAttribute("aria-keyshortcuts");
@@ -1409,8 +1422,10 @@ async function run() {
       if (process.argv[2] && !process.argv[2].split(",").includes(name))
         continue;
       const target = new URL(url);
+      // "home-choice: none" opens like a fresh install; every other test starts from a device that chose the classic home.
+      const { "home-choice": homeChoice, ...pageQuery } = query;
       // Approvals wait 5 seconds before writing; older flows skip the wait, one test below covers it.
-      for (const [key, value] of Object.entries({ "approval-hold": "0", ...query }))
+      for (const [key, value] of Object.entries({ "approval-hold": "0", ...pageQuery }))
         target.searchParams.set(key, value);
       const page = await browser.newPage({
         viewport: { width: 1280, height: 850 },
@@ -1434,6 +1449,9 @@ async function run() {
         // Some fixture tasks are due two hours from "now"; don't turn them into tomorrow's
         // tasks just because the regression runner happens to start after 22:00 in Seoul.
         if (query.review === "followup") await page.clock.setFixedTime(new Date("2026-12-02T14:00:00+09:00"));
+        if (homeChoice !== "none") await page.addInitScript(() => {
+          if (!localStorage.getItem("jimin-os.home-appearance.v2")) localStorage.setItem("jimin-os.home-appearance.v2", "classic");
+        });
         await page.goto(target.href);
         await button(page, "일정").waitFor();
         await verify(page);

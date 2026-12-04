@@ -367,11 +367,15 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
   const [destination, setDestination] = useState<OsDestination>("home");
   const [shortcuts, setShortcuts] = useState(readShortcuts);
   const [homeAppearance, setHomeAppearance] = useState(() => previewHomeAppearance ?? readHomeAppearance());
+  // Only a switch the user flipped is remembered, so an untouched install keeps following the default.
+  const homeAppearanceChosen = useRef(false);
   useEffect(() => {
-    if (!previewHomeAppearance) saveHomeAppearance(homeAppearance);
+    if (homeAppearanceChosen.current && !previewHomeAppearance) saveHomeAppearance(homeAppearance);
   }, [homeAppearance, previewHomeAppearance]);
-  const toggleHomeAppearance = () => setHomeAppearance((previous) =>
-    previous === "assistant" ? "classic" : "assistant");
+  const toggleHomeAppearance = () => {
+    homeAppearanceChosen.current = true;
+    setHomeAppearance((previous) => previous === "assistant" ? "classic" : "assistant");
+  };
   const [shortcutComposerFocus, setShortcutComposerFocus] = useState(false);
   const consumeShortcutComposerFocus = useCallback(
     () => setShortcutComposerFocus(false),
