@@ -358,7 +358,7 @@ body {
   }
 }
 @media (min-width: 1001px) and (max-width: 1239px) {
-  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk[data-canvas="closed"] .assistant-feed__brief { padding-inline-end: 132px; }
+  .home-page.home-page--focused:not([data-mobile-assistant]) .assistant-desk[data-canvas="closed"] :is(.assistant-feed__brief, .assistant-desk__chat-head) { padding-inline-end: 132px; }
 }
 /* Phone AI home: the attention pills and the hide button share one row that scrolls sideways, like the cards below,
    so the first card's buttons are visible above the composer. */

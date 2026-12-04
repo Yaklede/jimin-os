@@ -896,6 +896,14 @@ function ConversationThread({
   const lastUserRequest = lastUserMessage?.content;
   const latestTurnAssistantMessage =
     assistantResponseAfterLatestRequest(messages);
+  // Like a chat app, the reply's bubble opens under the question as soon as it is sent and the
+  // answer is written into it; until the first words arrive it shows a typing mark.
+  const awaitingReply = Boolean(
+    job &&
+      !isTerminalJob(job.state) &&
+      job.state !== "waiting_approval" &&
+      !latestTurnAssistantMessage?.content.trim(),
+  );
   const transcript = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -952,6 +960,7 @@ function ConversationThread({
           <ol className="assistant-message-list">
             {messages.map((message) => {
               const streaming = isAssistantMessageStreaming(message, job);
+              if (streaming && !message.content.trim()) return null;
               return (
                 <li
                   key={message.id}
@@ -990,6 +999,29 @@ function ConversationThread({
                 </li>
               );
             })}
+            {awaitingReply && (
+              // The status line under the transcript announces the wait; this bubble only shows it.
+              <li
+                className="assistant-message"
+                data-role="assistant"
+                data-pending="true"
+                aria-hidden="true"
+              >
+                <span className="assistant-message__avatar">
+                  <RepresentativeImage />
+                </span>
+                <div className="assistant-message__meta">
+                  <strong>{copy.navigation.assistant}</strong>
+                </div>
+                <div className="assistant-message__content">
+                  <span className="assistant-typing">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </li>
+            )}
           </ol>
         ) : showingSkeleton ? (
           <LoadingMessages visible={skeletonVisible} />

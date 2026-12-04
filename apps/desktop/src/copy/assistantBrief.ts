@@ -89,6 +89,7 @@ export const assistantBriefCopy = {
   keys: { move: "카드 이동", approve: "승인", open: "상세", input: "입력" },
   chips: { today: (n: number) => `오늘 할 일 ${n}`, schedule: "일정", scheduled: "예약 업무", completion: "완료 보고" },
   canvasClose: "업무 패널 닫기",
+  chat: { title: "지민과 대화", history: "지난 대화", close: "대화 닫고 브리핑 보기" },
   chipsLabel: "바로 열기",
   canvasLabel: "업무 상세",
 };

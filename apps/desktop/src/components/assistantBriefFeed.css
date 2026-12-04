@@ -275,6 +275,31 @@
   margin-inline: auto;
 }
 .assistant-desk[data-canvas="open"] .assistant-desk__column { margin-inline: 0; }
+.assistant-desk__brief:not([hidden]) { display: contents; }
+/* Desk conversation: it takes the briefing's place and fills the window under the top bar, so the answer
+   and its composer read like a chat app instead of a separate page. */
+.assistant-desk__chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--mobile-viewport-height, 100dvh) - 128px);
+  min-height: 420px;
+  min-width: 0;
+}
+.assistant-desk__chat-head { display: flex; align-items: center; gap: 4px; min-height: 44px; flex: none; }
+.assistant-desk__chat-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; line-height: 24px; color: var(--text-strong); }
+.assistant-desk__chat-head .text-button { min-height: 40px; color: var(--muted); }
+.assistant-desk__chat .assistant-page,
+.assistant-desk__chat .assistant-workbench,
+.assistant-desk__chat .assistant-conversation,
+.assistant-desk__chat .assistant-thread-panel {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; height: auto; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden;
+}
+.assistant-desk__chat .assistant-workbench { display: flex; grid-template-columns: none; }
+.assistant-desk__chat .assistant-thread-header { display: none; }
+.assistant-desk__chat .assistant-transcript { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.assistant-desk__chat .assistant-request-field { position: static; flex: none; margin: 8px 0 0; max-width: 100%; }
+.assistant-desk__chat .assistant-welcome { min-height: 0; overflow: auto; }
 .assistant-desk__composer { position: sticky; bottom: 0; z-index: 2; padding: 28px 0 4px; background: linear-gradient(to top, var(--canvas) calc(100% - 28px), transparent); }
 /* Cover the page's bottom padding too, so cards never peek out under the stuck composer. */
 .assistant-desk__composer::after { content: ""; position: absolute; inset: 100% 0 auto; height: 48px; background: var(--canvas); pointer-events: none; }

@@ -288,7 +288,9 @@ export function HomeWorkspace({
   }, [mobileAssistant, phoneReport]);
   const mobileStart = mobileAssistant && !phoneReport;
   const hasChat = Boolean(inlineConversation);
-  useLayoutEffect(() => { onInlineChatSelected?.(mobileAssistant && phoneReport === "chat"); }, [onInlineChatSelected, mobileAssistant, phoneReport]);
+  // On the desk the conversation replaces the briefing column whenever one is open.
+  const deskChat = focused && !mobileAssistant && hasChat;
+  useLayoutEffect(() => { onInlineChatSelected?.((mobileAssistant && phoneReport === "chat") || deskChat); }, [onInlineChatSelected, mobileAssistant, phoneReport, deskChat]);
   useLayoutEffect(() => { if (hasChat) setPhoneReport("chat"); else setPhoneReport(previous => previous === "chat" ? undefined : previous); }, [hasChat]);
   const linkedRead = useRef(0);
   const [linked, setLinked] = useState<{ id: string; task?: Task; failed?: boolean }>();
@@ -1231,7 +1233,19 @@ export function HomeWorkspace({
       </>
         // One tree for both desktop homes, so switching keeps open proposals and unsaved forms mounted.
         : <div className={focused ? "assistant-desk" : "home-classic-flow"} data-canvas={focused ? deskCanvas ? "open" : "closed" : undefined}>
-          {focused && <div className="assistant-desk__column">
+          {focused && <div className="assistant-desk__column" data-chat={deskChat || undefined}>
+            {deskChat && <section className="assistant-desk__chat" aria-label={briefText.chat.title}>
+              <div className="assistant-desk__chat-head">
+                <h2>{briefText.chat.title}</h2>
+                <button type="button" className="text-button focus-visible-control" onClick={onOpenConversationHistory}>{briefText.chat.history}</button>
+                <button type="button" className="assistant-desk__close focus-visible-control" aria-label={briefText.chat.close} title={briefText.chat.close} onClick={onCloseInlineConversation}>
+                  <X aria-hidden="true" />
+                </button>
+              </div>
+              {inlineConversation}
+            </section>}
+            {/* The briefing stays mounted under an open conversation, so its receipts and drafts survive. */}
+            <div className="assistant-desk__brief" hidden={deskChat}>
             <AssistantBriefFeed mode="desk" brief={assistantBrief} loading={loading && !snapshot} now={scheduleNow}
               completionCount={completionReviewCountLabel}
               openItemId={deskCanvas && workView === "requests" ? briefReviewRequest?.itemId : undefined}
@@ -1257,6 +1271,7 @@ export function HomeWorkspace({
                 <span><kbd>Enter</kbd> {briefText.keys.approve}</span>
                 <span><kbd>⌘K</kbd> {briefText.keys.input}</span>
               </p>
+            </div>
             </div>
           </div>}
           <section className={focused ? "assistant-desk__canvas" : "home-board"} aria-label={focused ? briefText.canvasLabel : undefined} hidden={focused && !deskCanvas}

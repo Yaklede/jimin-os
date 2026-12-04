@@ -192,7 +192,8 @@ for (const width of [1280, 390]) {
       assert(confirmedWithoutSubmission);
       assert(await first.isVisible());
       await input.press("Enter");
-      const back = page.getByRole("button",{name:width < 500 ? "보고 접기" : "나의 하루로 돌아가기", exact:true});
+      // The AI home answers in place on both: the phone folds its report, the desk closes the conversation.
+      const back = page.getByRole("button",{name:width < 500 ? "보고 접기" : "대화 닫고 브리핑 보기", exact:true});
       await back.waitFor();
       await page.getByText(text,{exact:true}).filter({visible:true}).first().waitFor();
       await back.click();
@@ -207,6 +208,23 @@ for (const width of [1280, 390]) {
     assert.equal(calls.filter(p => p.endsWith("/decision") || p.endsWith("/review-question")).length, 0);
   }, {"preview-home":"assistant","home-urgency":"ordinary"}, {viewport:{width,height:844}, isMobile:width<500, hasTouch:width<500});
 }
+
+// On the desk AI home a question is answered in place: the question and a typing bubble show at once,
+// the home never blanks into a loading page, and the answer is written into the same bubble.
+test("desk-question-is-answered-in-place", async page => {
+  await page.locator(".assistant-card").first().waitFor();
+  await page.waitForTimeout(600);
+  const input = page.locator("#home-assistant-command");
+  await input.fill("오늘 일정 요약해줘"); await input.press("Enter");
+  const chat = page.locator(".assistant-desk__chat");
+  await chat.getByText("오늘 일정 요약해줘", { exact: true }).waitFor();
+  assert.equal(await page.locator(".workspace-route-fallback").count(), 0, "the home does not blank while the answer loads");
+  await chat.locator(".assistant-message[data-role=assistant]").last().getByText("요청을 정리했어요").waitFor({ timeout: 8000 });
+  assert.equal(await chat.locator("[data-pending]").count(), 0);
+  assert.equal(new URL(page.url()).pathname, "/");
+  await page.getByRole("button", { name: "대화 닫고 브리핑 보기" }).click();
+  await page.locator(".assistant-card").first().waitFor();
+}, { "home-choice": "none" }, { viewport: { width: 1280, height: 800 } });
 
 test("inline-home-send-recovery", async page => {
   const input = page.getByRole("textbox", {name:"새 대화 입력"});
@@ -236,7 +254,7 @@ test("inline-home-send-recovery", async page => {
   assert(await form.getByRole("button",{name:"요청 보내기"}).isDisabled());
   await form.evaluate(el => el.requestSubmit());
   await page.evaluate(() => window.releaseHomeTurn());
-  await page.getByRole("button",{name:"나의 하루로 돌아가기"}).waitFor();
+  await page.getByRole("button",{name:"대화 닫고 브리핑 보기"}).waitFor();
   assert.equal(await page.evaluate(() => window.inlineTurns), 1);
 }, {"preview-home":"assistant","home-urgency":"ordinary"});
 

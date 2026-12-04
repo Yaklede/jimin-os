@@ -40,6 +40,7 @@ import {
 } from "./desktop-inflow-notifications";
 import { fetchPushRegistration } from "./api/push";
 import {
+  type ComponentProps,
   lazy,
   startTransition,
   Suspense,
@@ -315,11 +316,19 @@ type GmailAction =
   | { kind: "authorizing"; workspaceId: string; accountId?: string }
   | { kind: "syncing" | "disconnecting"; accountId: string };
 
-const ConversationWorkspace = lazy(() =>
-  import("./components/ConversationWorkspace").then((module) => ({
+// Once preloaded, the module is used directly: a lazy component still suspends on its first render.
+let loadedConversationWorkspace: typeof import("./components/ConversationWorkspace") | undefined;
+const loadConversationWorkspace = () =>
+  import("./components/ConversationWorkspace").then((module) => (loadedConversationWorkspace = module));
+const LazyConversationWorkspace = lazy(() =>
+  loadConversationWorkspace().then((module) => ({
     default: module.ConversationWorkspace,
   })),
 );
+const ConversationWorkspace = (props: ComponentProps<typeof LazyConversationWorkspace>) => {
+  const Loaded = loadedConversationWorkspace?.ConversationWorkspace;
+  return Loaded ? <Loaded {...props} /> : <LazyConversationWorkspace {...props} />;
+};
 const DecisionInboxWorkspace = lazy(() =>
   import("./components/DecisionInboxWorkspace").then((module) => ({
     default: module.DecisionInboxWorkspace,
@@ -390,7 +399,16 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
   );
   const reportedInflowFailures = useRef(new Set<string>());
   const homeChatVisible = destination === "home" && homeChatOpen;
-  const inlineChat = homeChatVisible && mobileLayout && homeAppearance === "assistant";
+  // On the AI home a question is answered in place, on the phone and the desk alike, like a chat app:
+  // the home stays, the conversation opens where the briefing was. The classic home keeps the chat page.
+  const inlineChat = homeChatVisible && homeAppearance === "assistant";
+  // The AI home answers in place, so have the conversation view ready before the first question:
+  // otherwise its first load would blank the whole home for a moment.
+  useEffect(() => {
+    if (destination !== "home" || homeAppearance !== "assistant") return;
+    const timer = window.setTimeout(() => void loadConversationWorkspace().catch(() => undefined), 300);
+    return () => window.clearTimeout(timer);
+  }, [destination, homeAppearance]);
   const [inlineChatSelected, setInlineChatSelected] = useState(false);
   const homeConversationForeground = homeChatVisible && (!inlineChat || inlineChatSelected);
   const [homeChatDraft, setHomeChatDraft] = useState<HomeChatDraft>({ text: "" });
@@ -6152,7 +6170,10 @@ export default function App({ previewHomeAppearance }: { previewHomeAppearance?:
             {destination === "home" && (
               <div className="home-overview-frame" hidden={homeChatVisible && !inlineChat}>
                 <HomeWorkspace
-                  inlineConversation={inlineChat ? renderConversation() : undefined}
+                  inlineConversation={inlineChat ? (
+                    // A local boundary: if the view is still loading, only the conversation area waits.
+                    <Suspense fallback={null}>{renderConversation()}</Suspense>
+                  ) : undefined}
                   onCloseInlineConversation={returnToHomeOverview}
                   onInlineChatSelected={setInlineChatSelected}
                   appearance={homeAppearance}

@@ -527,3 +527,17 @@
     animation: none;
   }
 }
+
+/* The reply's bubble before its first words: three soft dots, still when motion is reduced. */
+.assistant-typing { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; }
+.assistant-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-typing i { animation: assistant-typing 1.2s ease-in-out infinite; }
+  .assistant-typing i:nth-child(2) { animation-delay: 0.15s; }
+  .assistant-typing i:nth-child(3) { animation-delay: 0.3s; }
+}
+@keyframes assistant-typing {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 0.9; transform: translateY(-3px); }
+}
+.assistant-message[data-pending] .assistant-message__content { justify-self: start; width: fit-content; min-width: 0; }
