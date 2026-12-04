@@ -32,6 +32,10 @@ tasks, and connected-source availability only when the server owns that data. Th
 assistant remains one action away from every surface and never pretends that an
 unconnected provider supplied information.
 
+Optional assistant home retains the same palette, type, chrome and motion.
+Prioritize one current briefing or task, with the prompt below it; keep the classic overview as the
+default. Only an urgent production-impacting bug replaces the greeting.
+
 ## Component lock
 
 - One responsive app shell: desktop sidebar and mobile bottom navigation
@@ -137,3 +141,7 @@ date moves to a separate second row; the48px launcher remains visible beside two
 44px icon targets. Existing neutral tokens,16px launcher radius,10px icon corners,
 compact type and keyboard behavior retained. This supersedes the earlier mobile
 date-only card.
+
+On the phone AI home landing only, the bottom composer replaces the redundant
+top question launcher. Keep the current palette, representative image and
+large central microphone. Other homes and the work views retain their chrome.

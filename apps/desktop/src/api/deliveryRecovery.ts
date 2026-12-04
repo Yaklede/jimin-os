@@ -14,7 +14,7 @@ export interface DeliveryRecovery {
 export async function retryDeliveryRecovery(
   base: string,
   token: string,
-  item: DeliveryRecovery,
+  item: Pick<DeliveryRecovery, "id" | "kind">,
 ): Promise<void> {
   const response = await fetch(
     `${base.replace(/\/$/, "")}/v1/delivery-recovery/${item.kind}/${encodeURIComponent(item.id)}/retry`,

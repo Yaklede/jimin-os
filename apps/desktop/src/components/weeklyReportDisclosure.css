@@ -9,7 +9,7 @@
 }
 
 .project-weekly-overview--disclosure > summary:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -4px;
 }
 
 .project-weekly-overview--disclosure .project-weekly-overview__summary {
@@ -97,6 +97,12 @@
 .projects-page .projects-layout .project-list__item {
   grid-template-columns: minmax(0, 1fr) var(--project-chevron-size);
   grid-template-areas: "title arrow" "meta arrow";
+}
+
+.projects-page .project-list__item:focus-visible {
+  /* Keep keyboard focus visible inside the scrollable project list. */
+  border-radius: var(--radius-control);
+  outline-offset: -4px;
 }
 
 @media (max-width: 900px) {

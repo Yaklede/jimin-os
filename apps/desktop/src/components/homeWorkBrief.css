@@ -1,0 +1,117 @@
+.home-page .home-greeting.home-work-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+  align-items: start;
+  gap: 16px;
+  min-height: 0;
+  padding-block: 8px;
+}
+
+.home-work-brief__message {
+  min-width: 0;
+}
+
+.home-work-brief__reason {
+  overflow-wrap: anywhere;
+}
+
+.home-work-brief .home-work-brief__message :is(h1, .home-appearance-heading > h2) {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-work-brief__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-block-start: 8px;
+}
+
+.home-work-brief__actions > button {
+  min-height: 44px;
+}
+
+.home-work-brief__question {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+
+.home-work-brief__question:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.home-work-brief__question:focus-visible {
+  outline-offset: -2px;
+}
+
+.home-work-brief__question svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 900px) {
+  .home-page .home-greeting.home-work-brief {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .home-work-brief.home-greeting .home-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .home-work-brief .home-quick-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .home-page .home-work-brief .home-scheduled-work:not(:only-child) {
+    grid-column: auto;
+  }
+
+  .home-work-brief.home-greeting :is(.scheduled-summary, .home-today-shortcut) {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .home-work-brief.home-greeting :is(.scheduled-summary, .home-today-shortcut) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+
+  .home-work-brief :is(.scheduled-summary, .home-today-shortcut) > svg:first-child {
+    display: none;
+  }
+
+  .home-work-brief .home-today-shortcut strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-work-brief__actions > button {
+    transition: none;
+  }
+}

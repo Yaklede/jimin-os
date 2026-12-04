@@ -1,15 +1,19 @@
-import { List, Send } from "lucide-react";
+import { ArrowUp, List, Send } from "lucide-react";
 import {
   type Dispatch,
   type FormEvent,
+  type Ref,
   type SetStateAction,
   useId,
   useRef,
 } from "react";
 
+import { AssistantWorking } from "./AssistantActivity";
 import { copy } from "../copy";
 import { homeChatEntryCopy as c } from "../copy/homeChatEntry";
+import { mobileAssistantHomeCopy } from "../copy/mobileAssistantHome";
 import { createUuidV7 } from "../uuid";
+import { Spinner } from "./Spinner";
 
 export type HomeChatDraft = {
   text: string;
@@ -24,12 +28,16 @@ export function HomeChatEntry({
   setDraft,
   onOpenHistory,
   onSend,
+  inputRef,
+  phoneStart = false,
 }: {
   ready: boolean;
   draft: HomeChatDraft;
   setDraft: Dispatch<SetStateAction<HomeChatDraft>>;
   onOpenHistory(): void;
   onSend(text: string, messageId: string): Promise<boolean>;
+  inputRef?: Ref<HTMLInputElement>;
+  phoneStart?: boolean;
 }) {
   const id = useId();
   const { sending = false, error = false } = draft;
@@ -67,7 +75,7 @@ export function HomeChatEntry({
         aria-busy={sending}
         onSubmit={submit}
       >
-        <button
+        {!phoneStart && <button
           id="home-chat-history"
           className="home-chat-entry__history-button focus-visible-control"
           type="button"
@@ -76,19 +84,25 @@ export function HomeChatEntry({
           onClick={onOpenHistory}
         >
           <List aria-hidden="true" />
-        </button>
+        </button>}
         <label className="sr-only" htmlFor="home-assistant-command">
           {c.label}
         </label>
         <input
+          ref={inputRef}
           id="home-assistant-command"
           value={draft.text}
           maxLength={24_000}
-          placeholder={ready ? c.inputHint : copy.home.commandNeedsConnection}
+          placeholder={ready ? (phoneStart ? mobileAssistantHomeCopy.inputHint : c.inputHint) : copy.home.commandNeedsConnection}
+          enterKeyHint={phoneStart ? "send" : undefined}
           disabled={!ready}
           readOnly={sending}
           aria-invalid={error || undefined}
           aria-describedby={error ? `${id}-error` : undefined}
+          onKeyDown={(event) => {
+            // An IME confirmation is not an instruction to send the message.
+            if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+          }}
           onChange={(event) => {
             setDraft({ text: event.target.value });
           }}
@@ -100,8 +114,8 @@ export function HomeChatEntry({
           aria-label={copy.home.commandSend}
         >
           {sending ? (
-            <span className="button-spinner" aria-hidden="true" />
-          ) : (
+            <Spinner />
+          ) : phoneStart ? <ArrowUp aria-hidden="true" /> : (
             <Send aria-hidden="true" />
           )}
         </button>
@@ -111,7 +125,7 @@ export function HomeChatEntry({
           {copy.home.commandFailed}
         </p>
       )}
-      {sending && (
+      {sending && (phoneStart ? <AssistantWorking label={copy.home.requestSending} /> :
         <p className="assistant-turn-feedback" role="status">
           {copy.home.requestSending}
         </p>

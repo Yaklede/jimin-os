@@ -22,7 +22,7 @@
   padding: 0 6px;
   border-radius: var(--radius-control);
   background: var(--control-contrast);
-  color: var(--text);
+  color: var(--control-contrast-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -39,27 +39,9 @@
   color: var(--warning);
 }
 
+/* The bar itself is the shared .selection-bar (selection.css); this only places it. */
 .home-inflow-bulk__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
   padding: 4px 16px 8px;
-}
-
-.home-inflow-bulk__toolbar > button {
-  min-height: 44px;
-  max-width: 100%;
-  gap: 8px;
-}
-
-.home-inflow-bulk__toolbar > button:disabled {
-  opacity: 0.55;
-}
-
-.home-inflow-bulk__confirm {
-  margin-inline-start: auto;
 }
 
 .home-inflow-bulk__notice {
@@ -79,29 +61,22 @@
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 12px;
-  width: 20px;
-  height: 20px;
-  color: var(--muted);
   transform: translateY(-50%);
 }
 
+/* The row retains the hit area and DOM focus; the mark draws that focus. */
+.home-inflow-primary
+  .home-inflow-review__queue-item[role="checkbox"]:focus-visible {
+  outline-width: 0;
+}
+
+.home-inflow-review__queue-item[role="checkbox"]:focus-visible
+  .home-inflow-bulk__mark {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .home-inflow[data-bulk-selection] [data-picked="true"] {
-  background: var(--accent-tint);
-}
-
-.home-inflow[data-bulk-selection] [data-picked="true"] .home-inflow-bulk__mark {
-  color: var(--completion);
-}
-
-@media (max-width: 480px) {
-  .home-inflow-bulk__confirm {
-    flex: 1 0 100%;
-    margin-inline-start: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-inflow-bulk__toolbar > button {
-    transition: none;
-  }
+  background: var(--segment-selected);
 }

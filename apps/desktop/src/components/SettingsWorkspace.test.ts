@@ -156,7 +156,8 @@ describe("Gmail settings presentation", () => {
       ],
     });
 
-    expect(loadFailure).toContain("확인 필요");
+    // A failed load offers the retry by name, not a status pill.
+    expect(loadFailure).toContain("다시 확인하기");
     expect(loadFailure).toContain("settings-connection-refresh");
     expect(loadFailure).not.toContain("계정 다시 확인하기");
     expect(reconnect).toContain("다시 연결하기");

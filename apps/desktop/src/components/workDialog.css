@@ -100,6 +100,26 @@
   min-height: 44px;
 }
 
+/* The loading label must not move the primary click target. Opt in only for two-action footers. */
+dialog .dialog-action-pair.dialog-action-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 128px) minmax(0, 192px);
+  justify-content: end;
+  align-items: stretch;
+  gap: 8px;
+}
+dialog .dialog-action-pair > button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  inline-size: 100%;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  dialog .dialog-action-pair.dialog-action-pair {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
 .inflow-promotion-dialog
   .project-inflow-item__fields
   > :is(

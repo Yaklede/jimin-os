@@ -47,6 +47,14 @@ export const projectCopy = {
   },
   listTitle: "프로젝트 목록",
   backToList: "프로젝트 목록으로",
+  manageAccounts: "계정 연결",
+  overviewDisclosure: "프로젝트 요약",
+  addProjectTaskAction: "할 일 추가",
+  supplementaryTools: "프로젝트 운영 도구",
+  manageChatConnections: "대화방 연결 관리",
+  projectOtherConnections: "ITSM·웹훅·알림 설정",
+  connectedChatRooms: "Google Chat 대화방",
+  addChatRoom: "대화방 추가",
   projectCount: (count: number) => `${count}개`,
   openTaskCount: (count: number) => `열린 일 ${count}개`,
   projectProgress: (progress: number) => `진행률 ${progress}%`,
@@ -105,7 +113,7 @@ export const projectCopy = {
     tasks: "일감",
     weekly: "주간 리포트",
     inflow: "확인할 대화",
-    integrations: "연결",
+    integrations: "연결 관리",
     activity: "완료 기록",
   },
   detailTabsMobile: {
@@ -197,7 +205,7 @@ export const projectCopy = {
   keepProject: "프로젝트 유지",
   deleteProjectTitle: "이 프로젝트를 삭제할까요?",
   deleteProjectDescription:
-    "할 일은 프로젝트 연결만 해제되고, 웹훅 연결은 함께 삭제돼요. 프로젝트는 화면에서 복구할 수 없어요.",
+    "일감은 프로젝트 연결만 해제되고, 웹훅 연결은 함께 삭제돼요. 프로젝트는 화면에서 복구할 수 없어요.",
   projectDeleteNotice:
     "프로젝트를 삭제하지 못했어요. 최신 상태를 불러온 뒤 다시 시도해 주세요.",
   completedProjectNotice:
@@ -229,7 +237,8 @@ export const projectCopy = {
   workItemAssigneeEmpty: "아직 정하지 않았어요",
   workItemDueEmpty: "기한을 정하지 않았어요",
   workItemPriorityLabel: "우선순위",
-  taskPriorities: ["낮음", "보통", "높음", "가장 먼저"],
+  // One priority scale everywhere: requests, plans, tasks and AI cards write and read the same value.
+  taskPriorities: ["낮음", "보통", "중요", "가장 먼저"],
   stopEditingWorkItem: "수정 그만두기",
   saveWorkItem: "일 내용 저장하기",
   removeWorkItem: "목록에서 지우기",
@@ -251,7 +260,6 @@ export const projectCopy = {
   inflowTabsLabel: "업무 요청 구분",
   inflowNewTabShort: "새 요청",
   inflowExistingTabShort: "기존 소식",
-  inflowExistingRowBadge: "새 답글",
   inflowNewEmpty:
     "새 업무 요청이 없어요. 기존 일감 소식에서 새 답글을 확인해 보세요.",
   inflowExistingEmpty:
@@ -271,14 +279,15 @@ export const projectCopy = {
   inflowBulkSelect: "여러 건 선택",
   inflowBulkToolbar: "대화 여러 건 선택",
   inflowBulkSelectAll: (count: number) => `전체 ${count}건 선택`,
-  inflowBulkClear: "전체 선택 해제",
+  inflowBulkCount: (count: number) => `${count}건 선택`,
   inflowBulkCancel: "취소",
+  /** The batch form of the single "확인 처리" action, so both buttons say the same thing. */
   inflowBulkConfirm: (count: number) =>
-    count ? `${count}건 확인 완료` : "확인 완료",
+    count ? `${count}건 확인 처리` : "확인 처리",
   inflowBulkSaving: (count: number) => `${count}건 확인 처리 중…`,
-  inflowBulkSaved: (count: number) => `대화 ${count}건을 확인 완료했어요.`,
+  inflowBulkSaved: (count: number) => `대화 ${count}건을 확인 처리했어요.`,
   inflowBulkRetry: (count: number) =>
-    `${count}건을 확인 완료하지 못했어요. 남은 대화를 확인하고 다시 시도해 주세요.`,
+    `${count}건을 확인 처리하지 못했어요. 남은 대화를 확인하고 다시 시도해 주세요.`,
   inflowBulkChanged:
     "새 내용이 있는 대화는 선택에서 제외했어요. 내용을 확인한 뒤 다시 선택해 주세요.",
   inflowReviewProblem: "확인 상태를 저장하지 못했어요. 다시 시도해 주세요.",
@@ -294,11 +303,11 @@ export const projectCopy = {
   inflowDismissReplyPending: "업무 아님으로 저장했어요. 답글을 보내고 있어요.",
   inflowDismissReplyRetry: "사유 답글 다시 보내기",
   inflowDescription:
-    "Chat 대화를 맥락별로 묶어 보여드려요. 해야 할 행동이 있는 대화만 할 일로 정리해요.",
+    "Chat 대화를 맥락별로 묶어 보여드려요. 해야 할 행동이 있는 대화만 일감으로 정리해요.",
   inflowHomeEyebrow: "새로 들어온 업무",
   inflowHomeTitle: "새로운 업무 요청을 정리했어요",
   inflowHomeDescription:
-    "Google Chat에서 AI가 찾은 업무 후보예요. 할 일인지 확인하고 담당자와 마감일을 정해 등록해 주세요.",
+    "Google Chat에서 AI가 찾은 업무 후보예요. 일감으로 등록할지 확인하고 담당자와 마감일을 정해 주세요.",
   inflowHomeViews: "업무 요청 보기",
   inflowHomeListView: "목록",
   inflowHomeCalendarView: "받은 날짜",
@@ -320,6 +329,28 @@ export const projectCopy = {
   inflowHomeScrollHint: "목록 안에서 스크롤해 더 볼 수 있어요.",
   inflowHomeReceivedOn: (label: string) => `${label} 받은 요청`,
   inflowHomeQueueTitle: "확인할 요청",
+  inflowHomeWorkOverview: "지민의 요청 정리 현황",
+  inflowHomeWorkCounts: {
+    review: (count: number) => `배정안 확인 ${count}건`,
+    working: (count: number) => `정리 중 ${count}건`,
+    queued: (count: number) => `정리 대기 ${count}건`,
+    attention: (count: number) => `조치 필요 ${count}건`,
+  },
+  inflowHomeWorkCue: {
+    review: "배정안 보기",
+    working: "지민이 정리 중",
+    refreshing: "지민이 새 답글 정리 중",
+    queued: "정리 대기",
+    failed: "정리 실패 · 이유 확인",
+    stale: "새 답글 미반영 · 내용 확인",
+    attention: "내용 확인 필요",
+    followUp: "새 답글 보기",
+  },
+  inflowHomePlanMissing: {
+    assignee: "담당자 미정",
+    deadline: "마감 미정",
+    both: "담당자·마감 미정",
+  },
   inflowHomeSelectedLabel: "선택한 업무",
   inflowHomeSelectedRequest: (senderName: string) =>
     senderName ? `${senderName}님의 요청` : "보낸 사람을 확인하고 있어요",
@@ -346,22 +377,26 @@ export const projectCopy = {
   inflowRecentHomeEyebrow: "최근 처리 결과",
   inflowRecentHomeTitle: "Chat에도 처리 결과를 남기고 있어요",
   inflowRecentHomeDescription:
-    "할 일 등록과 원문 표시, 마감일 답글 상태를 함께 확인할 수 있어요.",
+    "일감 등록과 원문 표시, 마감일 답글 상태를 함께 확인할 수 있어요.",
   inflowNoSource: "아직 확인할 Chat 공간을 연결하지 않았어요.",
-  inflowPromote: "할 일로 정리하기",
+  inflowPromote: "일감으로 등록하기",
   inflowRegister: "등록하기",
-  inflowPromoteAndNotify: "할 일로 정리하고 알리기",
+  inflowPromoteAndNotify: "일감으로 등록하고 알리기",
   inflowPromoting: "등록하는 중",
   inflowDismiss: "업무 아님",
   inflowAnalyzing: "대화 맥락을 읽고 업무 내용을 정리하고 있어요.",
+  inflowWorkStages: ["내용 파악", "배정안 검토", "등록·반영"],
+  inflowWorkPreparing: "지민이 요청을 정리하고 있어요",
+  inflowWorkQueued: "요청을 정리할 차례를 기다려요",
+  inflowWorkReady: "배정안을 확인해 주세요",
   inflowAnalysisHelp:
     "업무 내용을 정리하지 못했어요. 아래에서 다시 정리해 주세요.",
   inflowAnalysisRetry: "다시 정리하기",
   inflowAnalysisSummary: "AI가 정리한 요청",
   inflowPromotionNotReady:
-    "최신 대화 정리가 끝난 뒤 할 일로 등록할 수 있어요. 잠시 후 다시 확인해 주세요.",
+    "최신 대화 정리가 끝난 뒤 일감으로 등록할 수 있어요. 잠시 후 다시 확인해 주세요.",
   inflowPromotionNotActionable:
-    "현재 대화는 새 할 일로 분류되지 않았어요. 다시 정리하거나 업무 아님으로 닫아 주세요.",
+    "현재 대화는 새 일감으로 분류되지 않았어요. 다시 정리하거나 업무 아님으로 닫아 주세요.",
   inflowPromotionContextMissing:
     "최신 분석 정보를 확인하지 못했어요. 대화를 다시 정리한 뒤 등록해 주세요.",
   inflowPromotionStale:
@@ -392,9 +427,9 @@ export const projectCopy = {
   inflowItsmChooseHelp:
     "연결할 티켓을 하나 선택하거나 ITSM 함께 반영하기를 꺼 주세요.",
   inflowItsmSyncHelp:
-    "선택한 티켓의 마감일도 바꿔요. 시간은 이 앱에서 관리해요. 같은 티켓에 연결된 할 일을 모두 완료하면 ITSM도 완료로 바꿔요. 처음 기한 없이 등록하면 기존 ITSM 마감일은 유지해요.",
+    "선택한 티켓의 마감일도 바꿔요. 시간은 이 앱에서 관리해요. 같은 티켓에 연결된 일감을 모두 완료하면 ITSM도 완료로 바꿔요. 처음 기한 없이 등록하면 기존 ITSM 마감일은 유지해요.",
   inflowTaskNotesHint:
-    "이 내용으로 할 일을 저장하고 Chat에도 공유해요. 비공개 메모와 계정 정보는 넣지 마세요.",
+    "이 내용으로 일감을 저장하고 Chat에도 공유해요. 비공개 메모와 계정 정보는 넣지 마세요.",
   inflowAssignmentPreviewTitle: "Chat 전송 내용 미리보기",
   inflowAssignmentPreviewHint:
     "원문 답글과 연결된 배정 알림에 보낼 내용이에요. 수정하면 바로 바뀌고, 등록할 때 함께 저장해요. 멘션은 알림 연결 설정에 따라 추가돼요.",
@@ -405,12 +440,32 @@ export const projectCopy = {
   inflowDueAtLabel: "마감일",
   inflowRegistrationSummary: "등록할 내용",
   inflowInlineAssignment: "담당자와 마감 정하기",
+  inflowAiAssignment: "AI 배정안",
+  inflowAiAssignmentHint:
+    "제안한 값과 근거를 확인하고, 필요한 부분을 수정한 뒤 승인해 주세요.",
+  inflowAiAssignmentEdited: "직접 수정함",
+  inflowAiOriginalValue: (value: string) => `AI 제안: ${value}`,
+  inflowAiChatBasis: "Chat 원문",
+  inflowAiItsmBasis: (id: string) => `ITSM #${id}`,
+  inflowAiNoAssigneeBasis: "원문에서 담당자가 확인되지 않았어요.",
+  inflowAiNoDeadlineBasis:
+    "원문에서 마감 날짜와 시간을 모두 확인하지 못했어요.",
+  inflowAiDateOnlyBasis:
+    "원문에는 날짜만 있어요. 마감 날짜와 시간을 직접 선택해 주세요.",
+  inflowAiNoPriorityBasis:
+    "요청 내용을 분석한 제안이에요. 확인된 원문 인용은 없어요.",
+  inflowAiLegacyBasis: "기존 분석의 제안이에요. 저장된 원문 근거는 없어요.",
+  inflowApproveAssignment: "승인하고 배정하기",
+  inflowApproveRegistration: "승인하고 등록하기",
+  inflowAiAssignmentDetails: "제목·설명 수정",
   inflowAssignmentDetails: "제목·설명·우선순위 수정",
   inflowAssignmentNotify: (name: string) => `Chat에서 ${name}님에게 알려요.`,
   inflowAssignmentNoNotify: "담당자에게 별도 Chat 알림을 보내지 않아요.",
   inflowAssignmentOriginalReply: (source: string) =>
     `원문 대화 ‘${source}’에도 등록 결과를 남겨요.`,
-  inflowRegistrationSaved: "할 일을 등록했어요.",
+  inflowAssignmentItsm: (id: string) => `ITSM #${id}에도 결과를 남겨요.`,
+  inflowAssignmentNoItsm: "ITSM에는 남기지 않아요.",
+  inflowRegistrationSaved: "일감을 등록했어요.",
   inflowSummaryNoAssignee: "미지정",
   inflowSummaryNoDeadline: "기한 없음",
   inflowSummaryChooseDeadline: "선택 필요",
@@ -425,13 +480,13 @@ export const projectCopy = {
   inflowAssigneeWillBeNotified: (name: string) =>
     `등록하면 ${name}님을 Google Chat에서 멘션해 알려드려요.`,
   inflowAssigneeNotificationOff:
-    "별도의 담당자 배정 알림은 보내지 않아요. 프로젝트 설정에서 할 일 알림 연결을 켜 주세요. 원문 대화에는 등록 결과를 남겨요.",
-  inflowPromoted: "할 일로 정리했어요",
+    "별도의 담당자 배정 알림은 보내지 않아요. 프로젝트 설정에서 일감 알림 연결을 켜 주세요. 원문 대화에는 등록 결과를 남겨요.",
+  inflowPromoted: "일감으로 등록했어요",
   inflowDismissed: "업무 아님으로 정리했어요",
   inflowCompletionSent: "✅ 원문 표시와 마감일 답글을 남겼어요.",
   inflowCompletionPending: "Chat에 처리 결과를 남기고 있어요.",
   inflowCompletionRetrying:
-    "할 일은 저장됐어요. 아래 Chat 반영 상태를 확인해 주세요.",
+    "일감은 저장됐어요. 아래 Chat 반영 상태를 확인해 주세요.",
   inflowCompletionRetry: "Chat에 다시 반영하기",
   inflowReactionDone: "✅ 표시 완료",
   inflowReplyDone: "마감일 답글 완료",
@@ -449,7 +504,7 @@ export const projectCopy = {
   inflowHistoryClose: "접기",
   inflowFollowUpTitle: "기존 일감에 새 답장이 왔어요",
   inflowFollowUpDescription:
-    "새 할 일을 만들 필요 없이, 연결된 일감에서 새 내용을 확인하면 돼요.",
+    "새 일감을 만들 필요 없이, 연결된 일감에서 새 내용을 확인하면 돼요.",
   inflowFollowUpOpenTask: "기존 일감 열기",
   inflowFollowUpDone: "확인 완료",
   inflowDecisionProblem:
@@ -612,6 +667,8 @@ export const projectCopy = {
         return "일 변경";
       case "task.completed":
         return "일 완료";
+      case "task.deadline_followup":
+        return "마감 진행 확인";
       case "task.restored":
         return "일 복구";
       case "task.deleted":
@@ -628,6 +685,8 @@ export const projectCopy = {
     switch (status) {
       case "delivered":
         return "전송 완료";
+      case "skipped":
+        return "상태가 바뀌어 보내지 않음";
       case DELIVERY_NOT_SENT:
         return "전송 실패 · 연결 확인";
       case "retry_wait":

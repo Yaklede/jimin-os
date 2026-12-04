@@ -22,7 +22,8 @@
     "@tauri-apps/plugin-opener": "^2.5.4",
     "lucide-react": "^1.23.0",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "thinking-orbs": "0.3.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.4",

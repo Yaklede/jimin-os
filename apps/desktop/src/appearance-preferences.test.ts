@@ -115,9 +115,11 @@ describe("appearance preferences", () => {
         const palette = appearancePalettes[color][mode];
         // The user explicitly chose this brighter blue with white action text.
         // Keep this exception visible; it does not meet normal-text AA contrast.
+        // Blue used as text is not part of the exception and keeps AA.
         if (mode === "light" && color === "blue") {
           expect(palette.accent).toBe("#4594fb");
-          expect(palette.label).toBe(palette.accent);
+          expect(contrast(palette.label, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(palette.label, "#f4f5f7")).toBeGreaterThanOrEqual(4.5);
           expect(palette.onAccent).toBe("#ffffff");
           expect(
             contrast(palette.accent, palette.onAccent),

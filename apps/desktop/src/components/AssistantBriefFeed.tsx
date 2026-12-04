@@ -1,0 +1,274 @@
+import { isApprovalUndone } from "../approvalHold";
+import { ChevronRight, CheckCheck } from "lucide-react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+
+import type { ProjectInflowItem } from "../api/googleChat";
+import type { AssistantBrief, AssistantCard } from "../assistantBrief";
+import { assistantBriefCopy as c } from "../copy/assistantBrief";
+import { requestStudioCopy as studio } from "../copy/requestStudio";
+import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
+import { formatHomeInflowAge } from "../home-inflow-dates";
+import { editableShortcutTarget } from "../keyboardShortcuts";
+import { ActivityOrb, AssistantWorking } from "./AssistantActivity";
+import { clearSavedInflowDraft, quickPromotionInput, type PromoteInflowInput } from "./ProjectInflowPanel";
+import { RepresentativeImage } from "./RepresentativeImage";
+import "./assistantBriefFeed.css";
+
+
+export type AssistantBriefFeedProps = {
+  mode: "desk" | "phone";
+  brief: AssistantBrief | undefined;
+  loading: boolean;
+  completionCount?: string;
+  now: Date;
+  openItemId?: string;
+  onPromote(item: ProjectInflowItem, input: PromoteInflowInput): Promise<void>;
+  onOpen(item: ProjectInflowItem): void;
+  onOpenAll(): void;
+  onOpenCompletion(): void;
+  footer?: ReactNode;
+  /** What must not slip: shown right under the briefing, before any card. */
+  attention?: ReactNode;
+  /** The request whose approval is waiting a few seconds and can still be taken back. */
+  heldItemId?: string;
+  /** The result of the last approval, as one line where its card was. */
+  resultLine?: { itemId: string; node: ReactNode };
+};
+
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function watchMotion(listener: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+const reducedMotion = () => window.matchMedia(motionQuery).matches;
+
+export function AssistantBriefFeed({
+  mode, brief, loading, completionCount, now, openItemId, onPromote, onOpen, onOpenAll, onOpenCompletion, footer,
+  attention, heldItemId, resultLine,
+}: AssistantBriefFeedProps) {
+  const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
+  const [assignedAny, setAssignedAny] = useState(false);
+  // Where each approved card stood, so its result line takes that place once the card is gone.
+  const approvedSlot = useRef<Record<string, number>>({});
+  const ready = Boolean(brief) && !loading;
+  const completion = Number.parseInt(completionCount ?? "", 10) || 0;
+  // Failures, overdue tasks and broken connections are not repeated here: the pills right under
+  // the briefing already say them, each with its reason in the accessible name.
+  const segments = brief ? c.summary(brief.counts, brief.newCount, completion) : [];
+  // The briefing arrives whole, with a short fade: no simulated typing, and a screen
+  // reader hears it once instead of in pieces.
+  const cardsVisible = ready;
+  const cards = brief?.cards ?? [];
+  // The result line replaces its card, or takes the card's old place once the card is gone.
+  const lineSlot = resultLine && !cards.some(card => card.item.id === resultLine.itemId)
+    ? Math.min(approvedSlot.current[resultLine.itemId] ?? 0, cards.length) : -1;
+  const lineNode = resultLine && <div key="result-line" className="assistant-result-line">{resultLine.node}</div>;
+  const feedRef = useRef<HTMLDivElement>(null);
+
+  // With a card focused (clicked, or Tab into one), ↑/↓ move to the previous/next card. Elsewhere the
+  // arrows keep scrolling the page.
+  function moveCard(event: KeyboardEvent<HTMLDivElement>) {
+    if (mode !== "desk" || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (editableShortcutTarget(event.target) || !(event.target instanceof Element)) return;
+    const card = event.target.closest<HTMLElement>(".assistant-card");
+    if (!card || event.target.closest("[role=group], [aria-expanded=true]")) return;
+    const list = [...(feedRef.current?.querySelectorAll<HTMLElement>(".assistant-card") ?? [])];
+    const next = list[list.indexOf(card) + (event.key === "ArrowDown" ? 1 : -1)];
+    event.preventDefault();
+    if (!next) return;
+    next.focus();
+    next.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+  }
+
+  return (
+    <div ref={feedRef} className="assistant-feed" data-mode={mode} aria-label={c.label} role="region" onKeyDown={moveCard}>
+      <section className="assistant-feed__brief" aria-live="polite" aria-busy={!ready}>
+        <span className="assistant-feed__portrait" data-thinking={!ready}>
+          <RepresentativeImage />
+          {!ready && !reduced && <span className="assistant-feed__orb"><ActivityOrb state="working" /></span>}
+        </span>
+        <div className="assistant-feed__brief-body">
+          <p className="assistant-feed__who">{c.who} · {c.briefAt(now.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }))}</p>
+          {!ready ? <AssistantWorking label={mobileText.reading} /> : (
+            <BriefText phone={mode === "phone"}>
+              <span>{c.greeting(now.getHours())} </span>
+              {renderSegments(segments, Infinity)}
+            </BriefText>
+          )}
+        </div>
+      </section>
+
+      {ready && attention}
+
+      {cardsVisible && <>
+        {(cards.length > 0 || completion > 0) && <h2 className="assistant-feed__section">{c.section}</h2>}
+        <div className={mode === "phone" ? "assistant-deck" : "assistant-stack"}>
+        {cards.flatMap((card, index) => [
+          ...(index === lineSlot ? [lineNode] : []),
+          resultLine?.itemId === card.item.id
+            ? <div key={card.item.id} className="assistant-result-line">{resultLine.node}</div>
+            : <AssistantActionCard key={card.item.id} card={card} index={index} now={now}
+          open={openItemId === card.item.id} held={heldItemId === card.item.id} onOpen={() => onOpen(card.item)}
+          onPromote={async (input) => {
+            approvedSlot.current[card.item.id] = index;
+            await onPromote(card.item, input);
+            clearSavedInflowDraft(card.item);
+            setAssignedAny(true);
+          }} />,
+        ])}
+        {lineSlot === cards.length && lineNode}
+        {completion > 0 && <article className="assistant-card" tabIndex={-1} data-kind="completion" style={{ "--card-index": cards.length } as CSSProperties}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            onOpenCompletion();
+          }}>
+          <p className="assistant-card__kicker"><span className="assistant-card__dot" aria-hidden="true" />{c.chips.completion}</p>
+          <h3 className="assistant-card__title">{c.completionTitle(completionCount ?? String(completion))}</h3>
+          <p className="assistant-card__say">{c.completionSay}</p>
+          <div className="assistant-card__actions">
+            <button type="button" className="primary-button focus-visible-control" onClick={onOpenCompletion}>
+              <CheckCheck aria-hidden="true" />{c.completionOpen}
+            </button>
+          </div>
+        </article>}
+        </div>
+        {!cards.length && !completion && assignedAny && <p className="assistant-feed__quiet">{c.allDone}</p>}
+        <p className="assistant-feed__quiet">
+          {brief && brief.quietCount > 0 && <span>{c.quiet(brief.quietCount)}</span>}
+          <button type="button" className="assistant-feed__link focus-visible-control" onClick={onOpenAll}>
+            {c.openAll}<ChevronRight aria-hidden="true" />
+          </button>
+        </p>
+        {footer}
+      </>}
+    </div>
+  );
+}
+
+function BriefText({ phone, children }: { phone: boolean; children: ReactNode }) {
+  // On the phone the briefing is the page heading; on the desk the header keeps it.
+  return phone
+    ? <h1 id="home-overview-title" tabIndex={-1} className="assistant-feed__text">{children}</h1>
+    : <p className="assistant-feed__text">{children}</p>;
+}
+
+function renderSegments(segments: { text: string; strong?: boolean }[], shown: number) {
+  let left = shown;
+  return segments.map((segment, i) => {
+    if (left <= 0) return null;
+    const text = segment.text.slice(0, left);
+    left -= segment.text.length;
+    return segment.strong ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>;
+  });
+}
+
+function dueLabel(iso: string | null | undefined, now: Date) {
+  if (!iso) return undefined;
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  // One pattern with the plan screen: a near day by name, then "오후 3:00".
+  const time = date.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit", hour12: true });
+  const sameDay = date.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  if (sameDay) return `오늘 ${time}`;
+  if (date.toDateString() === tomorrow.toDateString()) return `내일 ${time}`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${time}`;
+}
+
+function AssistantActionCard({ card, index, now, open, held, onOpen, onPromote }: {
+  card: AssistantCard;
+  index: number;
+  now: Date;
+  open: boolean;
+  held: boolean;
+  onOpen(): void;
+  onPromote(input: PromoteInflowInput): Promise<void>;
+}) {
+  const { item, decision, kind } = card;
+  const [picked, setPicked] = useState<string>();
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const input = quickPromotionInput(item, picked ? { assigneeName: picked } : {});
+  const needsOwner = !input && (kind === "owner" || (kind === "urgent" && decision?.missing.includes("assignee"))) && !picked;
+  const options = (item.assigneeOptions ?? []).slice(0, 4);
+  const evidence = item.assignmentEvidence;
+  const assignee = picked ?? (decision?.assignee || undefined);
+  const age = formatHomeInflowAge(Date.parse(item.receivedAt), now.getTime());
+  const quote = kind === "urgent" ? item.urgentBugEvidence?.productionImpact.quote
+    : evidence?.assignee?.quote ?? evidence?.deadline?.quote ?? evidence?.priority?.quote;
+  const missing = decision?.missing.filter(field => field !== "basis").map(field => studio.fields[field]).join("·");
+  const say = kind === "urgent" ? c.say.urgent(Boolean(input)) : kind === "ready" ? c.say.ready
+    : kind === "owner" ? c.say.owner : c.say.judgment(missing || studio.fields.basis);
+  const due = dueLabel(item.suggestedDueAt, now);
+  const notify = Boolean(input?.assigneeName && item.notifiableAssigneeNames?.includes(input.assigneeName));
+  const itsmId = input?.itsmIssueUrl && !input.skipItsmSync ? input.itsmIssueUrl.split("/issues/").pop() : undefined;
+  const writes = input ? c.writes([
+    notify && input.assigneeName ? c.writeNotify(input.assigneeName) : c.writeNoNotify,
+    c.writeReply,
+    ...(itsmId ? [c.writeItsm(itsmId)] : []),
+  ]) : undefined;
+
+  async function approve() {
+    if (!input || working) return;
+    setWorking(true);
+    setFailed(false);
+    try {
+      await onPromote(input);
+    } catch (error) {
+      setFailed(!isApprovalUndone(error));
+      setWorking(false);
+    }
+  }
+
+  return (
+    <article className="assistant-card" tabIndex={-1} data-kind={kind} data-open={open || undefined} data-working={working || undefined}
+      onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
+        // Enter on the card itself does what its main button does: approve a ready plan, or open it to decide.
+        if (event.target !== event.currentTarget || event.key !== "Enter" || event.nativeEvent.isComposing || working) return;
+        event.preventDefault();
+        if (input) void approve(); else onOpen();
+      }}
+      aria-labelledby={`assistant-card-${item.id}`} style={{ "--card-index": index } as CSSProperties}>
+      <p className="assistant-card__kicker">
+        <span className="assistant-card__dot" aria-hidden="true" />
+        <span>{c.kind[kind]}</span>
+        <span className="assistant-card__meta">{c.sender(item.senderName, age)}</span>
+      </p>
+      <h3 id={`assistant-card-${item.id}`} className="assistant-card__title">{item.suggestedTaskTitle || item.analysisSummary || item.sourceName}</h3>
+      <p className="assistant-card__say">{say}</p>
+      <dl className="assistant-card__fields">
+        <div><dt>{c.field.assignee}</dt><dd data-missing={!assignee || undefined}>{assignee ?? c.choose}</dd></div>
+        <div><dt>{c.field.priority}{!evidence?.priority?.quote && kind !== "urgent" && <AiTag />}</dt><dd>{c.priority(item.suggestedPriority)}</dd></div>
+        <div><dt>{c.field.deadline}{!evidence?.deadline?.quote && <AiTag />}</dt><dd data-missing={!due || undefined}>{due ?? c.choose}</dd></div>
+      </dl>
+      {quote && <blockquote className="assistant-card__quote">“{quote}”</blockquote>}
+      {(needsOwner || picked) && options.length > 0 && <div className="assistant-card__pick" role="group" aria-label={c.pick}>
+        {options.map(name => <button key={name} type="button" className="focus-visible-control" aria-pressed={picked === name}
+          disabled={working} onClick={() => setPicked(previous => previous === name ? undefined : name)}>
+          <span aria-hidden="true">{name.slice(0, 1)}</span>{name}
+        </button>)}
+      </div>}
+      {writes && !working && <p className="assistant-card__writes">{writes}</p>}
+      {working ? <AssistantWorking label={held ? c.holding(input?.assigneeName) : c.working(input?.assigneeName, notify)} /> : <div className="assistant-card__actions">
+        <button type="button" className="text-button focus-visible-control" aria-expanded={open} onClick={onOpen}>
+          {c.evidence}<ChevronRight aria-hidden="true" />
+        </button>
+        {input ? <button type="button" className="primary-button focus-visible-control" onClick={() => void approve()}>
+          {picked ? c.assignTo(picked) : c.approve}
+        </button> : needsOwner ? <button type="button" className="primary-button focus-visible-control" disabled>{c.chooseFirst}</button>
+          : <button type="button" className="secondary-button focus-visible-control" onClick={onOpen}>{c.review}</button>}
+      </div>}
+      {failed && <p className="assistant-card__error" role="alert">{c.failed}</p>}
+    </article>
+  );
+}
+
+function AiTag() {
+  // The meaning lives in text, not a hover title, so a screen reader hears why the value is a guess.
+  return <span className="assistant-card__ai" title={c.aiHint}>
+    {" "}<span aria-hidden="true">{c.ai}</span><span className="sr-only">{c.aiHint}</span>
+  </span>;
+}

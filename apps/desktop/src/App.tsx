@@ -1,3 +1,4 @@
+import { ApprovalUndone, approvalHoldMs, createApprovalHolds } from "./approvalHold";
 import { executeDeckMutation } from "./open-deck-mutations";
 import {
   useOpenDeckBridge,
@@ -5,20 +6,31 @@ import {
   type DeckAction,
 } from "./open-deck-bridge";
 import { useTaskCompletion } from "./components/TaskCompletionDialog";
+import { SkeletonBlock } from "./components/ContentSkeleton";
 import { retryDeliveryRecovery } from "./api/deliveryRecovery";
+import { retryWebhookDelivery } from "./api/webhooks";
+import { AssignmentReceipt } from "./components/AssignmentReceipt";
+import { WorkspaceActionFeedback, useWorkFeedback } from "./components/WorkFeedback";
+import type { WorkFeedbackAction } from "./copy/workFeedback";
+import { createPortal } from "react-dom";
+import { useAssignmentReceipt } from "./useAssignmentReceipt";
+import { assignmentReceiptCopy } from "./copy/assignmentReceipt";
 import { approveInflowChange } from "./api/inflowChanges";
 import { InflowChangeDialog } from "./components/InflowChangeDialog";
-import { requestTicketDraft } from "./api/ticketPrompt";
+import { askReviewQuestion, requestTicketDraft } from "./api/ticketPrompt";
+import { RequestQuestionRuntime } from "./components/RequestQuestion";
 import { TicketPromptRuntime, createTicketPromptSession } from "./ticket-prompt-runtime";
 import type { TicketDraftRequest } from "./ticket-prompt";
 import { Server, Sparkles } from "lucide-react";
 import { ScheduledWorkPanel } from "./components/ScheduledWorkPanel";
+import { readHomeAppearance, saveHomeAppearance, type HomeAppearance } from "./homeAppearance";
 import {
   readShortcuts,
   saveShortcuts,
   type Shortcuts,
 } from "./keyboardShortcuts";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   configureDesktopInflowNotifications,
@@ -29,6 +41,7 @@ import {
 } from "./desktop-inflow-notifications";
 import { fetchPushRegistration } from "./api/push";
 import {
+  type ComponentProps,
   lazy,
   startTransition,
   Suspense,
@@ -80,6 +93,8 @@ import {
   updateScheduleEntry,
   fetchPlanning,
   fetchOpenTasks,
+  fetchDeadlineFollowups,
+  approveDeadlineFollowup,
   PlanningRequestError,
   type PlanningSnapshot,
   type ScheduleEntry,
@@ -203,6 +218,9 @@ import {
 } from "./api/agent";
 import { assistantResponseAfterLatestRequest } from "./components/conversationResponse";
 import { HomeWorkspace } from "./components/HomeWorkspace";
+import { GoogleChatRecoveryNotice } from "./components/ProjectChatAccounts";
+import { chatAccountsCopy } from "./copy/chatAccounts";
+import { usedGoogleChatAccountsNeedingReauth } from "./googleChatRecovery";
 import type { HomeChatDraft } from "./components/HomeChatEntry";
 import { CompletionReviewPanel } from "./components/CompletionReviewPanel";
 import { type PromoteGmailInflowInput } from "./components/GmailInflowReview";
@@ -278,7 +296,7 @@ import {
   DeliveryFeedback,
   type DeliveryNotice,
 } from "./components/DeliveryAttention";
-import { inflowFailureKey, manualDeliveryFailures } from "./deliveryAttention";
+import { actionableDeliveryFailureCount, inflowFailureKey, manualDeliveryFailures } from "./deliveryAttention";
 import { deliveryAttentionCopy } from "./copy/deliveryAttention";
 import {
   markInflowSeenBatch,
@@ -299,11 +317,19 @@ type GmailAction =
   | { kind: "authorizing"; workspaceId: string; accountId?: string }
   | { kind: "syncing" | "disconnecting"; accountId: string };
 
-const ConversationWorkspace = lazy(() =>
-  import("./components/ConversationWorkspace").then((module) => ({
+// Once preloaded, the module is used directly: a lazy component still suspends on its first render.
+let loadedConversationWorkspace: typeof import("./components/ConversationWorkspace") | undefined;
+const loadConversationWorkspace = () =>
+  import("./components/ConversationWorkspace").then((module) => (loadedConversationWorkspace = module));
+const LazyConversationWorkspace = lazy(() =>
+  loadConversationWorkspace().then((module) => ({
     default: module.ConversationWorkspace,
   })),
 );
+const ConversationWorkspace = (props: ComponentProps<typeof LazyConversationWorkspace>) => {
+  const Loaded = loadedConversationWorkspace?.ConversationWorkspace;
+  return Loaded ? <Loaded {...props} /> : <LazyConversationWorkspace {...props} />;
+};
 const DecisionInboxWorkspace = lazy(() =>
   import("./components/DecisionInboxWorkspace").then((module) => ({
     default: module.DecisionInboxWorkspace,
@@ -335,7 +361,7 @@ const SettingsWorkspace = lazy(() =>
   })),
 );
 
-export default function App() {
+export default function App({ previewHomeAppearance }: { previewHomeAppearance?: HomeAppearance }) {
   const mobileLayout = useMobileLayout();
   const apiBaseUrl = personalServerBaseUrl ?? "";
   const [deckIntent, setDeckIntent] = useState<{ id: number; view: string }>();
@@ -350,6 +376,16 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [destination, setDestination] = useState<OsDestination>("home");
   const [shortcuts, setShortcuts] = useState(readShortcuts);
+  const [homeAppearance, setHomeAppearance] = useState(() => previewHomeAppearance ?? readHomeAppearance());
+  // Only a switch the user flipped is remembered, so an untouched install keeps following the default.
+  const homeAppearanceChosen = useRef(false);
+  useEffect(() => {
+    if (homeAppearanceChosen.current && !previewHomeAppearance) saveHomeAppearance(homeAppearance);
+  }, [homeAppearance, previewHomeAppearance]);
+  const toggleHomeAppearance = () => {
+    homeAppearanceChosen.current = true;
+    setHomeAppearance((previous) => previous === "assistant" ? "classic" : "assistant");
+  };
   const [shortcutComposerFocus, setShortcutComposerFocus] = useState(false);
   const consumeShortcutComposerFocus = useCallback(
     () => setShortcutComposerFocus(false),
@@ -364,7 +400,20 @@ export default function App() {
   );
   const reportedInflowFailures = useRef(new Set<string>());
   const homeChatVisible = destination === "home" && homeChatOpen;
+  // On the AI home a question is answered in place, on the phone and the desk alike, like a chat app:
+  // the home stays, the conversation opens where the briefing was. The classic home keeps the chat page.
+  const inlineChat = homeChatVisible && homeAppearance === "assistant";
+  // The AI home answers in place, so have the conversation view ready before the first question:
+  // otherwise its first load would blank the whole home for a moment.
+  useEffect(() => {
+    if (destination !== "home" || homeAppearance !== "assistant") return;
+    const timer = window.setTimeout(() => void loadConversationWorkspace().catch(() => undefined), 300);
+    return () => window.clearTimeout(timer);
+  }, [destination, homeAppearance]);
+  const [inlineChatSelected, setInlineChatSelected] = useState(false);
+  const homeConversationForeground = homeChatVisible && (!inlineChat || inlineChatSelected);
   const [homeChatDraft, setHomeChatDraft] = useState<HomeChatDraft>({ text: "" });
+  const homeComposerRef = useRef<HTMLInputElement>(null);
   const [chatHistoryView, setChatHistoryView] = useState<"list" | "thread">();
   const [chatHistoryJobs, setChatHistoryJobs] = useState<ConversationJobs>({});
   const homeChatEntryGenerationRef = useRef(0);
@@ -414,10 +463,18 @@ export default function App() {
   const [projectItsmConnection, setProjectItsmConnection] =
     useState<ProjectItsmConnectionSnapshot>();
   const [googleChatAccountsAvailable, setGoogleChatAccountsAvailable] =
-    useState(false);
+    useState<boolean>();
   const [googleChatAccounts, setGoogleChatAccounts] = useState<
     GoogleChatAccount[]
   >([]);
+  const [googleChatAccountsLoadFailed, setGoogleChatAccountsLoadFailed] =
+    useState(false);
+  const [googleChatAuthorizationLaunching, setGoogleChatAuthorizationLaunching] =
+    useState(false);
+  const [googleChatAuthorizationError, setGoogleChatAuthorizationError] =
+    useState<string>();
+  const chatAuthorizationLaunchRef = useRef(false);
+  const chatAuthorizationWindow = useRef<Window | undefined>(undefined);
   const chatAuthorizationBaseline = useRef<ReadonlyMap<string, number>>(
     new Map(),
   );
@@ -454,6 +511,8 @@ export default function App() {
     PlanningEditTarget | undefined
   >();
   const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectDirectoryLoading, setProjectDirectoryLoading] = useState(false);
+  const [projectDirectoryScope, setProjectDirectoryScope] = useState<string>();
   const [webhooksLoading, setWebhooksLoading] = useState(false);
   const [itsmLoading, setItsmLoading] = useState(false);
   const [itsmSaving, setItsmSaving] = useState(false);
@@ -559,6 +618,7 @@ export default function App() {
   const projectItsmRequestGateRef = useRef(new LatestRequestGate());
   const homeRequestGateRef = useRef(new LatestRequestGate());
   const projectInflowRequestGateRef = useRef(new LatestRequestGate());
+  const projectDirectoryRequestGateRef = useRef(new LatestRequestGate());
   const chatAccountsRequestGateRef = useRef(new LatestRequestGate());
   const decisionInboxRequestGateRef = useRef(new LatestRequestGate());
   const openedAuthenticationUrl = useRef<string | undefined>(undefined);
@@ -661,6 +721,62 @@ export default function App() {
     },
     [refreshActiveSession],
   );
+  const {
+    notice: workNotice,
+    run: runWorkFeedback,
+    clear: clearWorkFeedback,
+    dismiss: dismissWorkFeedback,
+  } = useWorkFeedback();
+  const withWorkFeedback = useCallback(
+    <T,>(
+      action: WorkFeedbackAction,
+      operation: (accessToken: string) => Promise<T>,
+      confirmed?: (result: T) => boolean,
+    ) =>
+      runWorkFeedback(action, () => withAuthenticatedSession(operation), confirmed),
+    [runWorkFeedback, withAuthenticatedSession],
+  );
+  const [registeredHomeTasks, setRegisteredHomeTasks] = useState<Task[]>([]);
+  const lastRegisteredHomeTaskId = useRef<string>(undefined);
+  const exposeRegisteredHomeTask = useCallback((task: Task) => {
+    if (task.status !== "open" || lastRegisteredHomeTaskId.current === task.id)
+      return;
+    lastRegisteredHomeTaskId.current = task.id;
+    setRegisteredHomeTasks((current) => [
+      ...current.filter((entry) => entry.id !== task.id),
+      task,
+    ]);
+  }, []);
+  const releaseRegisteredHomeTask = useCallback((id: string) => {
+    setRegisteredHomeTasks((current) =>
+      current.some((task) => task.id === id)
+        ? current.filter((task) => task.id !== id)
+        : current,
+    );
+  }, []);
+  useEffect(() => {
+    if (tokens) return;
+    lastRegisteredHomeTaskId.current = undefined;
+    setRegisteredHomeTasks([]);
+  }, [tokens]);
+  const [approvalHolds] = useState(createApprovalHolds);
+  const assignment = useAssignmentReceipt({
+    base: apiBaseUrl,
+    authenticate: withAuthenticatedSession,
+    onRegisteredTask: exposeRegisteredHomeTask,
+    visible: destination === "home" && !homeConversationForeground
+      ? "home"
+      : destination === "projects" ? "projects" : undefined,
+    sessionActive: Boolean(tokens),
+  });
+  const [expandedHomeAssignmentKey, setExpandedHomeAssignmentKey] = useState<number>();
+  const assignmentReceipt = assignment.receipt;
+  const visibleAssignment =
+    assignmentReceipt &&
+    (assignmentReceipt.origin === "home" ||
+      assignmentReceipt.item.projectId === selectedProjectId)
+      ? assignmentReceipt
+      : undefined;
 
   const generateTicketDraft = useCallback(
     (request: TicketDraftRequest, signal: AbortSignal) =>
@@ -670,6 +786,9 @@ export default function App() {
     [apiBaseUrl, withAuthenticatedSession],
   );
   const ticketPromptSession = useMemo(createTicketPromptSession, []);
+  const askAboutRequest = useCallback((question: string, context: string, signal: AbortSignal) =>
+    withAuthenticatedSession((token) => askReviewQuestion(apiBaseUrl, token, question, context, signal)),
+    [apiBaseUrl, withAuthenticatedSession]);
   const ticketPromptRuntime = useMemo(
     () => ({ generate: generateTicketDraft, session: ticketPromptSession }),
     [generateTicketDraft, ticketPromptSession],
@@ -762,14 +881,31 @@ export default function App() {
     [homeSnapshot],
   );
   useEffect(() => {
+    if (!import.meta.env.DEV || new URLSearchParams(location.search).get("review") !== "home-flow") return;
+    const showUpdatedFixture = () => void loadHomeSnapshot({ background: true });
+    window.addEventListener("preview:home-flow-ready", showUpdatedFixture);
+    return () => window.removeEventListener("preview:home-flow-ready", showUpdatedFixture);
+  }, [loadHomeSnapshot]);
+  useEffect(() => {
     if (!homeSnapshot) return;
     const prior = knownDeliveryFailures.current;
     knownDeliveryFailures.current = manualFailures;
     const newlyFailed =
       prior &&
-      [...manualFailures].some(
-        (key) => !prior.has(key) && !reportedInflowFailures.current.has(key),
-      );
+      [...manualFailures].some((key) => {
+        if (prior.has(key) || reportedInflowFailures.current.has(key))
+          return false;
+        const data = visibleAssignment?.data;
+        if (!visibleAssignment || data?.registration !== "promoted" || !data.taskId)
+          return true;
+        const { item } = visibleAssignment;
+        if (key === `chat:${item.projectId}:${item.conversationId ?? item.id}:promoted`)
+          return data.reaction !== "failed" && data.reply !== "failed";
+        return !data.deliveries.some(
+          ({ id, kind, status }) =>
+            status === "failed" && key === `delivery:${kind}:${id}`,
+        );
+      });
     for (const key of manualFailures) reportedInflowFailures.current.delete(key);
     if (
       newlyFailed &&
@@ -783,7 +919,7 @@ export default function App() {
         failed: true,
       });
     }
-  }, [deliveryWatchStarted, destination, homeSnapshot, manualFailures]);
+  }, [deliveryWatchStarted, destination, homeSnapshot, manualFailures, visibleAssignment]);
 
   useEffect(() => {
     if (!tokens || deliveryWatchStarted === undefined) return;
@@ -811,17 +947,22 @@ export default function App() {
     navigate("decisions", { openDeliveryRecovery: true });
   }
 
-  function showInflowDeliveryFailure(item: ProjectInflowItem): boolean {
+  function showInflowDeliveryFailure(
+    item: ProjectInflowItem,
+    showNotice = true,
+  ): boolean {
     const key = inflowFailureKey(item);
     if (!key) return false;
-    reportedInflowFailures.current.add(key);
-    setDeliveryNotice({
-      message:
-        item.status === "dismissed"
-          ? deliveryAttentionCopy.dismissedNotice
-          : deliveryAttentionCopy.promotedNotice,
-      failed: true,
-    });
+    if (showNotice) {
+      reportedInflowFailures.current.add(key);
+      setDeliveryNotice({
+        message:
+          item.status === "dismissed"
+            ? deliveryAttentionCopy.dismissedNotice
+            : deliveryAttentionCopy.promotedNotice,
+        failed: true,
+      });
+    }
     return true;
   }
 
@@ -1450,18 +1591,34 @@ export default function App() {
         return undefined;
       setGoogleChatAccountsAvailable(connection.available);
       setGoogleChatAccounts(connection.items);
+      setGoogleChatAccountsLoadFailed(false);
       return connection.items;
     } catch {
       if (chatAccountsRequestGateRef.current.isCurrent(generation))
-        setInflowError(copy.projects.inflowLoadProblem);
+        setGoogleChatAccountsLoadFailed(true);
       return undefined;
     }
   }, [apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const beginGoogleChatConnection = useCallback(async (): Promise<void> => {
-    if (!tokens || inflowSaving) return;
-    setInflowSaving(true);
-    setInflowError(undefined);
+    if (
+      !tokens ||
+      !googleChatAccountsAvailable ||
+      chatAuthorizationLaunchRef.current ||
+      googleChatAuthorizationExpiresAt
+    ) return;
+    const native = isTauri();
+    // Keep browser popup creation inside the click, before waiting on the server.
+    const loginWindow = native ? undefined : window.open("about:blank", "_blank");
+    if (!native && !loginWindow) {
+      setGoogleChatAuthorizationError(chatAccountsCopy.launchFailed);
+      return;
+    }
+    if (loginWindow) loginWindow.opener = null;
+    chatAuthorizationLaunchRef.current = true;
+    setGoogleChatAuthorizationLaunching(true);
+    setGoogleChatAuthorizationError(undefined);
+    setGoogleChatAuthorizationExpiresAt(undefined);
     chatAuthorizationBaseline.current = new Map(
       googleChatAccounts.map((account) => [account.id, account.version]),
     );
@@ -1469,17 +1626,32 @@ export default function App() {
       const authorization = await withAuthenticatedSession((accessToken) =>
         startGoogleChatAuthorization(apiBaseUrl, accessToken),
       );
-      await openExternalUrl(authorization.authorizationUrl);
+      if (!activeSessionRef.current) {
+        loginWindow?.close();
+        return;
+      }
+      if (new URL(authorization.authorizationUrl).protocol !== "https:")
+        throw new Error("unexpected authorization URL");
+      if (loginWindow) {
+        if (loginWindow.closed) throw new Error("login window closed");
+        loginWindow.location.replace(authorization.authorizationUrl);
+        chatAuthorizationWindow.current = loginWindow;
+      } else {
+        await openExternalUrl(authorization.authorizationUrl);
+      }
       setGoogleChatAuthorizationExpiresAt(authorization.expiresAt);
     } catch {
-      setInflowError(copy.projects.inflowSourceProblem);
+      loginWindow?.close();
+      setGoogleChatAuthorizationError(chatAccountsCopy.launchFailed);
     } finally {
-      setInflowSaving(false);
+      chatAuthorizationLaunchRef.current = false;
+      setGoogleChatAuthorizationLaunching(false);
     }
   }, [
     apiBaseUrl,
     googleChatAccounts,
-    inflowSaving,
+    googleChatAccountsAvailable,
+    googleChatAuthorizationExpiresAt,
     tokens,
     withAuthenticatedSession,
   ]);
@@ -1804,9 +1976,18 @@ export default function App() {
   );
 
   const loadProjectsForWorkspace = useCallback(
-    async (workspaceId: string, preferredProjectId?: string) => {
-      if (!tokens) return false;
-      setProjectsLoading(true);
+    async (
+      workspaceId: string,
+      preferredProjectId?: string,
+      openWorkspace = false,
+    ) => {
+      if (
+        !tokens ||
+        (!openWorkspace && selectedWorkspaceIdRef.current !== workspaceId)
+      ) return false;
+      const gate = projectDirectoryRequestGateRef.current;
+      const generation = gate.begin();
+      setProjectDirectoryLoading(true);
       setProjectsError(undefined);
       setWeeklyReportError(undefined);
       try {
@@ -1824,6 +2005,7 @@ export default function App() {
           ]);
           return { items, report, history };
         });
+        if (!gate.isCurrent(generation)) return false;
         setProjects(result.items);
         setWeeklyReport(result.report);
         setWeeklyReportHistory(result.history);
@@ -1838,6 +2020,7 @@ export default function App() {
         });
         return true;
       } catch {
+        if (!gate.isCurrent(generation)) return false;
         setProjects([]);
         setWeeklyReport(undefined);
         setWeeklyReportHistory([]);
@@ -1846,7 +2029,10 @@ export default function App() {
         setProjectsError(copy.messages.projectsLoadNotice);
         return false;
       } finally {
-        setProjectsLoading(false);
+        if (gate.isCurrent(generation)) {
+          setProjectDirectoryScope(workspaceId);
+          setProjectDirectoryLoading(false);
+        }
       }
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
@@ -1911,7 +2097,7 @@ export default function App() {
       setReportsSaving(true);
       setReportsError(undefined);
       try {
-        const report = await withAuthenticatedSession((accessToken) =>
+        const report = await withWorkFeedback("reportCreate", (accessToken) =>
           createProjectWeeklyReportRequest(
             apiBaseUrl,
             accessToken,
@@ -1929,7 +2115,7 @@ export default function App() {
         setReportsSaving(false);
       }
     },
-    [apiBaseUrl, tokens, withAuthenticatedSession],
+    [apiBaseUrl, tokens, withWorkFeedback],
   );
 
   const updateProjectReport = useCallback(
@@ -1941,7 +2127,7 @@ export default function App() {
       setReportsSaving(true);
       setReportsError(undefined);
       try {
-        const updated = await withAuthenticatedSession((accessToken) =>
+        const updated = await withWorkFeedback("reportSave", (accessToken) =>
           updateReportRequest(apiBaseUrl, accessToken, report, content),
         );
         setProjectReports((current) =>
@@ -1953,7 +2139,7 @@ export default function App() {
         setReportsSaving(false);
       }
     },
-    [apiBaseUrl, tokens, withAuthenticatedSession],
+    [apiBaseUrl, tokens, withWorkFeedback],
   );
 
   const finalizeProjectReport = useCallback(
@@ -1962,7 +2148,7 @@ export default function App() {
       setReportsSaving(true);
       setReportsError(undefined);
       try {
-        const finalized = await withAuthenticatedSession((accessToken) =>
+        const finalized = await withWorkFeedback("reportFinalize", (accessToken) =>
           finalizeReportRequest(apiBaseUrl, accessToken, report),
         );
         setProjectReports((current) =>
@@ -1974,7 +2160,7 @@ export default function App() {
         setReportsSaving(false);
       }
     },
-    [apiBaseUrl, tokens, withAuthenticatedSession],
+    [apiBaseUrl, tokens, withWorkFeedback],
   );
 
   const loadProjectWebhooks = useCallback(
@@ -2415,10 +2601,14 @@ export default function App() {
       await clearDeviceSession();
     } finally {
       activeSessionRef.current = undefined;
+      chatAuthorizationWindow.current?.close();
+      chatAuthorizationWindow.current = undefined;
       setTokens(undefined);
       setHomeChatOpen(false);
       setDeliveryNotice(undefined);
       setDeliveryWatchStarted(undefined);
+      clearWorkFeedback();
+      assignment.close();
       setRecoveryEntry(0);
       knownDeliveryFailures.current = undefined;
       reportedInflowFailures.current.clear();
@@ -2430,8 +2620,16 @@ export default function App() {
       setHomeSnapshot(undefined);
       setHomeError(undefined);
       homeRequestGateRef.current.invalidate();
+      projectDirectoryRequestGateRef.current.invalidate();
+      setProjectDirectoryLoading(false);
+      setProjectDirectoryScope(undefined);
       projectInflowRequestGateRef.current.invalidate();
       chatAccountsRequestGateRef.current.invalidate();
+      setGoogleChatAccounts([]);
+      setGoogleChatAccountsAvailable(undefined);
+      setGoogleChatAccountsLoadFailed(false);
+      setGoogleChatAuthorizationExpiresAt(undefined);
+      setGoogleChatAuthorizationError(undefined);
       decisionInboxRequestGateRef.current.invalidate();
       setDecisionRecommendations([]);
       setDecisionInflowItems([]);
@@ -2868,6 +3066,36 @@ export default function App() {
     void loadGmailAccounts();
   }, [destination, loadGmailAccounts]);
 
+  // A broken calendar or mail connection is something the owner must not miss. The home checks both each
+  // time it is opened, so a connection fixed in settings clears the notice on the way back.
+  const homeConnectionsChecked = useRef(false);
+  useEffect(() => {
+    if (destination !== "home") {
+      homeConnectionsChecked.current = false;
+      return;
+    }
+    if (!tokens || homeConnectionsChecked.current) return;
+    homeConnectionsChecked.current = true;
+    void loadGoogleCalendarConnection();
+    void loadGmailAccounts();
+  }, [destination, tokens, loadGoogleCalendarConnection, loadGmailAccounts]);
+  const homeConnectionIssues = useMemo(() => {
+    const calendarBroken =
+      Boolean(calendarError) ||
+      calendarConnection?.status === "reauth_required" ||
+      calendarConnection?.status === "revoked" ||
+      calendarConnection?.status === "error" ||
+      (calendarConnection?.status === "active" && Boolean(calendarConnection.lastErrorCode));
+    const gmailBroken =
+      gmailAccountsAvailable &&
+      (Boolean(gmailError) ||
+        gmailAccounts.some((account) => account.status === "reauth_required" || account.status === "error"));
+    return [
+      ...(calendarBroken ? [copy.settings.calendarTitle] : []),
+      ...(gmailBroken ? ["Gmail"] : []),
+    ];
+  }, [calendarConnection, calendarError, gmailAccounts, gmailAccountsAvailable, gmailError]);
+
   useEffect(() => {
     if (!tokens || !calendarAuthorizationExpiresAt) return;
     let current = true;
@@ -3020,7 +3248,7 @@ export default function App() {
   }, [destination, loadGoals]);
 
   useEffect(() => {
-    if (destination !== "projects") return;
+    if (destination !== "projects" && destination !== "home") return;
     void loadGoogleChatAccounts();
   }, [destination, loadGoogleChatAccounts]);
 
@@ -3085,13 +3313,19 @@ export default function App() {
     if (!tokens || !googleChatAuthorizationExpiresAt) return;
     const expiresAt = new Date(googleChatAuthorizationExpiresAt).getTime();
     if (expiresAt <= Date.now()) {
+      chatAuthorizationWindow.current = undefined;
       setGoogleChatAuthorizationExpiresAt(undefined);
+      setGoogleChatAuthorizationError(chatAccountsCopy.expired);
       return;
     }
     let current = true;
     const poll = async () => {
       if (expiresAt <= Date.now()) {
-        if (current) setGoogleChatAuthorizationExpiresAt(undefined);
+        if (current) {
+          chatAuthorizationWindow.current = undefined;
+          setGoogleChatAuthorizationExpiresAt(undefined);
+          setGoogleChatAuthorizationError(chatAccountsCopy.expired);
+        }
         return;
       }
       const accounts = await loadGoogleChatAccounts();
@@ -3103,6 +3337,7 @@ export default function App() {
           chatAuthorizationBaseline.current,
         )
       ) {
+        chatAuthorizationWindow.current = undefined;
         setGoogleChatAuthorizationExpiresAt(undefined);
       }
     };
@@ -3175,7 +3410,7 @@ export default function App() {
         .find((item) => item.type === "schedule");
       await Promise.all([
         project
-          ? loadProjectsForWorkspace(project.workspaceId, project.id).then(
+          ? loadProjectsForWorkspace(project.workspaceId, project.id, true).then(
               (loaded) => {
                 if (loaded) setSelectedWorkspaceId(project.workspaceId);
               },
@@ -3400,7 +3635,7 @@ export default function App() {
   }
 
   function openHomeAssistant() {
-    if (homeChatVisible) {
+    if (homeConversationForeground) {
       document.getElementById("agent-message")?.focus();
       return;
     }
@@ -3420,6 +3655,12 @@ export default function App() {
 
   function openQuestionFromShortcut() {
     if (destination === "home") {
+      // On the AI overview, asking means writing in the current workspace, not navigating.
+      const input = homeComposerRef.current;
+      if (homeAppearance === "assistant" && !homeConversationForeground && input && !input.disabled && input.getClientRects().length) {
+        input.focus();
+        return;
+      }
       openHomeAssistant();
       setShortcutComposerFocus(true);
     } else if (destination === "chat") {
@@ -3506,8 +3747,10 @@ export default function App() {
 
   const { requestCompletion, completionDialog } = useTaskCompletion(
     async (task, note) => {
-      const completed = await withAuthenticatedSession((accessToken) =>
-        completeTask(apiBaseUrl, accessToken, task, note),
+      const completed = await withWorkFeedback(
+        "taskComplete",
+        (accessToken) => completeTask(apiBaseUrl, accessToken, task, note),
+        (result) => result.status === "completed",
       );
       if (completed.status === "completed" && task.projectId)
         setDeliveryWatchStarted(Date.now());
@@ -3531,6 +3774,7 @@ export default function App() {
   }
 
   function applyCompletedTask(task: Task, completed: Task) {
+    releaseRegisteredHomeTask(task.id);
     homeRequestGateRef.current.invalidate();
     if (selectedProjectIdRef.current === task.projectId)
       projectInflowRequestGateRef.current.invalidate();
@@ -3692,7 +3936,7 @@ export default function App() {
       fetchTask(apiBaseUrl, accessToken, taskId),
     );
     if (currentTask.status === "open") return currentTask;
-    const restored = await withAuthenticatedSession((accessToken) =>
+    const restored = await withWorkFeedback("taskRestore", (accessToken) =>
       updateTask(apiBaseUrl, accessToken, currentTask, {
         title: currentTask.title,
         notes: currentTask.notes ?? undefined,
@@ -3741,9 +3985,10 @@ export default function App() {
   }): Promise<void> {
     setPlanningError(undefined);
     try {
-      const created = await withAuthenticatedSession((accessToken) =>
+      const created = await withWorkFeedback("taskCreate", (accessToken) =>
         createTask(apiBaseUrl, accessToken, input),
       );
+      exposeRegisteredHomeTask(created);
       setHighlightedScheduleId(undefined);
       setHighlightedPlanningTaskId(created.id);
       setPlanningSnapshot((current) =>
@@ -3775,7 +4020,7 @@ export default function App() {
     setPlanningError(undefined);
     const clientMutationId = createUuidV7();
     try {
-      const created = await withAuthenticatedSession((accessToken) =>
+      const created = await withWorkFeedback("scheduleCreate", (accessToken) =>
         createScheduleEntry(apiBaseUrl, accessToken, {
           ...input,
           clientMutationId,
@@ -3823,7 +4068,7 @@ export default function App() {
     },
   ): Promise<void> {
     setPlanningError(undefined);
-    const updated = await withAuthenticatedSession(async (accessToken) => {
+    const updated = await withWorkFeedback("taskSave", async (accessToken) => {
       try {
         return await updateTask(apiBaseUrl, accessToken, task, input);
       } catch (error) {
@@ -3877,9 +4122,10 @@ export default function App() {
   async function deletePlanningTask(task: Task): Promise<void> {
     setPlanningError(undefined);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("taskDelete", (accessToken) =>
         deleteTask(apiBaseUrl, accessToken, task),
       );
+      releaseRegisteredHomeTask(task.id);
       await cancelLocalReminder("task", task.id).catch(() => false);
       setHomeSnapshot((current) =>
         current
@@ -3944,7 +4190,7 @@ export default function App() {
   ): Promise<void> {
     if (!entry.editable) throw new Error("schedule is read only");
     setPlanningError(undefined);
-    const updated = await withAuthenticatedSession((accessToken) =>
+    const updated = await withWorkFeedback("scheduleSave", (accessToken) =>
       updateScheduleEntry(apiBaseUrl, accessToken, entry, input),
     );
     setPlanningSnapshot((current) =>
@@ -3966,7 +4212,7 @@ export default function App() {
   async function deletePlanningSchedule(entry: ScheduleEntry): Promise<void> {
     if (!entry.editable) throw new Error("schedule is read only");
     setPlanningError(undefined);
-    await withAuthenticatedSession((accessToken) =>
+    await withWorkFeedback("scheduleDelete", (accessToken) =>
       deleteScheduleEntry(apiBaseUrl, accessToken, entry),
     );
     await cancelLocalReminder("schedule", entry.id).catch(() => false);
@@ -3983,10 +4229,15 @@ export default function App() {
 
   function selectWorkspace(workspaceId: string) {
     if (workspaceId === selectedWorkspaceId) return;
+    projectDirectoryRequestGateRef.current.invalidate();
+    setProjectDirectoryLoading(true);
     setHighlightedProjectTaskId(undefined);
     setHighlightedProjectInflowId(undefined);
     setSelectedWorkspaceId(workspaceId);
     setSelectedProjectId(undefined);
+    setProjects([]);
+    setWeeklyReport(undefined);
+    setWeeklyReportHistory([]);
     setProjectTasks([]);
     setProjectReports([]);
   }
@@ -4003,6 +4254,7 @@ export default function App() {
     const loaded = await loadProjectsForWorkspace(
       project.workspaceId,
       project.id,
+      true,
     );
     if (!loaded) throw new Error("project destination unavailable");
     if (!(await loadProjectTasks(project.id))) {
@@ -4127,7 +4379,7 @@ export default function App() {
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      const project = await withAuthenticatedSession((accessToken) =>
+      const project = await withWorkFeedback("projectCreate", (accessToken) =>
         createProject(apiBaseUrl, accessToken, {
           workspaceId: selectedWorkspaceId,
           ...input,
@@ -4152,7 +4404,7 @@ export default function App() {
     setGoalsSaving(true);
     setGoalsError(undefined);
     try {
-      const goal = await withAuthenticatedSession((accessToken) =>
+      const goal = await withWorkFeedback("goalCreate", (accessToken) =>
         createGoal(apiBaseUrl, accessToken, {
           workspaceId: selectedWorkspaceId,
           ...input,
@@ -4181,7 +4433,7 @@ export default function App() {
     setGoalsSaving(true);
     setGoalsError(undefined);
     try {
-      const updated = await withAuthenticatedSession((accessToken) =>
+      const updated = await withWorkFeedback("goalSave", (accessToken) =>
         updateGoal(apiBaseUrl, accessToken, goal, {
           workspaceId: goal.workspaceId ?? selectedWorkspaceId,
           ...input,
@@ -4217,7 +4469,7 @@ export default function App() {
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      const updated = await withAuthenticatedSession((accessToken) =>
+      const updated = await withWorkFeedback("projectSave", (accessToken) =>
         updateProject(apiBaseUrl, accessToken, project, input),
       );
       setProjects((current) =>
@@ -4240,7 +4492,7 @@ export default function App() {
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("projectDelete", (accessToken) =>
         deleteProject(apiBaseUrl, accessToken, project),
       );
       setProjects((current) =>
@@ -4275,12 +4527,12 @@ export default function App() {
     title: string;
     parentTaskId?: string;
     workKind?: Task["workKind"];
-  }): Promise<void> {
+  }): Promise<Task> {
     if (!selectedProjectId) throw new Error("project unavailable");
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      const task = await withAuthenticatedSession((accessToken) =>
+      const task = await withWorkFeedback("taskCreate", (accessToken) =>
         createTask(apiBaseUrl, accessToken, {
           title: input.title,
           priority: 1,
@@ -4289,6 +4541,7 @@ export default function App() {
           workKind: input.workKind,
         }),
       );
+      exposeRegisteredHomeTask(task);
       setProjectTasks((current) => [...current, task]);
       setProjects((current) =>
         current.map((project) =>
@@ -4304,6 +4557,7 @@ export default function App() {
         loadHomeSnapshot(),
         loadGoals(),
       ]);
+      return task;
     } catch (error) {
       setProjectsError(copy.messages.projectTaskSaveNotice);
       throw error;
@@ -4380,7 +4634,7 @@ export default function App() {
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      const updated = await withAuthenticatedSession(async (accessToken) => {
+      const updated = await withWorkFeedback("taskSave", async (accessToken) => {
         try {
           return await updateTask(apiBaseUrl, accessToken, task, input);
         } catch (error) {
@@ -4441,9 +4695,10 @@ export default function App() {
     setProjectsSaving(true);
     setProjectsError(undefined);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("taskDelete", (accessToken) =>
         deleteTask(apiBaseUrl, accessToken, task),
       );
+      releaseRegisteredHomeTask(task.id);
       await cancelLocalReminder("task", task.id).catch(() => false);
       setProjectTasks((current) =>
         current.filter((item) => item.id !== task.id),
@@ -4816,6 +5071,35 @@ export default function App() {
     item: ProjectInflowItem,
     input: PromoteInflowInput,
   ): Promise<void> {
+    const origin = destination === "home" || destination === "projects" ? destination : undefined;
+    const holdMs = approvalHoldMs();
+    if (origin) clearWorkFeedback();
+    const receiptKey = origin
+      ? assignment.start(
+          origin,
+          item,
+          input.title,
+          input.assigneeName?.trim() ? "assignment" : "registration",
+          document.activeElement?.matches(
+            origin === "projects"
+              ? "dialog.inflow-promotion-dialog form :focus-visible"
+              : ".home-inflow-review__detail form :focus-visible",
+          ),
+          holdMs,
+          input.assigneeName?.trim() || undefined,
+        )
+      : undefined;
+    // Nothing is written while the approval waits on screen; "되돌리기" ends it here.
+    if (receiptKey !== undefined && holdMs > 0) {
+      const proceed = await approvalHolds.hold(receiptKey);
+      if (!proceed) {
+        assignment.close(receiptKey);
+        setDeliveryNotice({ message: assignmentReceiptCopy.undone, failed: false });
+        throw new ApprovalUndone();
+      }
+      assignment.release(receiptKey);
+    }
+    let registered = false;
     setInflowSaving(true);
     setInflowError(undefined);
     try {
@@ -4825,12 +5109,16 @@ export default function App() {
           ...input,
         }),
       );
+      registered = Boolean(updated.promotedTaskId);
+      if (updated.registeredTask && updated.registeredTask.id === updated.promotedTaskId)
+        exposeRegisteredHomeTask(updated.registeredTask);
+      if (receiptKey !== undefined) assignment.finish(receiptKey, updated);
       if (updated.promotedTaskId) {
         ticketPromptSession.rememberPromotion(updated.promotedTaskId, item);
       }
       setDeliveryWatchStarted(Date.now());
-      const reflectionFailed = showInflowDeliveryFailure(updated);
-      if (!reflectionFailed && destination === "home")
+      const reflectionFailed = showInflowDeliveryFailure(updated, receiptKey === undefined);
+      if (!reflectionFailed && destination === "home" && receiptKey === undefined)
         setDeliveryNotice({
           message: copy.projects.inflowRegistrationSaved,
           failed: false,
@@ -4880,6 +5168,7 @@ export default function App() {
         ]);
       }
     } catch (error) {
+      if (receiptKey !== undefined && !registered) assignment.finish(receiptKey);
       setInflowError(copy.projects.inflowDecisionProblem);
       await loadHomeSnapshot().catch(() => undefined);
       throw error;
@@ -4895,16 +5184,18 @@ export default function App() {
     setInflowSaving(true);
     setInflowError(undefined);
     try {
-      const updated = await withAuthenticatedSession((accessToken) =>
-        decideProjectInflow(apiBaseUrl, accessToken, item, {
-          ...(input?.markSeen
-            ? { decision: "mark_seen" as const }
-            : {
-                decision: "dismiss" as const,
-                reason: input?.reason,
-                replyToSource: input?.replyToSource ?? false,
-              }),
-        }),
+      const updated = await withWorkFeedback(
+        input?.markSeen ? "inflowSeen" : "inflowDismiss",
+        (accessToken) =>
+          decideProjectInflow(apiBaseUrl, accessToken, item, {
+            ...(input?.markSeen
+              ? { decision: "mark_seen" as const }
+              : {
+                  decision: "dismiss" as const,
+                  reason: input?.reason,
+                  replyToSource: input?.replyToSource ?? false,
+                }),
+          }),
       );
       let reflectionFailed = false;
       if (!input?.markSeen && input?.replyToSource) {
@@ -4958,12 +5249,17 @@ export default function App() {
     setInflowSaving(true);
     setInflowError(undefined);
     try {
-      const result = await markInflowSeenBatch(items, (item) =>
-        withAuthenticatedSession((accessToken) =>
-          decideProjectInflow(apiBaseUrl, accessToken, item, {
-            decision: "mark_seen",
-          }),
-        ),
+      const result = await runWorkFeedback(
+        "inflowSeen",
+        () =>
+          markInflowSeenBatch(items, (item) =>
+            withAuthenticatedSession((accessToken) =>
+              decideProjectInflow(apiBaseUrl, accessToken, item, {
+                decision: "mark_seen",
+              }),
+            ),
+          ),
+        (batch) => batch.updatedVersions.size > 0 && batch.failed.length === 0,
       );
       const projectId = selectedProjectIdRef.current;
       const refreshProject =
@@ -5070,7 +5366,7 @@ export default function App() {
     if (gmailInflowSavingId) return;
     setGmailInflowSavingId(candidate.id);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("taskCreate", (accessToken) =>
         decideGmailInflow(apiBaseUrl, accessToken, candidate, {
           decision: "promote",
           ...input,
@@ -5091,7 +5387,7 @@ export default function App() {
     if (gmailInflowSavingId) return;
     setGmailInflowSavingId(candidate.id);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("gmailDismiss", (accessToken) =>
         decideGmailInflow(apiBaseUrl, accessToken, candidate, {
           decision: "dismiss",
         }),
@@ -5111,7 +5407,7 @@ export default function App() {
     if (gmailInflowSavingId) return;
     setGmailInflowSavingId(candidate.id);
     try {
-      await withAuthenticatedSession((accessToken) =>
+      await withWorkFeedback("gmailDefer", (accessToken) =>
         decideGmailInflow(apiBaseUrl, accessToken, candidate, {
           decision: "defer",
           revisitAt,
@@ -5371,6 +5667,17 @@ export default function App() {
       conversations.length === 0);
   const latestAssistantMessage =
     assistantResponseAfterLatestRequest(conversationMessages);
+  const googleChatAuthorization = {
+    launching: googleChatAuthorizationLaunching,
+    waiting: Boolean(googleChatAuthorizationExpiresAt),
+    error: googleChatAuthorizationError,
+    externalBrowser: isTauri(),
+    cancelWaiting: () => {
+      chatAuthorizationWindow.current?.close();
+      chatAuthorizationWindow.current = undefined;
+      setGoogleChatAuthorizationExpiresAt(undefined);
+    },
+  };
 
   async function refreshCurrentDestination(): Promise<void> {
     if (destination === "decisions") {
@@ -5413,6 +5720,7 @@ export default function App() {
     }
     await Promise.all([
       refresh(),
+      destination === "home" ? loadGoogleChatAccounts() : Promise.resolve(),
       destination === "home" && workspacesReady
         ? loadGmailInflow()
         : Promise.resolve(),
@@ -5425,7 +5733,10 @@ export default function App() {
       projectDataReady?: boolean;
       calendarDataReady?: boolean;
       focusAssistant?: boolean;
+      focusCalendar?: boolean;
       openScheduledWork?: boolean;
+      toggleHomeAppearance?: boolean;
+      openHomeSection?: "requests" | "today";
       openChatHistory?: boolean;
       openDeliveryRecovery?: boolean;
     } = {},
@@ -5444,6 +5755,7 @@ export default function App() {
       ];
     }
     homeChatEntryGenerationRef.current += 1;
+    if (options.toggleHomeAppearance) toggleHomeAppearance();
     setHomeChatOpen(false);
     setChatHistoryView(options.openChatHistory ? "list" : undefined);
     setRecoveryEntry((current) =>
@@ -5452,9 +5764,13 @@ export default function App() {
     setShortcutComposerFocus(options.focusAssistant === true);
     if (options.openScheduledWork)
       setDeckIntent({ id: Date.now(), view: "scheduled" });
+    else if (options.openHomeSection)
+      setDeckIntent({ id: Date.now(), view: options.openHomeSection });
+    else if (options.focusCalendar)
+      setDeckIntent({ id: Date.now(), view: "calendar-focus" });
     if (mobileLayout) startTransition(() => setDestination(nextDestination));
     else setDestination(nextDestination);
-    if (nextDestination === "home") startConversation();
+    if (nextDestination === "home" && !options.toggleHomeAppearance) startConversation();
     if (nextDestination === "calendar") {
       const latestSchedule = [
         ...(latestAssistantMessage?.presentation?.items ?? []),
@@ -5643,6 +5959,161 @@ export default function App() {
     ],
   );
 
+  const receipt = visibleAssignment;
+  // The AI home shows the result as one line in its briefing; everywhere else it is the floating box.
+  const renderAssignmentResult = (line: boolean) => receipt ? (
+    <AssignmentReceipt
+      key={`${receipt.key}-${line ? "line" : "box"}`}
+      line={line}
+      receipt={receipt}
+      waitForReflection={receipt.origin === "home"}
+      showExecution={receipt.origin === "home" && homeAppearance === "assistant"}
+      expandedDetails={receipt.origin === "home" ? expandedHomeAssignmentKey === receipt.key : undefined}
+      onExpandedDetailsChange={receipt.origin === "home" ? (open) => {
+        setExpandedHomeAssignmentKey(open ? receipt.key : undefined);
+      } : undefined}
+      actions={{
+        close: (restoreFocus) => {
+          if (restoreFocus) {
+            const target = receipt.origin === "home"
+              ? document.querySelector<HTMLElement>(".home-inflow-tabs [aria-selected='true']") ??
+                document.getElementById("home-overview-title")
+              : document.querySelector<HTMLElement>(".project-detail-tabs [aria-selected='true']");
+            target?.focus({ preventScroll: true });
+          }
+          assignment.close(receipt.key);
+        },
+        hideFeedback: () => assignment.hideFeedback(receipt.key),
+        undo: () => approvalHolds.undo(receipt.key),
+        sendNow: () => approvalHolds.sendNow(receipt.key),
+        refresh: assignment.refresh,
+        openTask: async (id) => {
+          await openTaskFromAssistant({ id, projectId: receipt.item.projectId });
+          assignment.close(receipt.key);
+        },
+        retry: async (target) => {
+          try {
+            if (target === "source") {
+              if (!receipt.data) return;
+              await retryWorkspaceInflowCompletion({ ...receipt.item, version: receipt.data.version, status: "promoted" });
+            } else if (target.kind === "webhook") {
+              await withAuthenticatedSession((token) =>
+                retryWebhookDelivery(apiBaseUrl, token, receipt.item.projectId, target.id),
+              );
+              setDeliveryWatchStarted(Date.now());
+            } else {
+              await withAuthenticatedSession((token) =>
+                retryDeliveryRecovery(apiBaseUrl, token, target),
+              );
+              setDeliveryWatchStarted(Date.now());
+            }
+            assignment.retryAccepted(receipt.key, target === "source" ? target : target.id);
+          } finally {
+            assignment.refresh();
+          }
+        },
+      }}
+    />
+  ) : undefined;
+  const assignmentResult = renderAssignmentResult(false);
+  const homeAssignmentFeedback = receipt?.origin === "home" && assignmentResult &&
+    (!receipt.feedbackHidden || receipt.readError ||
+      receipt.data?.reaction === "failed" || receipt.data?.reply === "failed" ||
+      receipt.data?.deliveries.some(({ status }) => status === "failed"))
+    ? {
+        item: receipt.item,
+        replaceForm: receipt.phase !== "error" || Boolean(receipt.taskId ?? receipt.data?.taskId),
+        holding: receipt.phase === "holding",
+        working: receipt.phase === "submitting" || Boolean(receipt.data?.deliveries.some(({ status }) => ["queued", "sending", "retry_wait"].includes(status)) || receipt.data?.reaction === "pending" || receipt.data?.reply === "pending"),
+        result: assignmentResult,
+        line: homeAppearance === "assistant" ? renderAssignmentResult(true) : undefined,
+      }
+    : undefined;
+
+  const renderConversation = () => (
+    <ConversationWorkspace
+                inlineHome={inlineChat}
+                workspaceSnapshot={homeSnapshot}
+                conversations={conversations}
+                messages={conversationMessages}
+                selectedConversationId={selectedConversationId}
+                job={
+                  selectedConversationId
+                    ? conversationJobs[selectedConversationId]
+                    : undefined
+                }
+                hasActiveJob={Boolean(
+                  selectedConversationId &&
+                  conversationJobs[selectedConversationId] &&
+                  !isTerminalAgentJob(
+                    conversationJobs[selectedConversationId].state,
+                  ),
+                )}
+                authentication={agentAuthentication}
+                authenticationRequesting={authenticationRequesting}
+                loading={conversationLoading}
+                error={
+                  conversationError ?? (mode === "error" ? message : undefined)
+                }
+                initialDraft={assistantDraft}
+                shortcutFocus={shortcutComposerFocus}
+                onShortcutFocusHandled={consumeShortcutComposerFocus}
+                onReturnHome={
+                  homeChatVisible
+                    ? returnToHomeOverview
+                    : chatHistoryView === "list"
+                      ? backFromConversationHistory
+                      : undefined
+                }
+                historyOnly={chatHistoryView === "list"}
+                historyJobs={
+                  chatHistoryView === "list"
+                    ? { ...chatHistoryJobs, ...conversationJobs }
+                    : undefined
+                }
+                onReturnToHistory={
+                  chatHistoryView === "thread"
+                    ? backFromConversationHistory
+                    : undefined
+                }
+                onSelect={selectConversation}
+                onInitialDraftApplied={() => setAssistantDraft(undefined)}
+                onStartConversation={startChatConversation}
+                onDeleteConversation={removeConversation}
+                runFeedback={runWorkFeedback}
+                onStartAuthentication={beginAgentAuthentication}
+                onSend={(text, id) =>
+                  sendConversationRequest(
+                    text,
+                    id,
+                    homeChatVisible && !selectedConversationIdRef.current
+                      ? freshHomeRequest()
+                      : {},
+                  )
+                }
+                onResolveAction={resolveConversationAction}
+                renderResult={(reply, onContinue) => {
+                  if (!reply.presentation) return null;
+                  const presentation = presentationForMessage(reply);
+                  if (!presentation.sections.length) return null;
+                  return (
+                    <AssistantInteractiveCanvas
+                      key={reply.id}
+                      presentation={{ ...presentation, summary: "" }}
+                      onContinue={onContinue}
+                      onLoadTask={loadTaskFromAssistant}
+                      onCompleteTask={completeTaskFromAssistant}
+                      onRestoreTask={restoreTaskFromAssistant}
+                      onEditTask={editTaskFromAssistant}
+                      onEditSchedule={editScheduleFromAssistant}
+                      onOpenTask={openTaskFromAssistant}
+                      onOpenProject={openProjectFromAssistant}
+                      onOpenSchedule={openScheduleFromAssistant}
+                    />
+                  );
+                }}
+              />
+  );
   const shell = (
     <div
       className="app-shell"
@@ -5664,13 +6135,25 @@ export default function App() {
       ) : (
         <OsShell
           destination={destination}
-          homeChatVisible={homeChatVisible}
-          onOpenHomeChat={openHomeAssistant}
+          homeChatVisible={homeChatVisible && !inlineChat}
+          onOpenHomeChat={homeAppearance === "assistant" ? openQuestionFromShortcut : openHomeAssistant}
           shortcuts={shortcuts}
+          onSaveShortcuts={saveShortcutSettings}
           onQuestionShortcut={openQuestionFromShortcut}
+          onCalendarShortcut={() => navigate("calendar", { focusCalendar: true })}
           onScheduledWorkShortcut={() =>
             navigate("home", { openScheduledWork: true })
           }
+          onInboxShortcut={() => navigate("home", { openHomeSection: "requests" })}
+          onTodayShortcut={() => navigate("home", { openHomeSection: "today" })}
+          onHomeModeShortcut={() => {
+            if (destination === "home" && !homeChatVisible) toggleHomeAppearance();
+            else navigate("home", { toggleHomeAppearance: true });
+          }}
+          onQuickTaskComplete={async (id) => {
+            const task = projectTasks.find((candidate) => candidate.id === id);
+            if (task) await completeProjectTask(task);
+          }}
           onNavigate={navigate}
           onVoiceTranscript={handleVoiceTranscript}
           onVoiceCommand={handleVoiceCommand}
@@ -5690,14 +6173,35 @@ export default function App() {
             onRetry={() => window.location.reload()}
           >
             {destination === "home" && (
-              <div className="home-overview-frame" hidden={homeChatVisible}>
+              <div className="home-overview-frame" hidden={homeChatVisible && !inlineChat}>
                 <HomeWorkspace
-                  deliveryFailureCount={manualFailures.size}
+                  inlineConversation={inlineChat ? (
+                    // A local boundary: if the view is still loading, only the conversation area waits.
+                    <Suspense fallback={null}>{renderConversation()}</Suspense>
+                  ) : undefined}
+                  onCloseInlineConversation={returnToHomeOverview}
+                  onInlineChatSelected={setInlineChatSelected}
+                  appearance={homeAppearance}
+                  composerRef={homeComposerRef}
+                  onToggleAppearance={toggleHomeAppearance}
+                  modeShortcut={shortcuts.homeMode}
+                  connectionNotice={
+                    <GoogleChatRecoveryNotice
+                      accounts={usedGoogleChatAccountsNeedingReauth(googleChatAccounts)}
+                      available={googleChatAccountsAvailable}
+                      auth={googleChatAuthorization}
+                      onConnect={beginGoogleChatConnection}
+                    />
+                  }
+                  connectionIssues={homeConnectionIssues}
+                  deliveryFailureCount={actionableDeliveryFailureCount(homeSnapshot?.deliveryRecovery ?? [], homeSnapshot?.recentInflow ?? [])}
                   onOpenDeliveryHistory={openDeliveryHistory}
-                  completionReviews={(onPendingCountChange) => (
+                  completionReviews={(onPendingCountChange, inline) => (
                     <CompletionReviewPanel
                       baseUrl={apiBaseUrl}
                       authenticate={withAuthenticatedSession}
+                      runFeedback={runWorkFeedback}
+                      inlineReport={inline}
                       onPendingCountChange={onPendingCountChange}
                       highlightedId={highlightedCompletionReviewId}
                       onChanged={async (approved) => {
@@ -5711,19 +6215,32 @@ export default function App() {
                   requestOpenRequest={
                     deckIntent?.view === "requests" ? deckIntent.id : undefined
                   }
-                  scheduledWork={
+                  todayOpenRequest={
+                    deckIntent?.view === "today" ? deckIntent.id : undefined
+                  }
+                  scheduledOpenRequest={deckIntent?.view === "scheduled" ? deckIntent.id : undefined}
+                  scheduledWork={(inline = false, active = false) => (
                     <ScheduledWorkPanel
+                      inlineReport={inline}
+                      inlineActive={active}
+                      runFeedback={runWorkFeedback}
                       onOpenRequestHandled={consumeDeckIntent}
                       openRequest={
-                        deckIntent?.view === "scheduled"
+                        !inline && deckIntent?.view === "scheduled"
                           ? deckIntent.id
                           : undefined
                       }
                       baseUrl={apiBaseUrl}
                       authenticate={withAuthenticatedSession}
                     />
-                  }
+                  )}
                   snapshot={homeSnapshot}
+                  registeredTasks={registeredHomeTasks}
+                  onRegistrationListed={releaseRegisteredHomeTask}
+                  followups={{
+                    list: () => withAuthenticatedSession((token) => fetchDeadlineFollowups(apiBaseUrl, token)),
+                    approve: (item, message) => withAuthenticatedSession((token) => approveDeadlineFollowup(apiBaseUrl, token, item, message)),
+                  }}
                   onLoadAllTasks={() =>
                     withAuthenticatedSession((accessToken) =>
                       fetchOpenTasks(apiBaseUrl, accessToken),
@@ -5770,6 +6287,7 @@ export default function App() {
                   onOpenSettings={() => navigate("settings")}
                   onDecideRecommendation={decideHomeRecommendation}
                   inflowSaving={inflowSaving}
+                  assignmentFeedback={homeAssignmentFeedback}
                   onPromoteInflow={promoteWorkspaceInflow}
                   onDismissInflow={dismissWorkspaceInflow}
                   onMarkInflowsSeen={markWorkspaceInflowsSeen}
@@ -5811,6 +6329,10 @@ export default function App() {
             {destination === "calendar" && (
               <PlanningWorkspace
                 onExternalCreateHandled={consumeDeckIntent}
+                onKeyboardFocusHandled={consumeDeckIntent}
+                keyboardFocusRequest={
+                  deckIntent?.view === "calendar-focus" ? deckIntent.id : undefined
+                }
                 externalCreateRequest={
                   deckIntent?.view === "new-schedule" ||
                   deckIntent?.view === "new-task"
@@ -5840,8 +6362,8 @@ export default function App() {
                 onEditTask={(task) =>
                   setPlanningEditTarget({ kind: "task", item: task })
                 }
-                onEditSchedule={(entry) =>
-                  setPlanningEditTarget({ kind: "schedule", item: entry })
+                onEditSchedule={(entry, proposed) =>
+                  setPlanningEditTarget({ kind: "schedule", item: entry, proposed })
                 }
                 onRangeChange={changePlanningRange}
                 onSyncCalendar={syncGoogleCalendar}
@@ -5849,12 +6371,23 @@ export default function App() {
             )}
             {destination === "projects" && (
               <ProjectsWorkspace
+                onPrepareTaskQuestion={async (project, task) => {
+                  if (!(await startChatConversation())) return false;
+                  setAssistantDraft({
+                    id: createUuidV7(),
+                    text: assignmentReceiptCopy.projectQuestion(project, task.title, task.waitingReason ?? undefined),
+                    autoSend: false,
+                  });
+                  navigate("chat", { focusAssistant: true });
+                  return true;
+                }}
                 chatRouting={{
                   baseUrl: apiBaseUrl,
                   authenticate: withAuthenticatedSession,
                 }}
                 scheduledWork={
                   <ScheduledWorkPanel
+                    runFeedback={runWorkFeedback}
                     onOpenRequestHandled={consumeDeckIntent}
                     openRequest={
                       deckIntent?.view === "scheduled"
@@ -5869,9 +6402,17 @@ export default function App() {
                 }
                 workspaces={workspaces}
                 goals={goals}
-                projects={projects}
-                weeklyReport={weeklyReport}
-                weeklyReportHistory={weeklyReportHistory}
+                projects={projects.filter(
+                  (project) => project.workspaceId === selectedWorkspaceId,
+                )}
+                weeklyReport={
+                  weeklyReport?.workspaceId === selectedWorkspaceId
+                    ? weeklyReport
+                    : undefined
+                }
+                weeklyReportHistory={weeklyReportHistory.filter(
+                  ({ report }) => report.workspaceId === selectedWorkspaceId,
+                )}
                 tasks={projectTasks}
                 reports={projectReports}
                 reportsLoading={reportsLoading}
@@ -5882,6 +6423,9 @@ export default function App() {
                 itsmConnection={projectItsmConnection}
                 googleChatAccountsAvailable={googleChatAccountsAvailable}
                 googleChatAccounts={googleChatAccounts}
+                googleChatAccountsLoadFailed={googleChatAccountsLoadFailed}
+                googleChatAuthorization={googleChatAuthorization}
+                onReloadGoogleChatAccounts={() => void loadGoogleChatAccounts()}
                 googleChatSpaces={googleChatSpaces}
                 googleChatSources={projectGoogleChatSources}
                 projectInflowItems={projectInflowItems}
@@ -5892,8 +6436,13 @@ export default function App() {
                 completedHistoryRevision={completedHistoryRevision}
                 onLoadCompletedTasks={loadProjectCompletedTasks}
                 highlightedInflowId={highlightedProjectInflowId}
-                loaded={workspacesReady}
-                loading={projectsLoading || goalsLoading || mode === "loading"}
+                loaded={
+                  workspacesReady &&
+                  (!projectDirectoryLoading || projectDirectoryScope === selectedWorkspaceId)
+                }
+                loading={
+                  projectsLoading || projectDirectoryLoading || goalsLoading || mode === "loading"
+                }
                 webhookLoading={webhooksLoading}
                 itsmLoading={itsmLoading}
                 inflowLoading={inflowLoading}
@@ -6054,6 +6603,7 @@ export default function App() {
             )}
             {destination === "meetings" && tokens && (
               <MeetingsWorkspace
+                runFeedback={runWorkFeedback}
                 apiBaseUrl={apiBaseUrl}
                 accessToken={tokens.accessToken}
                 workspaces={workspaces}
@@ -6112,93 +6662,28 @@ export default function App() {
                 onRefreshDeviceSignals={() => synchronizeDeviceSignals(false)}
               />
             )}
-            {(destination === "chat" || homeChatVisible) && (
-              <ConversationWorkspace
-                conversations={conversations}
-                messages={conversationMessages}
-                selectedConversationId={selectedConversationId}
-                job={
-                  selectedConversationId
-                    ? conversationJobs[selectedConversationId]
-                    : undefined
-                }
-                hasActiveJob={Boolean(
-                  selectedConversationId &&
-                  conversationJobs[selectedConversationId] &&
-                  !isTerminalAgentJob(
-                    conversationJobs[selectedConversationId].state,
-                  ),
-                )}
-                authentication={agentAuthentication}
-                authenticationRequesting={authenticationRequesting}
-                loading={conversationLoading}
-                error={
-                  conversationError ?? (mode === "error" ? message : undefined)
-                }
-                initialDraft={assistantDraft}
-                shortcutFocus={shortcutComposerFocus}
-                onShortcutFocusHandled={consumeShortcutComposerFocus}
-                onReturnHome={
-                  homeChatVisible
-                    ? returnToHomeOverview
-                    : chatHistoryView === "list"
-                      ? backFromConversationHistory
-                      : undefined
-                }
-                historyOnly={chatHistoryView === "list"}
-                historyJobs={
-                  chatHistoryView === "list"
-                    ? { ...chatHistoryJobs, ...conversationJobs }
-                    : undefined
-                }
-                onReturnToHistory={
-                  chatHistoryView === "thread"
-                    ? backFromConversationHistory
-                    : undefined
-                }
-                onSelect={selectConversation}
-                onInitialDraftApplied={() => setAssistantDraft(undefined)}
-                onStartConversation={startChatConversation}
-                onDeleteConversation={removeConversation}
-                onStartAuthentication={beginAgentAuthentication}
-                onSend={(text, id) =>
-                  sendConversationRequest(
-                    text,
-                    id,
-                    homeChatVisible && !selectedConversationIdRef.current
-                      ? freshHomeRequest()
-                      : {},
-                  )
-                }
-                onResolveAction={resolveConversationAction}
-                renderResult={(reply, onContinue) => {
-                  if (!reply.presentation) return null;
-                  const presentation = presentationForMessage(reply);
-                  if (!presentation.sections.length) return null;
-                  return (
-                    <AssistantInteractiveCanvas
-                      key={reply.id}
-                      presentation={{ ...presentation, summary: "" }}
-                      onContinue={onContinue}
-                      onLoadTask={loadTaskFromAssistant}
-                      onCompleteTask={completeTaskFromAssistant}
-                      onRestoreTask={restoreTaskFromAssistant}
-                      onEditTask={editTaskFromAssistant}
-                      onEditSchedule={editScheduleFromAssistant}
-                      onOpenTask={openTaskFromAssistant}
-                      onOpenProject={openProjectFromAssistant}
-                      onOpenSchedule={openScheduleFromAssistant}
-                    />
-                  );
-                }}
-              />
-            )}
+            {(destination === "chat" || (homeChatVisible && !inlineChat)) && renderConversation()}
           </WorkspaceRouteBoundary>
-          <DeliveryFeedback
-            notice={deliveryNotice}
-            onOpen={openDeliveryHistory}
-            onClose={() => setDeliveryNotice(undefined)}
-          />
+          {workNotice && (
+            <WorkspaceActionFeedback
+              key={workNotice.id}
+              notice={workNotice}
+              onDismiss={dismissWorkFeedback}
+              suppressed={Boolean(deliveryNotice?.failed)}
+            />
+          )}
+          {((receipt?.origin !== "home" && assignmentResult) || deliveryNotice) &&
+            createPortal(
+              <div className="workspace-feedback-stack">
+                <DeliveryFeedback
+                  notice={deliveryNotice}
+                  onOpen={openDeliveryHistory}
+                  onClose={() => setDeliveryNotice(undefined)}
+                />
+                {receipt?.origin !== "home" && assignmentResult}
+              </div>,
+              document.body,
+            )}
           {completionDialog}
           {inflowChangeItem && (
             <InflowChangeDialog
@@ -6248,7 +6733,7 @@ export default function App() {
   );
   return (
     <TicketPromptRuntime.Provider value={ticketPromptRuntime}>
-      {shell}
+      <RequestQuestionRuntime.Provider value={askAboutRequest}>{shell}</RequestQuestionRuntime.Provider>
     </TicketPromptRuntime.Provider>
   );
 }
@@ -6277,12 +6762,12 @@ function LaunchSplash() {
 function WorkspaceRouteFallback() {
   return (
     <section className="workspace-route-fallback" aria-busy="true">
-      <span className="workspace-route-fallback__heading" aria-hidden="true" />
-      <span className="workspace-route-fallback__summary" aria-hidden="true" />
+      <SkeletonBlock className="workspace-route-fallback__heading" />
+      <SkeletonBlock className="workspace-route-fallback__summary" />
       <div className="workspace-route-fallback__surface" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+        <SkeletonBlock />
+        <SkeletonBlock />
+        <SkeletonBlock />
       </div>
       <span className="sr-only" role="status" aria-live="polite">
         {copy.launch.loading}

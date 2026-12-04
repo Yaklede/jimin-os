@@ -23,6 +23,7 @@ import {
   scheduleTaskOptionLabel,
   type ScheduleProjectReference,
 } from "./scheduleLinkage";
+import { Spinner } from "./Spinner";
 
 export type PlanningCreateKind = "task" | "schedule";
 
@@ -71,6 +72,7 @@ export function PlanningCreateDialog({
   const [endsAt, setEndsAt] = useState("");
   const [linkedTaskId, setLinkedTaskId] = useState("");
   const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const [error, setError] = useState<string>();
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const baseline = useRef("");
@@ -85,7 +87,7 @@ export function PlanningCreateDialog({
     linkedTaskId,
   ]);
   closeRequestRef.current = () => {
-    if (saving) return;
+    if (saveInFlight.current) return;
     if (draft !== baseline.current) {
       setConfirmingDiscard(true);
       return;
@@ -118,6 +120,7 @@ export function PlanningCreateDialog({
     setEndsAt(scheduleRange.endsAt);
     setLinkedTaskId("");
     setSaving(false);
+    saveInFlight.current = false;
     setError(undefined);
 
     const dialog = dialogRef.current;
@@ -161,7 +164,7 @@ export function PlanningCreateDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saveInFlight.current) return;
     const nextTitle = title.trim();
     if (!nextTitle) {
       setError(copy.forms.titleRequired);
@@ -185,6 +188,7 @@ export function PlanningCreateDialog({
       }
     }
 
+    saveInFlight.current = true;
     setSaving(true);
     setError(undefined);
     try {
@@ -207,6 +211,7 @@ export function PlanningCreateDialog({
       }
       dialogRef.current?.close();
     } catch {
+      saveInFlight.current = false;
       setError(
         taskMode
           ? copy.messages.taskCreateNotice
@@ -219,7 +224,7 @@ export function PlanningCreateDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="planning-editor planning-create-dialog"
+      className="planning-editor planning-create-dialog work-dialog"
       aria-labelledby="planning-create-title"
       aria-describedby="planning-create-description"
       aria-busy={saving}
@@ -229,9 +234,12 @@ export function PlanningCreateDialog({
       }}
       onClose={handleClose}
     >
-      <form onSubmit={(event) => void submit(event)}>
-        <header className="planning-editor__heading">
-          <span aria-hidden="true">
+      <form
+        className="work-dialog__layout"
+        onSubmit={(event) => void submit(event)}
+      >
+        <header className="planning-editor__heading work-dialog__header">
+          <span className="work-dialog__leading" aria-hidden="true">
             {taskMode ? <ListTodo /> : <CalendarPlus />}
           </span>
           <div>
@@ -249,137 +257,145 @@ export function PlanningCreateDialog({
           </button>
         </header>
 
-        <fieldset disabled={saving}>
-          <CreateField label={copy.forms.title} htmlFor="planning-create-name">
-            <input
-              ref={titleInputRef}
-              id="planning-create-name"
-              required
-              maxLength={200}
-              value={title}
-              aria-invalid={Boolean(error && !title.trim())}
-              aria-describedby={error ? "planning-create-error" : undefined}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                setError(undefined);
-              }}
-            />
-          </CreateField>
+        <div className="work-dialog__body">
+          <fieldset disabled={saving}>
+            <CreateField
+              label={copy.forms.title}
+              htmlFor="planning-create-name"
+            >
+              <input
+                ref={titleInputRef}
+                id="planning-create-name"
+                required
+                maxLength={200}
+                value={title}
+                aria-invalid={Boolean(error && !title.trim())}
+                aria-describedby={error ? "planning-create-error" : undefined}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setError(undefined);
+                }}
+              />
+            </CreateField>
 
-          <CreateField label={copy.forms.notes} htmlFor="planning-create-notes">
-            <textarea
-              id="planning-create-notes"
-              maxLength={10_000}
-              rows={4}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </CreateField>
+            <CreateField
+              label={copy.forms.notes}
+              htmlFor="planning-create-notes"
+            >
+              <textarea
+                id="planning-create-notes"
+                maxLength={10_000}
+                rows={4}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </CreateField>
 
-          {taskMode ? (
-            <>
-              <div className="planning-editor__field-grid">
+            {taskMode ? (
+              <>
+                <div className="planning-editor__field-grid">
+                  <CreateField
+                    label={copy.forms.priority}
+                    htmlFor="planning-create-priority"
+                  >
+                    <select
+                      id="planning-create-priority"
+                      value={priority}
+                      onChange={(event) =>
+                        setPriority(Number(event.target.value))
+                      }
+                    >
+                      <option value={0}>{copy.forms.priorityNormal}</option>
+                      <option value={1}>{copy.forms.prioritySoon}</option>
+                      <option value={2}>{copy.forms.priorityImportant}</option>
+                      <option value={3}>{copy.forms.priorityHighest}</option>
+                    </select>
+                  </CreateField>
+                  <DeadlinePicker
+                    className="planning-editor__field"
+                    id="planning-create-due-at"
+                    label={copy.forms.dueAt}
+                    value={dueAt}
+                    disabled={saving}
+                    showPresets
+                    onChange={setDueAt}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="planning-editor__field-grid">
+                  <DeadlinePicker
+                    className="planning-editor__field"
+                    id="planning-create-starts-at"
+                    label={copy.forms.startsAt}
+                    value={startsAt}
+                    disabled={saving}
+                    required
+                    allowClear={false}
+                    describedBy={error ? "planning-create-error" : undefined}
+                    onChange={(value) => {
+                      setStartsAt(value);
+                      setError(undefined);
+                    }}
+                  />
+                  <DeadlinePicker
+                    className="planning-editor__field"
+                    id="planning-create-ends-at"
+                    label={copy.forms.endsAt}
+                    value={endsAt}
+                    disabled={saving}
+                    required
+                    allowClear={false}
+                    describedBy={error ? "planning-create-error" : undefined}
+                    onChange={(value) => {
+                      setEndsAt(value);
+                      setError(undefined);
+                    }}
+                  />
+                </div>
                 <CreateField
-                  label={copy.forms.priority}
-                  htmlFor="planning-create-priority"
+                  label={copy.forms.linkedTask}
+                  htmlFor="planning-create-linked-task"
+                  description={copy.forms.linkedTaskDescription}
                 >
                   <select
-                    id="planning-create-priority"
-                    value={priority}
-                    onChange={(event) =>
-                      setPriority(Number(event.target.value))
-                    }
+                    id="planning-create-linked-task"
+                    aria-describedby="planning-create-linked-task-description"
+                    value={linkedTaskId}
+                    onChange={(event) => setLinkedTaskId(event.target.value)}
                   >
-                    <option value={0}>{copy.forms.priorityNormal}</option>
-                    <option value={1}>{copy.forms.prioritySoon}</option>
-                    <option value={2}>{copy.forms.priorityImportant}</option>
-                    <option value={3}>{copy.forms.priorityHighest}</option>
+                    <option value="">{copy.forms.linkedTaskNone}</option>
+                    {linkableTasks.map((task) => (
+                      <option key={task.id} value={task.id}>
+                        {scheduleTaskOptionLabel(task, projects, {
+                          noProject: copy.forms.linkedTaskNoProject,
+                          unknownProject: copy.forms.linkedTaskUnknownProject,
+                          unassigned: copy.home.unassignedTaskGroup,
+                          noDueDate: copy.home.noDueDateTaskGroup,
+                        })}
+                      </option>
+                    ))}
                   </select>
                 </CreateField>
-                <DeadlinePicker
-                  className="planning-editor__field"
-                  id="planning-create-due-at"
-                  label={copy.forms.dueAt}
-                  value={dueAt}
-                  disabled={saving}
-                  showPresets
-                  onChange={setDueAt}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="planning-editor__field-grid">
-                <DeadlinePicker
-                  className="planning-editor__field"
-                  id="planning-create-starts-at"
-                  label={copy.forms.startsAt}
-                  value={startsAt}
-                  disabled={saving}
-                  required
-                  allowClear={false}
-                  describedBy={error ? "planning-create-error" : undefined}
-                  onChange={(value) => {
-                    setStartsAt(value);
-                    setError(undefined);
-                  }}
-                />
-                <DeadlinePicker
-                  className="planning-editor__field"
-                  id="planning-create-ends-at"
-                  label={copy.forms.endsAt}
-                  value={endsAt}
-                  disabled={saving}
-                  required
-                  allowClear={false}
-                  describedBy={error ? "planning-create-error" : undefined}
-                  onChange={(value) => {
-                    setEndsAt(value);
-                    setError(undefined);
-                  }}
-                />
-              </div>
-              <CreateField
-                label={copy.forms.linkedTask}
-                htmlFor="planning-create-linked-task"
-                description={copy.forms.linkedTaskDescription}
-              >
-                <select
-                  id="planning-create-linked-task"
-                  aria-describedby="planning-create-linked-task-description"
-                  value={linkedTaskId}
-                  onChange={(event) => setLinkedTaskId(event.target.value)}
-                >
-                  <option value="">{copy.forms.linkedTaskNone}</option>
-                  {linkableTasks.map((task) => (
-                    <option key={task.id} value={task.id}>
-                      {scheduleTaskOptionLabel(task, projects, {
-                        noProject: copy.forms.linkedTaskNoProject,
-                        unknownProject: copy.forms.linkedTaskUnknownProject,
-                        unassigned: copy.home.unassignedTaskGroup,
-                        noDueDate: copy.home.noDueDateTaskGroup,
-                      })}
-                    </option>
-                  ))}
-                </select>
-              </CreateField>
-            </>
-          )}
-        </fieldset>
+              </>
+            )}
+          </fieldset>
 
-        {error && (
-          <p
-            id="planning-create-error"
-            className="planning-editor__error"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
+          {error && (
+            <p
+              id="planning-create-error"
+              className="planning-editor__error"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+        </div>
 
         {confirmingDiscard ? (
           <section
-            className="planning-editor__discard-confirmation"
+            className="planning-editor__discard-confirmation work-dialog__footer"
             role="group"
             aria-label="입력 내용 확인"
           >
@@ -397,7 +413,7 @@ export function PlanningCreateDialog({
                 계속 작성하기
               </button>
               <button
-                className="danger-button focus-visible-control"
+                className="destructive-button focus-visible-control"
                 type="button"
                 onClick={() => dialogRef.current?.close()}
               >
@@ -406,7 +422,7 @@ export function PlanningCreateDialog({
             </div>
           </section>
         ) : (
-          <footer className="planning-editor__actions">
+          <footer className="planning-editor__actions work-dialog__footer dialog-action-pair">
             <button
               className="secondary-button focus-visible-control"
               type="button"
@@ -421,7 +437,7 @@ export function PlanningCreateDialog({
               disabled={saving || !title.trim()}
             >
               {saving ? (
-                <span className="button-spinner" aria-hidden="true" />
+                <Spinner />
               ) : null}
               {saving
                 ? copy.actions.saving

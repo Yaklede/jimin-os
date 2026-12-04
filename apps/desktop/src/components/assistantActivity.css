@@ -1,0 +1,77 @@
+.assistant-activity.assistant-turn-feedback--thread {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.assistant-activity .assistant-activity__marker {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  color: inherit;
+}
+
+.assistant-activity__marker > i {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.assistant-activity[data-tone="busy"] .assistant-activity__marker > i {
+  background: var(--accent-text);
+}
+
+.assistant-activity .assistant-activity__label {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.assistant-working {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0 0 12px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* A one-shot trace under a freshly opened mobile report; it plays once and is gone. */
+/* Shown only by mobileAssistantHome.css, when motion is allowed. */
+.mobile-report-reveal {
+  overflow: hidden;
+  block-size: 4px;
+  border-radius: 4px;
+  background: var(--border-strong);
+}
+
+.mobile-report-reveal::after {
+  content: "";
+  display: block;
+  inline-size: 40%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent-text);
+}
+
+@keyframes assistant-loading-rail {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(150%);
+  }
+}
+

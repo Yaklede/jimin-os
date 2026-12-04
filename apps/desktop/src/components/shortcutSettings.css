@@ -31,6 +31,13 @@
   max-inline-size: 100%;
 }
 
+.settings-shortcuts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
 .settings-shortcuts kbd {
   font: inherit;
   font-variant-numeric: tabular-nums;

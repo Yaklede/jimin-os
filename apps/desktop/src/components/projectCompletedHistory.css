@@ -75,9 +75,6 @@
   padding-block: 0;
 }
 
-.project-history__rows[aria-busy="true"] {
-  opacity: 0.72;
-}
 
 .project-history__pages {
   justify-content: flex-end;

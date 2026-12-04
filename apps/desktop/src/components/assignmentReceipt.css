@@ -1,0 +1,378 @@
+.workspace-feedback-stack {
+  position: fixed;
+  z-index: 46;
+  inset-inline-end: 24px;
+  inset-block-end: 24px;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  inline-size: min(400px, calc(100% - 48px));
+  pointer-events: none;
+}
+
+.workspace-feedback-stack
+  > :is(.delivery-feedback, .home-inflow-review__receipt:not(:empty)) {
+  position: static;
+  inset: auto;
+  max-inline-size: 100%;
+}
+
+.workspace-feedback-stack > :is(.assignment-receipt, .delivery-feedback) {
+  pointer-events: auto;
+}
+
+.workspace-feedback-stack > .assignment-receipt[data-state="submitting"] {
+  pointer-events: none;
+}
+
+.workspace-action-feedback {
+  position: fixed;
+  z-index: 46;
+  inset: auto 24px 24px auto;
+  box-sizing: border-box;
+  inline-size: min(288px, calc(100% - 48px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.workspace-action-feedback .assignment-receipt__header {
+  padding-inline-end: 12px;
+}
+
+/* A transient save must not paint over the assignment's recovery actions. */
+body:not(:has(dialog[open])):has(
+    > .workspace-feedback-stack > .assignment-receipt
+  )
+  > .workspace-action-feedback {
+  visibility: hidden;
+}
+
+@media (721px <= width < 1200px) {
+  /* A centered native dialog can reach the corner on a narrower desktop. */
+  .workspace-action-feedback[data-from-dialog] {
+    inset-block-end: 88px;
+  }
+}
+
+.assignment-receipt {
+  min-width: 0;
+  max-width: 100%;
+  inline-size: min(288px, 100%);
+  border-radius: var(--radius-panel);
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-float);
+}
+
+.assignment-receipt[data-leaving="true"] {
+  animation: assignment-feedback-exit 160ms ease-in both;
+}
+
+.assignment-receipt[data-expanded="true"] {
+  inline-size: 100%;
+}
+
+.assignment-receipt__header,
+.assignment-receipt__state,
+.assignment-receipt__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assignment-receipt__header {
+  gap: 4px;
+  min-block-size: 52px;
+  padding: 4px 4px 4px 12px;
+}
+
+.assignment-receipt__state {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.assignment-receipt__state > div {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.assignment-receipt__state small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.assignment-receipt__state small[data-attention="true"] {
+  color: var(--danger);
+}
+
+.assignment-receipt__mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.assignment-receipt:is([data-state="complete"], [data-state="reflected"])
+  .assignment-receipt__mark {
+  color: var(--success);
+}
+
+.assignment-receipt[data-state="attention"] .assignment-receipt__mark {
+  color: var(--danger);
+}
+
+.assignment-receipt__check {
+  animation: assignment-feedback-check 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.assignment-receipt__mark > .assignment-receipt__spark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 10px;
+  block-size: 10px;
+  opacity: 0;
+  animation: assignment-feedback-spark 240ms ease-out both;
+}
+
+@keyframes assignment-feedback-check {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes assignment-feedback-spark {
+  from {
+    opacity: 0;
+    transform: translate(-4px, 4px);
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(4px, -4px);
+  }
+}
+
+@keyframes assignment-feedback-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assignment-receipt[data-leaving="true"],
+  .assignment-receipt
+    :is(
+      .assignment-receipt__check,
+      .assignment-receipt__spark,
+      .spinner
+    ) {
+    animation: none;
+  }
+}
+
+.assignment-receipt__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px;
+}
+
+.assignment-receipt__toggle > svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.assignment-receipt__toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.assignment-receipt__body:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  max-block-size: min(50dvh, 360px);
+  padding: 12px 16px;
+  border-block-start: 1px solid var(--border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.assignment-receipt p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assignment-receipt__title {
+  color: var(--muted);
+}
+
+.assignment-receipt__actions {
+  flex-wrap: wrap;
+}
+
+.assignment-receipt button {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.assignment-receipt .icon-button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.assignment-receipt .icon-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.assignment-receipt button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.assignment-receipt ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assignment-receipt li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 36px;
+  padding-block: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.assignment-receipt li span:last-of-type {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.assignment-receipt li svg,
+.assignment-receipt__state svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.assignment-receipt li[data-tone="done"] svg {
+  color: var(--success);
+}
+
+.assignment-receipt li[data-tone="failed"] svg {
+  color: var(--danger);
+}
+
+.assignment-receipt li > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .workspace-feedback-stack {
+    inset-inline: 16px;
+    inset-block-end: calc(128px + max(8px, var(--safe-area-bottom, 0px)));
+    inline-size: auto;
+  }
+
+  /* The phone AI home keeps a shortcut row and a composer at the bottom; feedback sits above both. */
+  :root:has(.home-page--focused .home-assistant-entry) .workspace-feedback-stack {
+    inset-block-end: calc(212px + max(8px, var(--safe-area-bottom, 0px)));
+  }
+
+  .assignment-receipt__body:not([hidden]) {
+    max-block-size: min(44dvh, 320px);
+  }
+
+  .workspace-action-feedback {
+    inset-inline-end: 16px;
+    inset-block-end: calc(128px + max(8px, var(--safe-area-bottom, 0px)));
+    inline-size: min(288px, calc(100% - 32px));
+  }
+}
+
+.project-question-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.project-question-action button {
+  min-height: 44px;
+}
+
+.assistant-prepared-draft {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* An approval waiting a few seconds before it is written: what will happen, and the way back. */
+.assignment-receipt--holding {
+  inline-size: min(360px, 100%);
+}
+.assignment-receipt__hold {
+  display: grid;
+  gap: 8px;
+  padding: 12px 12px 8px 16px;
+}
+.assignment-receipt__hold p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.assignment-receipt__hold strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.assignment-receipt__hold span {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.assignment-receipt__hold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.assignment-receipt__hold-actions > button {
+  min-height: 44px;
+}
+.assignment-receipt__hold-actions svg {
+  width: 16px;
+  height: 16px;
+}

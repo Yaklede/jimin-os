@@ -1,25 +1,156 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { Link2, Unplug } from "lucide-react";
 
 import {
   GoogleChatRequestError,
   type GoogleChatAccount,
 } from "../api/googleChat";
 import { chatAccountsCopy as c } from "../copy/chatAccounts";
+import {
+  needsGoogleChatReauthorization,
+  type GoogleChatAuthFeedback,
+} from "../googleChatRecovery";
 import { registerMobileBackHandler } from "../mobileBack";
 import "./chatAccounts.css";
+import "./projectWorkspaceLayout.css";
+
+type AccountControls = {
+  available: boolean | undefined;
+  busy?: boolean;
+  auth: GoogleChatAuthFeedback;
+  onConnect(): Promise<void>;
+};
+
+export function GoogleChatRecoveryNotice({
+  accounts,
+  available,
+  auth,
+  onConnect,
+}: Omit<AccountControls, "busy"> & { accounts: readonly GoogleChatAccount[] }) {
+  if (!available || accounts.length === 0) return null;
+  return (
+    <section className="chat-recovery-notice" aria-label={c.disconnectedTitle}>
+      <Unplug aria-hidden="true" />
+      <div className="chat-recovery-notice__copy">
+        <p role="status">
+          <strong>{c.disconnectedTitle}</strong>
+          <span>{accounts.map((account) => account.email).join(", ")}</span>
+        </p>
+        <p>{c.disconnectedHelp}</p>
+        <AuthorizationFeedback auth={auth} />
+      </div>
+      <button
+        type="button"
+        className="secondary-button focus-visible-control"
+        disabled={auth.launching || (auth.waiting && !auth.cancelWaiting)}
+        onClick={() => auth.waiting ? auth.cancelWaiting?.() : void onConnect()}
+      >
+        {auth.launching ? c.launching : auth.waiting ? c.cancelWaiting : c.reconnectAction}
+      </button>
+    </section>
+  );
+}
+
+export function GoogleChatAccountSettings({
+  accounts,
+  available,
+  auth,
+  onConnect,
+  loadFailed,
+  onReload,
+  busy,
+  connectedHere,
+  onDisconnect,
+}: AccountControls & {
+  accounts: readonly GoogleChatAccount[];
+  loadFailed?: boolean;
+  onReload?(): void;
+  connectedHere: ReadonlyMap<string, number>;
+  onDisconnect?(account: GoogleChatAccount): Promise<void>;
+}) {
+  const headingId = useId();
+  return (
+    <section className="project-chat-settings" aria-labelledby={headingId}>
+      <header className="project-chat-settings__heading">
+        <div>
+          <h3 id={headingId} tabIndex={-1}>
+            {c.settingsTitle}
+          </h3>
+          <p>{c.settingsDescription}</p>
+        </div>
+        <button
+          type="button"
+          className="secondary-button focus-visible-control"
+          disabled={!available || busy || auth.launching || (auth.waiting && !auth.cancelWaiting)}
+          onClick={() => auth.waiting ? auth.cancelWaiting?.() : void onConnect()}
+        >
+          <Link2 aria-hidden="true" />
+          {auth.launching
+            ? c.launching
+            : auth.waiting
+              ? c.cancelWaiting
+              : accounts.length
+              ? c.connectAnother
+              : c.connect}
+        </button>
+      </header>
+      {loadFailed ? (
+        <div className="project-chat-settings__problem">
+          <p role="alert">{c.loadFailed}</p>
+          {onReload && (
+            <button
+              type="button"
+              className="secondary-button focus-visible-control"
+              onClick={onReload}
+            >
+              {c.reload}
+            </button>
+          )}
+        </div>
+      ) : available === undefined ? (
+        <p role="status">{c.loading}</p>
+      ) : (
+        !available && <p className="project-inflow__empty">{c.unavailable}</p>
+      )}
+      <AuthorizationFeedback auth={auth} />
+      <ProjectChatAccounts
+        accounts={accounts}
+        available={Boolean(available)}
+        busy={Boolean(busy || auth.launching || auth.waiting)}
+        connectedHere={connectedHere}
+        onConnect={onConnect}
+        onDisconnect={onDisconnect}
+      />
+    </section>
+  );
+}
+
+function AuthorizationFeedback({ auth }: { auth: GoogleChatAuthFeedback }) {
+  if (auth.error)
+    return (
+      <p className="project-chat-settings__error" role="alert">
+        {auth.error}
+      </p>
+    );
+  if (auth.waiting)
+    return <p role="status">{auth.externalBrowser ? c.waitingInBrowser : c.waiting}</p>;
+  return null;
+}
 
 export function ProjectChatAccounts({
   accounts,
   available,
   busy,
   connectedHere,
+  onConnect,
   onDisconnect,
 }: {
   accounts: readonly GoogleChatAccount[];
   available: boolean;
   busy: boolean;
   connectedHere: ReadonlyMap<string, number>;
-  onDisconnect(account: GoogleChatAccount): Promise<void>;
+  onConnect(): Promise<void>;
+  onDisconnect?(account: GoogleChatAccount): Promise<void>;
 }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -41,7 +172,9 @@ export function ProjectChatAccounts({
             const shown = connectedHere.get(account.id) ?? 0;
             const count = account.connectedSpaceCount;
             const used = Math.max(shown, count ?? 0);
-            const canRemove = available && count === 0 && used === 0;
+            const canRemove =
+              available && Boolean(onDisconnect) && count === 0 && used === 0;
+            const reconnect = needsGoogleChatReauthorization(account);
             return (
               <li key={account.id}>
                 <div>
@@ -53,30 +186,43 @@ export function ProjectChatAccounts({
                         ? c.unused
                         : c.unknown}
                   </span>
-                  {account.reauthRequired && <span>{c.reconnect}</span>}
+                  {reconnect && <span>{c.reconnect}</span>}
                 </div>
-                {canRemove && (
-                  <button
-                    type="button"
-                    className="secondary-button focus-visible-control"
-                    aria-label={c.removeLabel(account.email)}
-                    disabled={busy}
-                    onClick={(event) => {
-                      opener.current = event.currentTarget;
-                      setStatusMessage("");
-                      setTarget(account);
-                    }}
-                  >
-                    {c.remove}
-                  </button>
-                )}
+                <div className="project-chat-settings__actions">
+                  {reconnect && (
+                    <button
+                      type="button"
+                      className="secondary-button focus-visible-control"
+                      aria-label={c.reconnectAccount(account.email)}
+                      disabled={!available || busy}
+                      onClick={() => void onConnect()}
+                    >
+                      {c.reconnectAction}
+                    </button>
+                  )}
+                  {canRemove && (
+                    <button
+                      type="button"
+                      className="secondary-button focus-visible-control"
+                      aria-label={c.removeLabel(account.email)}
+                      disabled={busy}
+                      onClick={(event) => {
+                        opener.current = event.currentTarget;
+                        setStatusMessage("");
+                        setTarget(account);
+                      }}
+                    >
+                      {c.remove}
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
       <div role="status">{statusMessage}</div>
-      {target && (
+      {target && onDisconnect && (
         <DisconnectAccountDialog
           account={target}
           onDisconnect={onDisconnect}

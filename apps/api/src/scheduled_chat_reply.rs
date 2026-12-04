@@ -10,6 +10,76 @@ use jimin_storage::{
 };
 use uuid::Uuid;
 
+pub(crate) async fn dispatch_claimed_reminder(
+    planning: &Database,
+    reply_runtime: Option<&GoogleChatOAuthRuntime>,
+    delivery: &jimin_storage::webhook::ClaimedWebhookDelivery,
+    worker_id: &str,
+) {
+    if delivery.event_type == "task.deadline_followup" {
+        match planning
+            .deadline_followup_ready(delivery.id, worker_id, delivery.attempt_count)
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = planning
+                    .skip_deadline_followup(delivery.id, worker_id, delivery.attempt_count)
+                    .await;
+                return;
+            }
+            Err(_) => {
+                let _ = planning
+                    .fail_webhook_delivery(
+                        delivery.id,
+                        worker_id,
+                        delivery.attempt_count,
+                        None,
+                        "storage.persistence_unavailable",
+                    )
+                    .await;
+                return;
+            }
+        }
+    }
+    let result = if let Some(runtime) = reply_runtime {
+        deliver_reminder(
+            planning,
+            runtime,
+            delivery.id,
+            worker_id,
+            delivery.attempt_count,
+        )
+        .await
+    } else {
+        Err(GoogleChatOAuthError::Configuration)
+    };
+    match result {
+        Ok(message) => {
+            let _ = planning
+                .complete_scheduled_reply_delivery(
+                    delivery.id,
+                    worker_id,
+                    delivery.attempt_count,
+                    &message.message_name,
+                    &message.thread_name,
+                )
+                .await;
+        }
+        Err(error) => {
+            let code = error.failure_code();
+            let _ = planning
+                .fail_webhook_delivery(delivery.id, worker_id, delivery.attempt_count, None, code)
+                .await;
+            tracing::warn!(
+                event = "scheduled_chat_reply.delivery_failed",
+                error_code = code,
+                attempt = delivery.attempt_count
+            );
+        }
+    }
+}
+
 /// Sends only a genuine, scoped scheduled-run delivery, never an arbitrary marker.
 /// # Errors
 /// Returns a classified scope, persistence or provider failure.
@@ -37,7 +107,15 @@ pub(crate) async fn deliver_reminder(
         })
         .ok_or(GoogleChatOAuthError::ProviderRejected)?;
     let (text, chat_markup) = delivery_text(id, &context.payload, &context.directory)?;
-    if context.payload["taskChatKind"] == "completion" {
+    if context.payload["taskChatKind"] == "deadline_followup" {
+        let thread = context
+            .thread_name
+            .as_deref()
+            .ok_or(GoogleChatOAuthError::ProviderRejected)?;
+        runtime
+            .send_task_chat_message(&connection, id, &text, Some(thread), false)
+            .await
+    } else if context.payload["taskChatKind"] == "completion" {
         let target = db
             .prepare_task_completion_target(id, worker, attempt)
             .await
@@ -64,6 +142,13 @@ fn delivery_text(
     payload: &serde_json::Value,
     directory: &jimin_storage::webhook::GoogleChatMentionDirectory,
 ) -> Result<(String, bool), GoogleChatOAuthError> {
+    if payload["taskChatKind"] == "deadline_followup" {
+        let text = payload["message"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && s.chars().count() <= 1200)
+            .ok_or(GoogleChatOAuthError::Configuration)?;
+        return Ok((text.to_owned(), false));
+    }
     if payload["taskChatKind"] == "completion" {
         let title = payload["title"]
             .as_str()
@@ -210,6 +295,19 @@ pub(crate) async fn flush_feedback(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn followup_sends_only_the_approved_text() {
+        let directory = jimin_storage::webhook::GoogleChatMentionDirectory::default();
+        let id = Uuid::now_v7();
+        let mut payload = serde_json::json!({"taskChatKind":"deadline_followup", "message":"수정한 진행 확인 문구", "notes":"not for sending", "chatMessage":"not approved"});
+        assert_eq!(
+            delivery_text(id, &payload, &directory).unwrap(),
+            ("수정한 진행 확인 문구".into(), false)
+        );
+        payload["message"] = "  ".into();
+        assert!(delivery_text(id, &payload, &directory).is_err());
+    }
 
     #[test]
     fn linked_scheduled_reminders_preserve_task_codes_tags_and_mentions() {

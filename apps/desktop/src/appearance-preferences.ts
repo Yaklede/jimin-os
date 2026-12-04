@@ -56,10 +56,12 @@ export const appearancePalettes: Record<
   },
   blue: {
     light: {
+      // The bright blue with white button text is the owner's approved exception;
+      // blue used as text gets its own darker shade so it still reads at 4.5:1.
       accent: "#4594fb",
       hover: "#3287ee",
       onAccent: "#ffffff",
-      label: "#4594fb",
+      label: "#1f5fbf",
     },
     dark: {
       accent: "#9bc7ff",

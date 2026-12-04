@@ -1,5 +1,6 @@
 //! Explicit project assignment destination, independent from incoming-work collection.
 mod completion;
+pub mod followup;
 use crate::{
     Database, StorageError,
     auth::append_change,
@@ -331,6 +332,11 @@ pub(crate) async fn delivery_context(
         return Ok(None);
     };
     let mut tx = db.pool().begin().await.map_err(classify)?;
+    if kind == "deadline_followup" {
+        let context = followup::context(&mut tx, owner, source, id).await?;
+        tx.commit().await.map_err(classify)?;
+        return Ok(context);
+    }
     if kind == "completion" {
         let context = completion::context(&mut tx, id).await?;
         tx.commit().await.map_err(classify)?;

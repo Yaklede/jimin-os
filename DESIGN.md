@@ -28,29 +28,36 @@ Jimin OS의 제품 화면은 개인 데이터와 연결 서비스를 바탕으�
 
 ## Color roles
 
-- Canvas: #f7f7f8
+The owner picks the primary color in the appearance panel: yellow, mint, blue,
+purple or pink, each with a light and a dark value. Light starts on blue, dark
+starts on yellow. Neutral and status roles do not change with that choice.
+
+Light (blue):
+
+- Canvas: #f4f5f7
 - Surface: #ffffff
-- Surface subtle: #f0f0f2
-- Text strong: #171719
-- Text primary: #2e2f33
-- Text muted: #70737c
-- Text faint: #878a93
-- Border: #eaebec
-- Border strong: #e1e2e4
-- Accent: #087f65
+- Surface subtle: #f2f4f6
+- Surface hover: #e8ebed
+- Text strong: #191f28
+- Text primary: #333d4b
+- Text muted: #5c6674 (4.5:1 on hover and control surfaces as well as white)
+- Border: #c8d0db
+- Border strong: #7d8796
+- Accent (fills): #4594fb
 - On accent: #ffffff
-- Accent hover: #06664f
-- Accent tint: #f0f0f2
-- Focus: #087f65
-- Success: #278a53
-- Warning: #a5702c
-- Warning tint: #faf1e5
-- Destructive: #b25058
-- Destructive hover: #963f47
-- Destructive tint: #fbedee
-- Disabled surface: #e9eaf1
-- Disabled text: #858895
-- Overlay text: #f7f7ff
+- Accent hover: #3287ee
+- Accent text (accent used as text, links, focus): #1f5fbf
+- Success: #14734b
+- Warning: #946000
+- Warning tint: #fff4df
+- Destructive: #b3233b
+- Destructive tint: #fff0f2
+
+Accent text is its own token so blue text keeps 4.5:1 on white and on the
+canvas. White text on the #4594fb fill measures 3.05:1. The owner chose this
+brighter button blue on purpose; it is the one approved contrast exception
+and is recorded in `appearance-preferences.test.ts`. The other palettes keep
+4.5:1 for both fill text and accent text.
 
 ## System appearance
 
@@ -64,35 +71,35 @@ Jimin OS의 제품 화면은 개인 데이터와 연결 서비스를 바탕으�
 
 ### Dark color roles
 
-- Canvas: #0f0f10
-- Surface: #1b1c1e
-- Surface subtle: #212225
+Dark (yellow):
+
+- Canvas: #222222
+- Surface: #2a2a2a
+- Surface subtle: #333333
+- Surface hover: #414141
 - Text strong: #f7f7f8
-- Text primary: #c2c4c8
-- Text muted: #aeb0b6
-- Text faint: #878a93
-- Border: #333438
-- Border strong: #37383c
-- Accent: #68e0bd
-- On accent: #0f0f10
-- Accent hover: #8cebcf
-- Accent tint: #212225
-- Focus: #a2f2da
+- Text primary: #d2d5dc
+- Text muted: #b8bdc7
+- Border: #3b3b3b
+- Border strong: #474747
+- Accent: #ffdf93
+- On accent: #222222
+- Accent hover: #ffe8b2
+- Accent text and focus: #ffdf93
 - Success: #68c98e
-- Warning: #e2bb7d
-- Warning tint: #453826
+- Warning: #f4a261
+- Warning tint: #4a3222
 - Destructive: #e69ba1
-- Destructive hover: #efafb4
 - Destructive tint: #4b2b32
-- Disabled surface: #32333f
-- Disabled text: #9899a7
-- Overlay text: #0f0f10
 
-The dark scheme preserves the same role hierarchy and mint accent family. It
-does not introduce a second decorative accent, pure black canvas, or a
-light-only status treatment.
+Dark warning is orange, not amber, so a warning chip can never be mistaken for
+the yellow accent on a selected tab or primary button.
 
-The canvas uses a neutral charcoal and gray. White is reserved for bounded surfaces. The accent appears only on the primary action, focus treatment, selected navigation, and the single current-state marker. Normal detail rows remain neutral; warning and destructive colors encode real exceptions only.
+The canvas uses a neutral charcoal and gray. The accent appears only on the
+primary action, focus treatment, selected navigation or tab, text links, and
+the single current-state marker. Dates, names, small labels, calendar entries,
+priority pills and icon tiles stay neutral. Warning and destructive colors
+encode real exceptions only.
 
 ## Contrast plan
 
@@ -128,13 +135,15 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Primary panels may sit one quiet elevation above the canvas; lists and normal detail rows stay flat.
 - Menus and dialogs use the same elevation family instead of a second floating treatment.
 - Focus elevation comes from the focus outline, not a colored glow.
+- No bar down one side of a rounded box (border, inset shadow or pseudo-element), in any color or state. Mark state with a full border, a tint, or a leading icon or label.
+- No card inside a card. A group inside a panel is divided rows, not a second bounded surface.
 
 ## Motion
 
 - Motion style: silk-snap.
 - Durations: 160ms for color and control feedback, 180ms for content changes, 240ms for sheets and overlays.
 - Product surfaces animate opacity and short spatial transitions only.
-- Loading shimmer and live microphone feedback are the only repeating animations; microphone feedback requires a real recording state.
+- Repeating motion is reserved for active loading and live microphone feedback. Conversation activity may use one small orb after a sustained wait, and no indeterminate rail is used for loading. Stop the effect when the underlying state ends; microphone feedback requires a real recording state.
 - `prefers-reduced-motion` removes shimmer and shortens transitions to 0ms.
 
 ## Components
@@ -154,14 +163,42 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 - Approval panel: explicit action, affected service/data, approve and decline choices
 - Inline notice: bounded status-specific explanation with an accessible live region
 - Skeleton: matches the final row structure and appears after the request begins
-- Buttons: one filled primary action and quiet secondary/icon actions where space is constrained
+- Loading, one signal per situation:
+  1. First load: `SkeletonGroup` + `SkeletonBlock` only (one shimmer, color and radius; only the
+     shape follows the content). Shown 300ms after the request starts so fast loads never flash.
+     Counts and empty-state copy ("0개", "선택해 주세요", "없어요") wait until the load ends.
+  2. Refresh with content already on screen: the content stays as it is; the shell's top bar
+     (`.os-page-load`) is the only signal. No page-local marker, no dimmed rows, no spinning icon.
+  3. A pressed button working: `<Spinner />` (one 16px `LoaderCircle`, class `.spinner`) inside
+     that button; a refresh icon is swapped for it rather than spun.
+  4. The assistant working: `AssistantWorking` (outside a turn) or `AssistantActivity` (in a
+     turn), one line: a dot that becomes the orb after 2s, and a sentence. No progress rail.
+     While a reply has no words yet, a typing bubble in the thread.
+- Loading copy: a status sentence says what is happening in 해요체, "~을 불러오고/확인하고/
+  저장하고/반영하고 있어요"; never "~는 중이에요" or a trailing "…". Only a short label inside a
+  busy button may use "~ 중" ("보내는 중").
+- Buttons: one filled primary action and quiet secondary/icon actions where space is constrained.
+  Four classes only: `primary-button`, `secondary-button`, `text-button`, `icon-button`, plus
+  `destructive-button` (final delete or discard) and `destructive-quiet-button`. No panel keeps
+  its own button system.
+- Segmented controls (tabs, view switches, sort, range and filter toggles): no track; the
+  chosen item is the blue tint `--segment-selected` with accent-text at 600, the rest are
+  muted at 500. 10px radius, 14px, 44px targets.
+- Batch selection: `SelectionCheckbox` and `.selection-bar` everywhere. The mark is square;
+  a round mark means "complete this" in the to-do list and is never used for selection. The
+  bar reads [전체/표시된 N건 선택] [N건 선택] … [취소] [primary action], and the batch button
+  repeats the single action's verb ("N건 확인 처리", "N건 완료 확인"). A picked row takes
+  `--segment-selected`.
+- Section titles: 20px (18px on a phone) in text-strong for every section on a page;
+  sub-sections inside one item are 16px.
 
 ## State coverage
 
 - Empty: a clear source-specific explanation and useful next action; no invented personal data.
 - Account connection: a real server state keeps the composer unavailable until the managed
   ChatGPT connection is ready; the one-time code is presented with an explicit open action.
-- Loading: content-shaped skeletons and `aria-busy`; the active action is disabled.
+- Loading: content-shaped skeletons and `aria-busy`; the active action is disabled. See the
+  four loading signals above; a view never shows its empty state while it is still loading.
 - Active request: real server-emitted processing state remains readable while navigating away.
 - Ready: result, context rows, and one accent summary marker.
 - Approval needed: action scope and the user's choices are visible together.
@@ -188,6 +225,8 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 
 - Do not use a KPI-card dashboard for basic connection status or fabricated personal assistant context.
 - Do not add gradients, glass effects, decorative blobs, or emoji icons.
+- Do not put a small label (eyebrow) above a heading; the heading carries its own weight.
+- Do not color dates, names or decorative icons with the accent.
 - Do not use generic pale icon chips on every row.
 - Do not invent schedules, memories, account state, AI activity, tool use, or approval state.
 - Do not expose tokens, internal routes, stack traces, or database terminology.
@@ -195,7 +234,7 @@ The radius personality is softly precise. Controls use 10px, bounded panels use 
 
 ## Local design revision — 2026-09-30
 
-- User approved mint as the only primary accent and Wanted Sans across all product text.
+- User approved mint as the only primary accent and Wanted Sans across all product text. (Accent superseded: see "Color roles" and the 2026-12-03 revision.)
 - Font is bundled locally with its OFL license; no CDN request is needed.
 - Buttons, badges, panels and text stacks use Flex/Grid automatic layout. SVG is artwork inside a layout container. Inline prose and native inputs retain semantic text flow.
 - Authored layout dimensions, line heights, spacing, radii and icon dimensions use integer pixels. Grid ratios use integer fr weights, opacity uses integer percentages, motion durations use integer milliseconds, and spatial animation does not scale component geometry.
@@ -376,7 +415,7 @@ Schedule and home period navigation group the two44px arrows and current label i
 User approved Toss Business as a reference for neutral hierarchy and compact badges.
 This section supersedes earlier light palette and connection-badge revisions.
 Canvas #f4f5f7, white surfaces, fields/subtle #f2f4f6, hover #e8ebed, control #e9edf1,
-strong text #191f28, body #333d4b and supporting #626d7b. Light cards are flat,
+strong text #191f28, body #333d4b and supporting #5c6674. Light cards are flat,
 borderless; menus retain quiet elevation and focus stays visible.
 Primary actions, selected navigation, request highlights and calendar entries follow
 the selected accent. New light preferences default blue; saved choices and dark defaults remain.
@@ -462,6 +501,35 @@ due item and jumps to the today filter instead of rendering a second task list.
 The shortcut and work list share the Seoul business date. The wide unread queue
 can show the list and selection together; a narrow window shows one at a time.
 
+The per-device **AI 비서 홈** switch is opt-in. Off keeps the daily overview.
+On centers a briefing about actual pending work. One preview identifies the
+same request its review action opens; the full queue and completion reports
+are explicit alternatives. The composer follows the active work view.
+The prepared brief's two sheets settle once, staying still with reduced motion.
+Recurring work remains directly accessible. A ready
+request can lead with the editable assignment; its supporting sources remain
+available on demand. Both layouts use the same live items, drafts, approval
+and delivery results. Changing presentation must never send or approve work.
+
+The desktop side canvas is one panel, not a dashboard. Its head is a title for
+what is open ("원문과 근거", "요청함", "오늘 할 일", "일정", …), 예약 업무, 더 보기 and
+close; the chips under the briefing are the only view switch. A briefing card
+opens just that request (no queue tabs, no "요청 목록으로"), with focus on its
+title; only the 요청함 chip shows the queue and its own tabs. Inside the canvas
+the queue and the request detail are flat: no second border, fill or shadow.
+Returning to 요청함 from another view keeps the open request and its edits.
+
+Briefing keys need no hint row and no letter shortcuts: with a card focused
+(clicked, or Tab into one), ↑/↓ move to the previous/next card; elsewhere the
+arrows scroll. Enter on a focused card does its main button's job: approve a
+ready plan, otherwise open it in the canvas.
+An approval is reported once. During the undo window: the card's working line
+and the floating undo notice. After it, on the desktop AI home: one line where
+the card was ("제목 → 담당자 · 등록 완료 · Chat 알림을 보내고 있어요"), with
+일감 보기, and 다시 보내기/다시 확인 only when something failed. It leaves on its
+own once delivery settles; a failure stays until handled or closed. No floating
+result box on the AI home, unless the request list is open in the canvas.
+
 Task registration, planning edits and scheduled work share fixed header and
 footer regions with a single scrolling body. Phone dialogs fill the usable
 viewport above the keyboard. Preserve focus return, distinct draft and activate
@@ -479,3 +547,52 @@ Calendar quick previews belong to the date, not an individual task chip.
 Show the date and full count above a compact list of due tasks. Keep the
 calendar's existing date and edit actions; let longer previews scroll within
 the available space rather than cutting off the list.
+
+## Phone assistant home
+
+On phones, the optional AI home starts with one conversation input above the
+existing voice dock. Four shortcuts open real work on demand, not four preview
+lists. A verified incident or a request that needs an assignee can interrupt
+the greeting with one actionable line. Keep explicit connection and delivery
+recovery reachable. The classic home and the desktop review desk do not change.
+
+On the phone landing, history and assistant identity share one toolbar with the
+mode switch, palette and overflow. Date, quick actions and refresh remain in
+overflow. Show the four destinations as action sentences with actual counts,
+not dashboard cards. Keep the draft, single send control and voice dock reachable
+when the keyboard opens; a short window can use two columns of shortcuts.
+
+## Palette and surface revision — 2026-12-03
+
+- "Color roles" and "Dark color roles" now record the shipped tokens: a
+  five-color picker, light starting on blue and dark on yellow, replacing the
+  earlier mint base values.
+- Light blue gains a separate accent-text shade (#1f5fbf) for text, links and
+  focus. The bright #4594fb fill with white text stays as the owner's approved
+  exception.
+- Dark warning moves from #e2bb7d to orange #f4a261 (tint #4a3222).
+- The urgent home card is one danger tint with a full border, without a
+  gradient or side bar.
+- The classic request inbox, settings rows and the Gmail workspace are divided
+  rows inside one panel, not nested cards.
+- Weights above 600 are gone: component rules use 600, and strong, b, headings
+  and th default to 600 through a zero-specificity rule.
+- Eyebrow labels that only repeated their heading are removed. The schedule
+  date and the weekly report's date range stay because they carry information.
+- Light muted text moves from #626d7b to #5c6674 so it keeps 4.5:1 on hover
+  and control surfaces.
+
+## Control unification — 2026-12-04
+
+- One segmented look replaces six. On the classic home the chosen view was #f0f0f2 against
+  #f2f4f6 for the others, so only the label colour showed the choice.
+- Primary buttons use white text on every screen. The focused home no longer overrides it
+  with dark ink, which contradicted the owner's approved light-blue exception.
+- Completion reports and the request inbox share one selection checkbox and bar. Selection
+  marks are square and blue; they were green circles, the same mark as "complete".
+- The scheduled-work dialog and the completion panel drop their own button systems for the
+  shared classes; the solid red `danger-button` becomes `destructive-button`.
+- Settings "키보드 단축키", the classic home's request and to-do titles, and meeting
+  sub-sections now follow the section title scale.
+- Multi-line cards take the 16px panel radius; `--radius-card` is defined as that radius.
+

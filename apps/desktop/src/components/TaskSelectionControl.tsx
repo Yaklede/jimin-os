@@ -1,5 +1,6 @@
 import { CheckCircle2, Circle } from "lucide-react";
 import { useState } from "react";
+import { Spinner } from "./Spinner";
 
 /** Selecting a task never changes its status. Completion requires a named action. */
 export function TaskSelectionControl({
@@ -31,7 +32,7 @@ export function TaskSelectionControl({
         onClick={() => setSelected((value) => !value)}
       >
         {busy ? (
-          <span className="button-spinner" aria-hidden="true" />
+          <Spinner />
         ) : selected ? (
           <CheckCircle2 aria-hidden="true" />
         ) : (

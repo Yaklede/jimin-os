@@ -62,8 +62,8 @@
     --accent-tint: #333333;
     --focus: #fff0cd;
     --success: #68c98e;
-    --warning: #e2bb7d;
-    --warning-tint: #453826;
+    --warning: #f4a261; /* orange, so a warning never reads as the yellow accent */
+    --warning-tint: #4a3222;
     --danger: #e69ba1;
     --danger-tint: #4b2b32;
     --shadow-panel: 0 4px 16px rgb(0 0 0 / 18%);
@@ -89,8 +89,8 @@
   --accent-tint: #333333;
   --focus: #fff0cd;
   --success: #68c98e;
-  --warning: #e2bb7d;
-  --warning-tint: #453826;
+  --warning: #f4a261; /* orange, so a warning never reads as the yellow accent */
+  --warning-tint: #4a3222;
   --danger: #e69ba1;
   --danger-tint: #4b2b32;
   --shadow-panel: 0 4px 16px rgb(0 0 0 / 18%);
@@ -464,6 +464,20 @@ svg {
   white-space: nowrap;
 }
 
+.os-command-launcher__compact {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .os-command-launcher__full {
+    display: none;
+  }
+
+  .os-command-launcher__compact {
+    display: inline;
+  }
+}
+
 .os-command-launcher kbd {
   margin-left: auto;
   border: 0;
@@ -522,21 +536,6 @@ svg {
   gap: 12px;
 }
 
-.workspace-route-fallback__heading,
-.workspace-route-fallback__summary,
-.workspace-route-fallback__surface > span {
-  display: grid;
-  border-radius: 8px;
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--surface-subtle) 88%, var(--border)) 25%,
-    color-mix(in srgb, var(--surface-subtle) 58%, var(--surface)) 50%,
-    color-mix(in srgb, var(--surface-subtle) 88%, var(--border)) 75%
-  );
-  background-position: 100% 0;
-  background-size: 240% 100%;
-  animation: skeleton-shimmer 1500ms ease-in-out infinite;
-}
 
 .workspace-route-fallback__heading {
   width: min(36%, 280px);
@@ -695,7 +694,7 @@ svg {
   transform: translateY(-4px);
 }
 
-.home-greeting h1,
+.home-greeting :is(h1, .home-appearance-heading > h2),
 .page-heading h1 {
   margin: 0;
   color: var(--text-strong);
@@ -2474,15 +2473,24 @@ svg {
   gap: 12px;
 }
 
-.decision-page__skeleton span {
+.decision-page__skeleton .content-skeleton__shape {
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton--calendar-entry {
+  width: 72%;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.skeleton--card {
   height: 116px;
   border-radius: var(--radius-panel);
-  background: var(--surface-subtle);
-  animation: skeleton-pulse 1400ms ease-in-out infinite;
 }
 
 .external-text-link {
-  color: var(--accent);
+  color: var(--accent-text);
   overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
@@ -3458,13 +3466,13 @@ svg {
   font-size: 15px;
 }
 
-.button-spinner {
+/* The one busy mark inside a working button (components/Spinner.tsx). It follows the text color
+   of its button; a more specific "button svg" size rule may resize it. */
+.spinner {
+  flex: none;
   width: 16px;
   height: 16px;
-  border: 2px solid var(--accent-tint);
-  border-top-color: var(--accent-text);
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
+  animation: spin 800ms linear infinite;
 }
 
 .page-heading {
@@ -5710,7 +5718,7 @@ svg {
 }
 
 .home-inflow-tabs > button[aria-selected="true"] {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-tint);
   border-color: var(--border);
 }
@@ -6491,10 +6499,6 @@ svg {
 
 .gmail-inflow--state button {
   margin-top: 12px;
-}
-
-.gmail-inflow__spinner {
-  animation: spin 850ms linear infinite;
 }
 
 .project-inflow__heading,
@@ -7938,7 +7942,7 @@ svg {
   border-radius: 999px;
   padding: 4px 8px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -8072,7 +8076,7 @@ svg {
 
 .project-report-document__history li small {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (max-width: 760px) {
@@ -10588,10 +10592,6 @@ svg {
   font-size: 15px;
 }
 
-.spin {
-  animation: spin 900ms linear infinite;
-}
-
 @keyframes skeleton-shimmer {
   from {
     background-position: 100% 0;
@@ -11948,7 +11948,7 @@ svg {
 
 .meeting-review__columns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 272px), 1fr));
   align-items: start;
   gap: 20px;
 }
@@ -12156,8 +12156,9 @@ svg {
 }
 
 .meeting-action-card__actions {
-  grid-column: 2;
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
   margin-top: 2px;
@@ -12165,7 +12166,9 @@ svg {
 
 .meeting-action-card__actions .primary-button,
 .meeting-action-card__actions .secondary-button {
-  min-height: 36px;
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
   padding: 7px 10px;
   font-size: 14px;
 }
@@ -13146,7 +13149,6 @@ svg {
   }
 
   .projects-page[data-project-selected="true"] > .projects-heading,
-  .projects-page[data-project-selected="true"] > .workspace-tabs,
   .projects-page[data-project-selected="true"] > .project-goals-drawer,
   .projects-page[data-project-selected="true"] > .project-weekly-overview {
     display: none;
@@ -13580,7 +13582,7 @@ svg {
     padding: 0 2px;
   }
 
-  .home-greeting h1,
+  .home-greeting :is(h1, .home-appearance-heading > h2),
   .page-heading h1 {
     font-size: 22px;
   }
@@ -14818,6 +14820,7 @@ svg {
 
   .meetings-layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     overflow: visible;
     border: 0;
@@ -14982,14 +14985,13 @@ svg {
 
   .meeting-action-card__actions {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .meeting-action-card__actions .primary-button,
   .meeting-action-card__actions .secondary-button {
-    width: 100%;
-    min-height: 42px;
+    flex: 1 0 auto;
+    width: auto;
+    min-height: 44px;
   }
 
   .meeting-action-editor__row {
@@ -15262,7 +15264,7 @@ svg {
     padding-left: 12px;
   }
 
-  .home-greeting h1,
+  .home-greeting :is(h1, .home-appearance-heading > h2),
   .page-heading h1 {
     font-size: 18px;
   }
@@ -15492,8 +15494,7 @@ svg {
     transition-duration: 0ms;
   }
 
-  .spin,
-  .button-spinner {
+  .spinner {
     animation-duration: 0ms;
     animation-iteration-count: 1;
   }
@@ -16417,7 +16418,7 @@ svg {
 .page-heading h1,
 .projects-heading h1,
 .meetings-page__heading h1,
-.home-greeting h1 {
+.home-greeting :is(h1, .home-appearance-heading > h2) {
   font-size: var(--type-page-title);
   line-height: 40px;
   font-weight: 600;
@@ -17197,41 +17198,6 @@ svg {
 .project-detail-tabs__button small {
   flex: 0 0 auto;
   margin: 0;
-}
-@media (width > 1180px) {
-  /* Both columns share the tabs/header row and the project card start. */
-  .projects-layout:has(.project-detail-tabs) {
-    grid-template-rows: auto auto auto;
-    row-gap: 16px;
-  }
-  .projects-layout:has(.project-detail-tabs) > .projects-list,
-  .projects-layout:has(.project-detail-tabs) > .project-detail {
-    display: grid;
-    grid-row: 1 / span 3;
-    grid-template-rows: subgrid;
-  }
-  .projects-layout:has(.project-detail-tabs) > .projects-list {
-    grid-column: 1;
-    align-self: stretch;
-  }
-  .projects-layout:has(.project-detail-tabs) > .project-detail {
-    grid-column: 2;
-  }
-  .projects-layout:has(.project-detail-tabs)
-    > .projects-list
-    > .projects-section-heading {
-    margin: 0;
-    align-self: stretch;
-  }
-  .projects-layout:has(.project-detail-tabs)
-    > .projects-list
-    > .projects-surface {
-    grid-row: 2 / span 2;
-    align-self: start;
-  }
-  .projects-layout:has(.project-detail-tabs) .project-list__item {
-    padding: 20px;
-  }
 }
 .project-detail__heading > div:first-child > h2 + p {
   margin: 6px 0 0;
@@ -18811,8 +18777,8 @@ body {
   --surface-hover: #e8ebed;
   --text-strong: #191f28;
   --text: #333d4b;
-  --muted: #626d7b;
-  --faint: #626d7b;
+  --muted: #5c6674; /* 4.5:1 on hover and control surfaces too */
+  --faint: #5c6674;
   --field-surface: #f2f4f6;
   --control-contrast: #e9edf1;
   --control-contrast-text: #333d4b;

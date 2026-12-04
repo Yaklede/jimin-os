@@ -65,7 +65,8 @@ export function applyDesignPreviewInflowDecision(
     typeof values.title !== "string" ||
     !values.title.trim() ||
     typeof values.notes !== "string" ||
-    ![1, 2, 3].includes(Number(values.priority)) ||
+    typeof values.priority !== "number" ||
+    ![0, 1, 2, 3].includes(values.priority) ||
     (values.assigneeName !== undefined &&
       (typeof values.assigneeName !== "string" ||
         !item.assigneeOptions.includes(values.assigneeName))) ||
@@ -88,6 +89,7 @@ export function applyDesignPreviewInflowDecision(
     completionNote: null,
     priority: Number(values.priority),
     dueAt: values.withoutDeadline === true ? null : String(values.dueAt),
+    createdAt: new Date().toISOString(),
     completedAt: null,
     version: 1,
   };
@@ -97,5 +99,5 @@ export function applyDesignPreviewInflowDecision(
   item.version += 1;
   // The preview never claims to have sent notifications or changed Chat messages.
   item.completionStatus = "not_requested";
-  return Response.json(item);
+  return Response.json({ ...item, registeredTask: task });
 }

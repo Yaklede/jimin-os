@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 
 import { copy } from "../copy";
+import { Spinner } from "./Spinner";
 
 interface AppHeaderProps {
   isRefreshing: boolean;
@@ -25,10 +26,7 @@ export function AppHeader({ isRefreshing, onRefresh }: AppHeaderProps) {
           disabled={isRefreshing}
           onClick={onRefresh}
         >
-          <RefreshCw
-            className={isRefreshing ? "spin" : undefined}
-            aria-hidden="true"
-          />
+          {isRefreshing ? <Spinner /> : <RefreshCw aria-hidden="true" />}
           <span>
             {isRefreshing ? copy.actions.checking : copy.actions.checkAgain}
           </span>

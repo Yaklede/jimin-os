@@ -1,12 +1,12 @@
+import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
+import { AssistantWorking } from "./AssistantActivity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCheck,
-  CheckCircle2,
   ChevronDown,
-  Circle,
-  CircleMinus,
   RefreshCw,
 } from "lucide-react";
+import { SelectionCheckbox } from "./SelectionCheckbox";
 import {
   completionReviewRequest,
   type CompletionReview,
@@ -14,48 +14,17 @@ import {
 } from "../api/completionReviews";
 import { PlanningRequestError } from "../api/planning";
 import { completionReviewCopy as c } from "../copy/completionReviews";
+import type { RunWorkFeedback } from "./WorkFeedback";
 import "./completionReviews.css";
 
 interface Props {
+  inlineReport?: boolean;
   baseUrl: string;
   authenticate<T>(request: (token: string) => Promise<T>): Promise<T>;
+  runFeedback: RunWorkFeedback;
   onChanged(approved: boolean): void | Promise<void>;
   onPendingCountChange?(label: string | undefined): void;
   highlightedId?: string;
-}
-
-function ReviewCheckbox({
-  label,
-  descriptionId,
-  checked,
-  mixed = false,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  descriptionId?: string;
-  checked: boolean;
-  mixed?: boolean;
-  disabled: boolean;
-  onChange(checked: boolean): void;
-}) {
-  const Mark = mixed ? CircleMinus : checked ? CheckCircle2 : Circle;
-  return (
-    <span className="completion-reviews__pick-control">
-      <input
-        type="checkbox"
-        aria-label={label}
-        aria-describedby={descriptionId}
-        checked={checked}
-        ref={(input) => {
-          if (input) input.indeterminate = mixed;
-        }}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <Mark aria-hidden="true" />
-    </span>
-  );
 }
 
 export function canConfirmTogether(review: CompletionReview) {
@@ -74,8 +43,10 @@ export function sameReviewVersion(a: CompletionReview, b: CompletionReview) {
 export function CompletionReviewPanel({
   baseUrl,
   authenticate,
+  runFeedback,
   onChanged,
   onPendingCountChange,
+  inlineReport = false,
   highlightedId,
 }: Props) {
   const [items, setItems] = useState<CompletionReview[]>([]);
@@ -86,6 +57,7 @@ export function CompletionReviewPanel({
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [selected, setSelected] = useState<CompletionReview[]>([]);
   const [batch, setBatch] = useState<{ done: number; total: number }>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -123,6 +95,7 @@ export function CompletionReviewPanel({
   const load = useCallback(
     async (before?: string) => {
       const epoch = ++generation.current;
+      setFetching(true);
       try {
         const page = await authenticate((token) =>
           completionReviewRequest<CompletionReviewPage>(
@@ -145,7 +118,7 @@ export function CompletionReviewPanel({
       } catch {
         if (epoch === generation.current) setError(c.failed);
       } finally {
-        if (epoch === generation.current) setLoaded(true);
+        if (epoch === generation.current) { setLoaded(true); setFetching(false); }
       }
     },
     [authenticate, baseUrl],
@@ -210,10 +183,11 @@ export function CompletionReviewPanel({
     setError(undefined);
     setNotice("");
     try {
-      await submitDecision(review, approve, note);
+      await runFeedback(approve ? "reviewApprove" : "reviewReject", () =>
+        submitDecision(review, approve, note),
+      );
       forgetDecisions(new Set([review.id]));
       if (cursor && items.length === 1) await load();
-      setNotice(approve ? c.approved : c.rejected);
       await onChanged(approve);
     } catch (e) {
       if (e instanceof PlanningRequestError && e.code === "conflict") {
@@ -244,24 +218,33 @@ export function CompletionReviewPanel({
     setSelected(targets);
     setBatch({ done: 0, total: targets.length });
     try {
-      // Each report retains its own task/review versions and normal decision side effects.
-      for (const [index, review] of targets.entries()) {
-        try {
-          await submitDecision(review, true, "");
-          approved.add(review.id);
-        } catch (failure) {
-          if (
-            failure instanceof PlanningRequestError &&
-            failure.code === "conflict"
-          ) {
-            conflict = true;
+      await runFeedback(
+        "reviewBatch",
+        async () => {
+          // Each report retains its own task/review versions and side effects.
+          for (const [index, review] of targets.entries()) {
+            try {
+              await submitDecision(review, true, "");
+              approved.add(review.id);
+            } catch (failure) {
+              if (
+                failure instanceof PlanningRequestError &&
+                failure.code === "conflict"
+              ) {
+                conflict = true;
+              }
+            }
+            setBatch({ done: index + 1, total: targets.length });
           }
-        }
-        setBatch({ done: index + 1, total: targets.length });
-      }
+          return approved.size;
+        },
+        (count) => count === targets.length,
+      );
       forgetDecisions(approved);
       if (conflict || (cursor && approved.size === items.length)) await load();
-      setNotice(c.batchResult(approved.size, targets.length - approved.size));
+      if (approved.size !== targets.length) {
+        setNotice(c.batchResult(approved.size, targets.length - approved.size));
+      }
       if (approved.size) {
         try {
           await onChanged(true);
@@ -289,14 +272,13 @@ export function CompletionReviewPanel({
         <div>
           <h2 ref={heading} tabIndex={-1}>
             <CheckCheck size={20} aria-hidden="true" />
-            {c.title}{" "}
-            {pendingCountLabel && <span>{pendingCountLabel}개</span>}
+            {c.title} {pendingCountLabel && <span>{pendingCountLabel}개</span>}
           </h2>
           <p>{c.help}</p>
         </div>
         <button
           type="button"
-          className="button button--ghost focus-visible-control"
+          className="icon-button focus-visible-control"
           disabled={working}
           onClick={() => void load()}
           aria-label={c.retry}
@@ -310,13 +292,14 @@ export function CompletionReviewPanel({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {!loaded && !error && <p role="status">{c.loading}</p>}
+      {inlineReport && (working || fetching || loadingMore) && <AssistantWorking label={working ? mobileText.savingReview : c.loading} />}
+      {!inlineReport && !loaded && !error && <p role="status">{c.loading}</p>}
       {loaded && !pendingCountLabel && !error && <p>{c.empty}</p>}
       {items.length > 0 && (
-        <div className="completion-reviews__selection">
-          <label className="completion-reviews__pick">
-            <ReviewCheckbox
-              label={c.selectVisible}
+        <div className="completion-reviews__selection selection-bar">
+          <label className="completion-reviews__pick selection-bar__all">
+            <SelectionCheckbox
+              label={c.selectVisible(eligibleVisible.length)}
               checked={allVisibleSelected}
               mixed={selectedVisible.length > 0 && !allVisibleSelected}
               disabled={working || !eligibleVisible.length}
@@ -334,9 +317,9 @@ export function CompletionReviewPanel({
                 );
               }}
             />
-            {c.selectVisible}
+            {c.selectVisible(eligibleVisible.length)}
           </label>
-          <span className="completion-reviews__count" role="status">
+          <span className="completion-reviews__count selection-bar__count" role="status">
             {batch
               ? c.confirming(batch.done, batch.total)
               : c.selectionCount(currentSelection.length)}
@@ -344,7 +327,7 @@ export function CompletionReviewPanel({
           <button
             type="button"
             ref={confirmButton}
-            className="button button--primary"
+            className="primary-button focus-visible-control"
             disabled={working || !currentSelection.length}
             onClick={() => void approveSelected()}
           >
@@ -378,7 +361,7 @@ export function CompletionReviewPanel({
       ))}
       {items.length > 3 && (
         <button
-          className="button button--ghost"
+          className="text-button focus-visible-control"
           type="button"
           disabled={working}
           onClick={() => setExpanded(!expanded)}
@@ -388,7 +371,7 @@ export function CompletionReviewPanel({
       )}
       {expanded && cursor && (
         <button
-          className="button button--ghost"
+          className="text-button focus-visible-control"
           type="button"
           disabled={loadingMore || working}
           onClick={async () => {
@@ -447,7 +430,7 @@ export function CompletionReviewCard({
       <div className="completion-review__row">
         {onPick && (
           <label className="completion-reviews__pick">
-            <ReviewCheckbox
+            <SelectionCheckbox
               label={c.select(currentReview.title)}
               descriptionId={
                 canConfirmTogether(currentReview)
@@ -494,7 +477,7 @@ export function CompletionReviewCard({
               {c.newer}
               <button
                 type="button"
-                className="button button--ghost"
+                className="text-button focus-visible-control"
                 onClick={() => setReview(currentReview)}
               >
                 {c.readLatest}
@@ -536,7 +519,7 @@ export function CompletionReviewCard({
           <div className="completion-review__actions">
             <button
               type="button"
-              className="button button--secondary"
+              className="secondary-button focus-visible-control"
               disabled={busy || outdated || !note.trim()}
               onClick={() => void onDecide(review, false, note)}
             >
@@ -544,7 +527,7 @@ export function CompletionReviewCard({
             </button>
             <button
               type="button"
-              className="button button--primary"
+              className="primary-button focus-visible-control"
               disabled={busy || outdated}
               onClick={() => void onDecide(review, true, "")}
             >

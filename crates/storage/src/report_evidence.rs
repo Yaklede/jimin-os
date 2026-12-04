@@ -46,7 +46,7 @@ impl Database {
         ) {
             return Err(StorageError::InvalidConfiguration);
         }
-        sqlx::query_as::<_,TaskRow>("SELECT t.id,t.user_id,t.project_id,t.parent_task_id,t.title,t.notes,t.assignee_name,t.status,t.priority,t.due_at,t.completed_at,t.work_kind,t.completion_note,t.workflow_state,t.waiting_reason,t.version FROM tasks t JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id WHERE t.user_id=$1 AND p.id=$2 AND p.reporting_enabled=TRUE AND ($5::UUID IS NULL OR t.id>$5) AND NOT EXISTS(SELECT 1 FROM tasks c WHERE c.parent_task_id=t.id AND c.status<>'cancelled') AND CASE $6::TEXT
+        sqlx::query_as::<_,TaskRow>("SELECT t.id,t.user_id,t.project_id,t.parent_task_id,t.title,t.notes,t.assignee_name,t.status,t.priority,t.due_at,t.completed_at,t.work_kind,t.completion_note,t.workflow_state,t.waiting_reason,t.created_at,t.version FROM tasks t JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id WHERE t.user_id=$1 AND p.id=$2 AND p.reporting_enabled=TRUE AND ($5::UUID IS NULL OR t.id>$5) AND NOT EXISTS(SELECT 1 FROM tasks c WHERE c.parent_task_id=t.id AND c.status<>'cancelled') AND CASE $6::TEXT
           WHEN 'created' THEN t.status<>'cancelled' AND t.created_at>=$3 AND t.created_at<$4
           WHEN 'completed' THEN t.status='completed' AND t.completed_at>=$3 AND t.completed_at<$4
           WHEN 'backlog' THEN t.status='open' AND t.created_at<$4

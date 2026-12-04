@@ -13,14 +13,14 @@ export const completionReviewCopy = {
   reject: "재작업 요청",
   reason: "재작업 요청 사유",
   reasonHelp: "담당자에게 전달할 내용을 적어 주세요.",
-  processing: "반영 중이에요…",
+  processing: "반영하고 있어요",
   failed: "완료 확인 목록을 불러오지 못했어요. 다시 불러와 주세요.",
   saveNotice:
     "결정을 저장하지 못했어요. 입력한 내용을 확인하고 다시 시도해 주세요.",
   conflict:
     "일감이나 완료 보고가 바뀌었어요. 새로 불러온 내용을 확인한 뒤 다시 결정해 주세요.",
   blocked:
-    "완료를 반영하지 못했어요. 일감과 진행 중인 하위 할 일을 확인한 뒤 다시 시도해 주세요.",
+    "완료를 반영하지 못했어요. 일감과 진행 중인 하위 일감을 확인한 뒤 다시 시도해 주세요.",
   retry: "다시 불러오기",
   more: "이전 완료 보고 더 보기",
   expand: "전체 확인하기",
@@ -30,7 +30,8 @@ export const completionReviewCopy = {
   loading: "완료 보고를 불러오고 있어요.",
   empty: "확인할 완료 보고가 없어요.",
   select: (title: string) => `${title} 완료 보고 선택`,
-  selectVisible: "표시된 보고 선택",
+  /** Selects the reports on screen (three until the list is expanded), never hidden ones. */
+  selectVisible: (count: number) => `표시된 ${count}건 선택`,
   selectionCount: (count: number) => `${count}건 선택`,
   confirmSelected: (count: number) => `${count}건 완료 확인`,
   confirming: (done: number, total: number) =>

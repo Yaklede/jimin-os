@@ -4,10 +4,11 @@ import { installDesignPreview } from "./design-preview";
 import type { ProjectInflowItem } from "./api/googleChat";
 import type { Task } from "./api/planning";
 
-function setupPreview() {
+function setupPreview(search = "") {
   const originalFetch = vi.fn();
-  vi.stubGlobal("window", { fetch: originalFetch });
-  vi.stubGlobal("location", { origin: "https://preview.example" });
+  const location = { origin: "https://preview.example", search };
+  vi.stubGlobal("window", { fetch: originalFetch, location });
+  vi.stubGlobal("location", location);
   installDesignPreview();
   return originalFetch;
 }
@@ -281,6 +282,16 @@ describe("design preview API isolation", () => {
     const result = await response.json();
     expect(result.items).toHaveLength(10);
     expect(result.items[0].id).toBe("preview-task-0");
+    expect(originalFetch).not.toHaveBeenCalled();
+  });
+
+  it("uses keyboard-review tasks and a meeting without contacting a server", async () => {
+    const originalFetch = setupPreview("?review=keyboard");
+    const tasks = await (await window.fetch("/server/v1/tasks")).json();
+    const meetings = await (await window.fetch("/server/v1/meetings")).json();
+    expect(tasks.items[0].title).toBe("거래 취소 사유 표기 개선");
+    expect(meetings.items[0]).toMatchObject({ title: "운영 주간 점검", status: "review_ready" });
+    expect(meetings.items[0]).not.toHaveProperty("transcript");
     expect(originalFetch).not.toHaveBeenCalled();
   });
 
