@@ -27,7 +27,7 @@ import { useMobileViewport } from "../useMobileLayout";
 import { workspaceScrollport } from "../workspaceScroll";
 import { AppearanceControl } from "./appearance-control";
 import { RepresentativeImage } from "./RepresentativeImage";
-import { MobileAssistantHeaderHost } from "./mobileAssistantHeader";
+import { MobileAssistantHeaderHost, MobileAssistantMenuHost } from "./mobileAssistantHeader";
 import { type VoiceCommandOutcome } from "./VoiceCommandSheet";
 import { registerMobileBackHandler } from "../mobileBack";
 import {
@@ -124,6 +124,7 @@ export function OsShell({
   );
   const shellRef = useRef<HTMLDivElement>(null);
   const quickLauncherRef = useRef<HTMLButtonElement>(null);
+  const [phoneMenuHost, setPhoneMenuHost] = useState<HTMLDivElement | null>(null);
   const [phoneHeaderHost, setPhoneHeaderHost] = useState<HTMLDivElement | null>(
     null,
   );
@@ -379,6 +380,7 @@ export function OsShell({
       <nav className="os-mobile-more__items" aria-label={copy.navigation.more}>
         <div className="os-mobile-more__assistant-tools">
           <time dateTime={new Date().toISOString()}>{todayLabel()}</time>
+          <div ref={setPhoneMenuHost} className="os-mobile-more__mode" />
           {onSaveShortcuts && (
             <button
               type="button"
@@ -632,7 +634,9 @@ export function OsShell({
             key={destination}
           >
             <MobileAssistantHeaderHost.Provider value={phoneHeaderHost}>
-              {children}
+              <MobileAssistantMenuHost.Provider value={phoneMenuHost}>
+                {children}
+              </MobileAssistantMenuHost.Provider>
             </MobileAssistantHeaderHost.Provider>
           </div>
         </main>

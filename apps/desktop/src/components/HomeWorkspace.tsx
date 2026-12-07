@@ -1629,37 +1629,51 @@ export function HomeWorkspace({
 
       {mobileAssistant ? (
         <>
-          {mobileStart && (
-            <div className="mobile-assistant-feed">
-              <AssistantBriefFeed
-                mode="phone"
-                brief={assistantBrief}
-                loading={loading && !snapshot}
-                now={scheduleNow}
-                completionCount={completionReviewCountLabel}
-                onPromote={onPromoteInflow}
-                heldItemId={
-                  assignmentFeedback?.holding
-                    ? assignmentFeedback.item.id
-                    : undefined
-                }
-                onOpen={(item) =>
-                  openPhoneItem(item.id, "mobile-assistant-new")
-                }
-                onOpenAll={() => {
-                  openPhoneWork("new");
-                  setPhoneListOpen(true);
-                }}
-                onOpenCompletion={() => openPhoneWork("completion")}
-                attention={feedAttention}
-              />
-            </div>
+          {/* The home stays where it was under a sheet: closing the sheet returns to the same place. */}
+          <div
+            className="mobile-assistant-feed"
+            inert={!mobileStart}
+            aria-hidden={!mobileStart || undefined}
+          >
+            <AssistantBriefFeed
+              mode="phone"
+              brief={assistantBrief}
+              loading={loading && !snapshot}
+              now={scheduleNow}
+              completionCount={completionReviewCountLabel}
+              onPromote={onPromoteInflow}
+              heldItemId={
+                assignmentFeedback?.holding
+                  ? assignmentFeedback.item.id
+                  : undefined
+              }
+              onOpen={(item) => openPhoneItem(item.id, "mobile-assistant-new")}
+              onOpenAll={() => {
+                openPhoneWork("new");
+                setPhoneListOpen(true);
+              }}
+              onOpenCompletion={() => openPhoneWork("completion")}
+              attention={feedAttention}
+              attentionCount={
+                deliveryFailureCount +
+                connectionIssues.length +
+                overdueTasks.length
+              }
+            />
+          </div>
+          {!mobileStart && (
+            <div
+              className="mobile-report-scrim"
+              aria-hidden="true"
+              onClick={returnToPhoneStart}
+            />
           )}
           <section
             id="mobile-assistant-report"
             aria-label={mobileText.reportLabel}
             hidden={mobileStart}
           >
+            <span className="mobile-report-grip" aria-hidden="true" />
             <div className="mobile-report-body" ref={reportBody}>
               {phoneReport && (
                 <div
@@ -1845,8 +1859,10 @@ export function HomeWorkspace({
               </div>
             </div>
           </section>
-          {destinations}
-          {composer}
+          <div className="mobile-assistant-dock" inert={!mobileStart}>
+            {destinations}
+            {composer}
+          </div>
         </>
       ) : (
         // One tree for both desktop homes, so switching keeps open proposals and unsaved forms mounted.

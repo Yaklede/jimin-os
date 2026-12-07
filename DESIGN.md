@@ -596,3 +596,45 @@ when the keyboard opens; a short window can use two columns of shortcuts.
   sub-sections now follow the section title scale.
 - Multi-line cards take the 16px panel radius; `--radius-card` is defined as that radius.
 
+
+## Phone AI home: one thing at a time — 2026-12-07
+
+Field use on a phone showed the AI home exposing too much at once, so it read like
+the classic home rather than an assistant. The phone landing now shows one layer:
+
+- The briefing reads in full once a day. After that it opens folded to one row,
+  "지민 브리핑 · 처리할 것 N건 · 확인 필요 M ⌄", and it can be folded by hand with
+  "접기". Folded, the attention pills are summed into the red "확인 필요 M" tag.
+- Phone cards are three lines: the title; who · priority · deadline as one line of
+  muted text (labels kept for screen readers); then the evidence link and one action.
+  The reasoning sentence, quote and "what approval writes" live in the detail.
+  Cards stack vertically; the sideways deck is gone.
+- Shortcut chips, a card's detail and a question open as a bottom sheet over the
+  home, never in its place. A scrim dims the home, which stays mounted and inert,
+  so closing the sheet (✕, the scrim or back) returns to the same scroll position.
+  Detail and list sheets start under the top bar; a question takes the lower part
+  of the screen, so the briefing it is about stays in view.
+- The chip row scrolls sideways only; a vertical drag on it does not move the page.
+- The phone top bar keeps the conversation history, the name, palette and ⋯. The
+  AI 비서 홈 switch moved into ⋯.
+- The global voice button in the bottom nav stays as it is: it serves every page,
+  so merging it into the home input is left for a separate decision.
+
+### Phone-first layout of the AI home and its sheets — 2026-12-07
+
+The phone screens were the desktop review desk made narrower. They now use phone patterns:
+
+- **Home list:** what to handle is one grouped list (inset, 16px radius, dividers), not a stack of
+  cards. A row is the title (16px/600, one line) and one meta line: kind · when · who · how
+  urgent, ending in an ellipsis from the least needed end. A missing value names its field
+  ("마감 미정"). Tapping the row opens the request; a ready approval is a pill at the row's end
+  ("승인", full action in its accessible name). No eyebrow line above the title.
+- **Today sheet:** the sheet title is the only visible title. The three groupings share one row
+  with equal widths; the filter is a 44px icon; "오늘" appears only when it would reset a filter.
+- **New requests sheet:** no panel frame inside the sheet. The list is one grouped list; rows
+  show "8분 전", and the full date waits for the detail. The list's view switch hides while a
+  request is open.
+- **Request detail:** no review-panel frame. Assignee, priority and deadline are settings-style
+  rows (label left, value right). The evidence quotes are not repeated above the decision; they
+  stay under "분석에 참고한 원문과 링크". "업무 아님" and "확인 처리" are quiet side-by-side text
+  buttons. A ready request fits one phone screen with the approve button in view.

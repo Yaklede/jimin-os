@@ -45,6 +45,19 @@
     & .os-mobile-more__assistant-tools {
       display: grid;
     }
+    & .os-mobile-more__mode {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 12px;
+    }
+    & .os-mobile-more__mode:empty {
+      display: none;
+    }
+    /* In the menu the switch reads its full name once; the short header label is not needed here. */
+    & .os-mobile-more__mode .home-appearance-switch__short {
+      display: none;
+    }
     & .os-mobile-more__assistant-tools time {
       padding: 8px 12px;
       font-size: 13px;
@@ -840,5 +853,373 @@
         transform: none;
       }
     }
+  }
+}
+
+/* Phone AI home: a chip, a card or a question opens as a sheet over the home, never in its place.
+   The briefing stays where it was behind the sheet, and closing the sheet returns to it. */
+@media (max-width: 720px) {
+  .mobile-assistant-dock {
+    display: contents;
+  }
+  /* The route transition hint makes the view a containing block, which would pin the sheet inside
+     the content column and under the nav. Drop it only while a sheet is open. */
+  .os-content__view:has(.home-page[data-mobile-report]) {
+    will-change: auto;
+  }
+  .mobile-report-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: color-mix(in srgb, var(--text-strong) 28%, transparent);
+  }
+  .home-page[data-mobile-report] #mobile-assistant-report {
+    position: fixed;
+    /* Below the top bar, which stays usable: ⋯ and the name remain in reach. */
+    inset: calc(var(--mobile-top-clearance) + 52px) 0 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 16px calc(8px + var(--safe-area-bottom));
+    border-radius: 20px 20px 0 0;
+    background: var(--canvas);
+    box-shadow: 0 -8px 32px
+      color-mix(in srgb, var(--text-strong) 16%, transparent);
+  }
+  /* A question takes half the screen, so the briefing it is about stays in view above it. */
+  .home-page[data-mobile-report="chat"] #mobile-assistant-report {
+    inset-block-start: max(calc(var(--safe-area-top) + 120px), 38dvh);
+  }
+  .mobile-report-grip {
+    flex: none;
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    margin-block: 4px 0;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  .home-page[data-mobile-report] .mobile-report-intro {
+    padding-block-start: 8px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .home-page[data-mobile-report] #mobile-assistant-report {
+      animation: mobile-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .mobile-report-scrim {
+      animation: mobile-scrim-in 220ms ease-out;
+    }
+    @keyframes mobile-sheet-in {
+      from {
+        transform: translateY(24px);
+        opacity: 0.6;
+      }
+    }
+    @keyframes mobile-scrim-in {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+/* Inside a phone sheet: one surface, one control row, full-width lists. The desktop panel
+   frames, repeated titles and stacked control bars do not come along. */
+@media (max-width: 720px) {
+  /* Today: the sheet already says "오늘 할 일"; the list keeps its heading for screen readers. */
+  :root
+    #mobile-assistant-report
+    .home-direct-tasks
+    .mobile-task-queue__heading
+    h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root
+    #mobile-assistant-report
+    .home-direct-tasks
+    .mobile-task-queue__heading {
+    margin: 0;
+  }
+  :root #mobile-assistant-report .home-direct-tasks__tools {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-block-end: 8px;
+  }
+  :root
+    #mobile-assistant-report
+    .home-direct-tasks__tools
+    > .mobile-task-queue__grouping {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 2px;
+    min-width: 0;
+  }
+  :root
+    #mobile-assistant-report
+    .home-direct-tasks
+    .mobile-task-queue__grouping
+    button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  :root #mobile-assistant-report .home-direct-tasks__scope-tools {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  /* "오늘" only shows when it would change something: the sheet starts on today. */
+  :root
+    #mobile-assistant-report
+    .home-direct-tasks__today[aria-pressed="true"] {
+    display: none;
+  }
+  /* The filter is one 44px icon; its name stays for assistive tech. */
+  :root #mobile-assistant-report .home-direct-tasks__filters {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    font-size: 0;
+  }
+  :root #mobile-assistant-report .home-direct-tasks__filters svg {
+    width: 20px;
+    height: 20px;
+  }
+  :root #mobile-assistant-report .home-direct-tasks__active-scope {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  :root #mobile-assistant-report .mobile-task-group {
+    margin-top: 4px;
+  }
+  :root #mobile-assistant-report .mobile-task-group ul {
+    border: 1px solid var(--border);
+  }
+  :root #mobile-assistant-report .mobile-task-row__open {
+    min-height: 64px;
+  }
+  :root #mobile-assistant-report .mobile-task-row__open strong {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  :root #mobile-assistant-report .mobile-task-row__open > span {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  :root #mobile-assistant-report .mobile-task-row__open svg {
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  /* New requests: no panel inside the sheet, one row of tools, the list as a grouped list. */
+  :root #mobile-assistant-report .inflow-review-queues {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root
+    #mobile-assistant-report
+    :is(
+      .home-inflow,
+      .home-inflow-review,
+      .home-inflow-review__selection,
+      .home-inflow-review__queue
+    ) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root #mobile-assistant-report .mobile-report-queue-tools {
+    flex-wrap: nowrap;
+    margin-block-end: 4px;
+  }
+  :root #mobile-assistant-report .home-inflow__view-controls {
+    display: flex;
+    gap: 2px;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  :root #mobile-assistant-report .home-inflow__view-controls > button {
+    flex: 1;
+    min-height: 44px;
+  }
+  :root
+    #mobile-assistant-report
+    .home-inflow__view-controls
+    > [aria-pressed="true"] {
+    background: var(--segment-selected);
+    color: var(--accent-text);
+  }
+  :root #mobile-assistant-report .home-inflow-review__queue ol {
+    overflow: clip;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  :root #mobile-assistant-report .home-inflow-review__queue li + li {
+    border-top: 1px solid var(--border);
+  }
+  :root #mobile-assistant-report .home-inflow-review__queue-item {
+    min-height: 64px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  /* "8분 전" says when; the full date is in the detail. */
+  :root #mobile-assistant-report .home-inflow-review__received time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Request detail in a phone sheet: the request, its three values as rows, then the decision.
+   The desktop review panel's frame, its three-column grid and the repeated evidence stay out. */
+@media (max-width: 720px) {
+  :root #mobile-assistant-report .home-inflow-review__detail,
+  :root
+    #mobile-assistant-report
+    .home-inflow-review__detail
+    .project-inflow-item {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root #mobile-assistant-report .home-inflow-review__detail > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 4px;
+  }
+  :root #mobile-assistant-report .home-inflow-review__detail > header button {
+    min-height: 44px;
+    margin-inline-start: -8px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  :root #mobile-assistant-report .home-inflow-review__detail > header strong {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  :root #mobile-assistant-report .project-inflow-item__summary strong {
+    font-size: 20px;
+    line-height: 28px;
+    color: var(--text-strong);
+  }
+  :root #mobile-assistant-report .inflow-promotion-dialog__body {
+    gap: 12px;
+    padding: 0;
+  }
+  /* Who, how urgent, when: one row each, value on the right, as a settings list reads. */
+  :root #mobile-assistant-report .request-plan-summary {
+    gap: 12px;
+  }
+  :root #mobile-assistant-report .request-plan-summary dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  :root #mobile-assistant-report .request-plan-summary dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 10px 16px;
+  }
+  :root #mobile-assistant-report .request-plan-summary dl > div + div {
+    border-top: 1px solid var(--border);
+  }
+  :root #mobile-assistant-report .request-plan-summary dt {
+    flex: none;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  :root #mobile-assistant-report .request-plan-summary dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-strong);
+    text-align: end;
+  }
+  /* With one request open, the list's view switch has nothing to switch. */
+  :root
+    #mobile-assistant-report
+    .home-inflow:has(.home-inflow-review__selection[data-mobile-detail="true"])
+    .home-inflow__view-controls {
+    display: none;
+  }
+  :root
+    #mobile-assistant-report
+    .inflow-review-queues:has(
+      .home-inflow-review__selection[data-mobile-detail="true"]
+    )
+    .mobile-report-queue-tools {
+    display: none;
+  }
+  /* The same quotes are listed under "분석에 참고한 원문과 링크"; here they only lengthened the page. */
+  :root #mobile-assistant-report .assignment-decision__basis {
+    display: none;
+  }
+  :root #mobile-assistant-report .assignment-decision__actions {
+    position: static;
+    display: flex;
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+  }
+  :root
+    #mobile-assistant-report
+    .assignment-decision__actions
+    > .primary-button {
+    flex: 1;
+    min-height: 52px;
+    font-size: 16px;
+  }
+  :root
+    #mobile-assistant-report
+    .assignment-decision__actions
+    > .secondary-button {
+    flex: none;
+    min-height: 52px;
+  }
+  /* Rare ways out sit side by side as quiet text, not as two more full-width buttons. */
+  :root #mobile-assistant-report .project-inflow-item__actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  :root #mobile-assistant-report .project-inflow-item__actions > button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
   }
 }

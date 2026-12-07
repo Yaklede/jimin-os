@@ -60,6 +60,13 @@ export const assistantBriefCopy = {
       });
     return parts;
   },
+  fold: {
+    title: "지민 브리핑",
+    todo: (n: number) => (n ? `처리할 것 ${n}건` : "처리할 것 없음"),
+    attention: (n: number) => `확인 필요 ${n}`,
+    open: "브리핑 펼치기",
+    close: "접기",
+  },
   section: "지금 처리할 것",
   kind: {
     urgent: "급한 버그",
@@ -80,6 +87,8 @@ export const assistantBriefCopy = {
   },
   field: { assignee: "담당자", priority: "우선순위", deadline: "마감" },
   choose: "선택 필요",
+  /** A phone row has no field labels, so a missing value names its field. */
+  missing: { assignee: "담당자 미정", deadline: "마감 미정" },
   noDeadline: "마감 없음",
   ai: "AI",
   aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값이에요",
@@ -87,6 +96,9 @@ export const assistantBriefCopy = {
     typeof value === "number" ? (priority[value] ?? "보통") : "선택 필요",
   pick: "담당자 선택",
   approve: "승인하고 배정하기",
+  /** The phone row has room for the verb only; the full action stays in its accessible name. */
+  approveShort: "승인",
+  assignShort: (name: string) => `${name}님 배정`,
   assignTo: (name: string) => `${name}님에게 배정하기`,
   chooseFirst: "담당자를 골라 주세요",
   review: "열어서 정하기",

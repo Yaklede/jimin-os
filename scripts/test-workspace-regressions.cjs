@@ -405,24 +405,35 @@ test("assistant-home-mobile-views", async (page) => {
   const mode = page.getByRole("switch", { name: "AI 비서 홈" });
   await mode.tap();
   const views = page.getByRole("group", { name: "비서 바로가기" });
+  // Each destination opens as a sheet over the home; the chips behind it come back once it closes.
+  const closeSheet = async () => {
+    await page.locator(".mobile-report-fold:visible").tap();
+    await page.locator("#mobile-assistant-report").waitFor({ state: "hidden" });
+  };
   await page.locator("#mobile-assistant-completion").tap();
   assert(await page.locator(".completion-reviews:visible").isVisible());
+  assert(await page.locator(".mobile-assistant-dock").evaluate(el => el.inert), "the chips are inert under the sheet");
+  await closeSheet();
   await page.locator("#mobile-assistant-new").tap();
   assert.equal(await page.getByLabel("요청 종류").inputValue(), "new");
   await page.getByLabel("요청 종류").selectOption("existing");
   await page.locator(".home-inflow-bulk__trigger:visible").tap();
   await page.locator(".home-inflow-bulk__toolbar:visible").waitFor();
+  await closeSheet();
   await views.locator("summary").tap();
   await views.getByRole("button", { name: "일정", exact: true }).tap();
   await page.locator("#home-focus-schedule").waitFor();
+  await closeSheet();
   await views.locator("summary").tap();
   await views.getByRole("button", { name: /들어온 메일/ }).tap();
   await page.locator("#home-focus-mail").waitFor();
   assert(!(await page.locator("#home-focus-schedule").isVisible()));
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await closeSheet();
   await views.getByRole("button", { name: "예약 업무" }).tap();
   await page.locator(".scheduled-inline-report:visible").waitFor();
   assert.equal(await page.locator("dialog[open]").count(),0);
+  await closeSheet();
   await page.locator("#mobile-assistant-new").tap();
   const list=page.getByRole("button",{name:"전체 목록 보기",exact:true});
   const queueItem=page.locator(".home-inflow-review__queue-item:visible").first();
@@ -1468,23 +1479,22 @@ test("phone-touch-targets-reach-44px", async (page) => {
 // down and returns on the way up, and the conversation button says what it opens.
 test("phone-home-list-and-folding-chips", async (page) => {
   await page.getByRole("button", { name: "대화 목록" }).getByText("대화", { exact: true }).waitFor();
+  const feed = page.locator(".mobile-assistant-feed");
+  await page.locator(".assistant-card").first().waitFor();
+  await feed.evaluate(el => { el.scrollTop = 120; });
+  const before = await feed.evaluate(el => el.scrollTop);
   await page.locator("#mobile-assistant-new").tap();
   const rows = page.locator(".home-inflow-review__queue-item:visible");
   await rows.nth(2).waitFor();
-  const bar = page.locator(".home-focus-bar");
-  const feed = page.locator(".mobile-report-body:visible");
-  // Touch scrolling moves a few pixels per frame.
-  const scrollBy = (step, frames) => feed.evaluate(async (el, [step, frames]) => {
-    for (let i = 0; i < frames; i++) {
-      el.scrollTop += step;
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
-  }, [step, frames]);
-  await scrollBy(4, 20);
-  await page.waitForTimeout(450);
-  assert(!(await bar.isVisible()), `the chip row folds while scrolling down (${await feed.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight, document.querySelector(".home-page").dataset.chipsTucked])})`);
-  await scrollBy(-4, 20);
-  await bar.waitFor();
+  // The list is a sheet over the home: the home stays mounted, dimmed and out of reach behind it.
+  const sheet = await page.locator("#mobile-assistant-report").boundingBox();
+  assert(sheet.x <= 0 && sheet.width >= 389, `the sheet spans the screen (${JSON.stringify(sheet)})`);
+  assert(await page.locator(".mobile-assistant-feed").evaluate(el => el.inert), "the home is inert under the sheet");
+  await page.locator(".mobile-report-fold:visible").tap();
+  await page.locator("#mobile-assistant-report").waitFor({ state: "hidden" });
+  assert.equal(await feed.evaluate(el => el.scrollTop), before, "closing the sheet returns to the same place in the briefing");
+  // The chip row scrolls sideways only.
+  assert.equal(await page.locator(".home-focus-bar__views").evaluate(el => getComputedStyle(el).touchAction), "pan-x");
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
 // On a wide window the to-do list sits below the requests, not beside them, and every view stays readable.

@@ -4,3 +4,6 @@ import { createContext } from "react";
 export const MobileAssistantHeaderHost = createContext<HTMLDivElement | null>(
   null,
 );
+
+// The phone more menu: where the home puts its mode switch, so the toolbar keeps only the name.
+export const MobileAssistantMenuHost = createContext<HTMLDivElement | null>(null);

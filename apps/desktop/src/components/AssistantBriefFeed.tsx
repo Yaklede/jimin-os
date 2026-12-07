@@ -1,9 +1,10 @@
 import { isApprovalUndone } from "../approvalHold";
-import { ChevronRight, CheckCheck } from "lucide-react";
+import { CheckCheck, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -43,7 +44,27 @@ export type AssistantBriefFeedProps = {
   heldItemId?: string;
   /** The result of the last approval, as one line where its card was. */
   resultLine?: { itemId: string; node: ReactNode };
+  /** How many must-not-slip items the attention pills hold: the folded phone briefing names only the total. */
+  attentionCount?: number;
 };
+
+// The phone briefing reads in full once a day; after that it opens folded to one line, so the
+// cards and the shortcut chips are in reach without scrolling past it.
+const foldKey = "jimin-os.assistant-brief-seen";
+function briefSeenToday(day: string) {
+  try {
+    return window.localStorage.getItem(foldKey) === day;
+  } catch {
+    return false;
+  }
+}
+function markBriefSeen(day: string) {
+  try {
+    window.localStorage.setItem(foldKey, day);
+  } catch {
+    // Private mode: the briefing simply opens in full again next time.
+  }
+}
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function watchMotion(listener: () => void) {
@@ -68,7 +89,15 @@ export function AssistantBriefFeed({
   attention,
   heldItemId,
   resultLine,
+  attentionCount = 0,
 }: AssistantBriefFeedProps) {
+  const phone = mode === "phone";
+  const today = now.toDateString();
+  const [folded, setFolded] = useState(() => phone && briefSeenToday(today));
+  const foldedNow = phone && folded;
+  useEffect(() => {
+    if (phone && brief && !loading) markBriefSeen(today);
+  }, [phone, brief, loading, today]);
   const reduced = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [assignedAny, setAssignedAny] = useState(false);
   // Where each approved card stood, so its result line takes that place once the card is gone.
@@ -140,50 +169,99 @@ export function AssistantBriefFeed({
       role="region"
       onKeyDown={moveCard}
     >
-      <section
-        className="assistant-feed__brief"
-        aria-live="polite"
-        aria-busy={!ready}
-      >
-        <span className="assistant-feed__portrait" data-thinking={!ready}>
-          <RepresentativeImage />
-          {!ready && !reduced && (
-            <span className="assistant-feed__orb">
-              <ActivityOrb state="working" />
-            </span>
-          )}
-        </span>
-        <div className="assistant-feed__brief-body">
-          <p className="assistant-feed__who">
-            {c.who} ·{" "}
-            {c.briefAt(
-              now.toLocaleTimeString("ko-KR", {
-                hour: "numeric",
-                minute: "2-digit",
-              }),
+      {foldedNow ? (
+        <section className="assistant-feed__brief" data-folded="">
+          <h1
+            id="home-overview-title"
+            tabIndex={-1}
+            className="assistant-feed__fold-title"
+          >
+            <button
+              type="button"
+              className="assistant-feed__fold focus-visible-control"
+              aria-expanded={false}
+              onClick={() => setFolded(false)}
+            >
+              <span className="assistant-feed__portrait" data-thinking={!ready}>
+                <RepresentativeImage />
+              </span>
+              <span className="assistant-feed__fold-text">
+                <strong>{c.fold.title}</strong>
+                {ready ? (
+                  <span>
+                    {c.fold.todo(cards.length + (completion > 0 ? 1 : 0))}
+                  </span>
+                ) : (
+                  <span>{mobileText.reading}</span>
+                )}
+                {attentionCount > 0 && (
+                  <span className="assistant-feed__fold-alert">
+                    {c.fold.attention(attentionCount)}
+                  </span>
+                )}
+              </span>
+              <span className="sr-only">{c.fold.open}</span>
+              <ChevronDown aria-hidden="true" />
+            </button>
+          </h1>
+        </section>
+      ) : (
+        <section
+          className="assistant-feed__brief"
+          aria-live="polite"
+          aria-busy={!ready}
+        >
+          <span className="assistant-feed__portrait" data-thinking={!ready}>
+            <RepresentativeImage />
+            {!ready && !reduced && (
+              <span className="assistant-feed__orb">
+                <ActivityOrb state="working" />
+              </span>
             )}
-          </p>
-          {!ready ? (
-            <AssistantWorking label={mobileText.reading} />
-          ) : (
-            <BriefText phone={mode === "phone"}>
-              <span>{c.greeting(now.getHours())} </span>
-              {renderSegments(segments, Infinity)}
-            </BriefText>
-          )}
-        </div>
-      </section>
+          </span>
+          <div className="assistant-feed__brief-body">
+            <p className="assistant-feed__who">
+              <span>
+                {c.who} ·{" "}
+                {c.briefAt(
+                  now.toLocaleTimeString("ko-KR", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  }),
+                )}
+              </span>
+              {phone && ready && (
+                <button
+                  type="button"
+                  className="assistant-feed__unfold focus-visible-control"
+                  aria-expanded={true}
+                  onClick={() => setFolded(true)}
+                >
+                  {c.fold.close}
+                  <ChevronUp aria-hidden="true" />
+                </button>
+              )}
+            </p>
+            {!ready ? (
+              <AssistantWorking label={mobileText.reading} />
+            ) : (
+              <BriefText phone={mode === "phone"}>
+                <span>{c.greeting(now.getHours())} </span>
+                {renderSegments(segments, Infinity)}
+              </BriefText>
+            )}
+          </div>
+        </section>
+      )}
 
-      {ready && attention}
+      {ready && !foldedNow && attention}
 
       {cardsVisible && (
         <>
           {(cards.length > 0 || completion > 0) && (
             <h2 className="assistant-feed__section">{c.section}</h2>
           )}
-          <div
-            className={mode === "phone" ? "assistant-deck" : "assistant-stack"}
-          >
+          <div className="assistant-stack">
             {cards.flatMap((card, index) => [
               ...(index === lineSlot ? [lineNode] : []),
               resultLine?.itemId === card.item.id ? (
@@ -193,6 +271,7 @@ export function AssistantBriefFeed({
               ) : (
                 <AssistantActionCard
                   key={card.item.id}
+                  phone={phone}
                   card={card}
                   index={index}
                   now={now}
@@ -209,7 +288,36 @@ export function AssistantBriefFeed({
               ),
             ])}
             {lineSlot === cards.length && lineNode}
-            {completion > 0 && (
+            {completion > 0 && phone && (
+              <article
+                className="assistant-card"
+                data-layout="row"
+                data-kind="completion"
+                tabIndex={-1}
+                style={{ "--card-index": cards.length } as CSSProperties}
+              >
+                <button
+                  type="button"
+                  className="assistant-row__open focus-visible-control"
+                  onClick={onOpenCompletion}
+                >
+                  <span className="assistant-card__title">
+                    {c.completionTitle(completionCount ?? String(completion))}
+                  </span>
+                  <span className="assistant-row__meta">
+                    <span className="assistant-row__kind">
+                      <span
+                        className="assistant-card__dot"
+                        aria-hidden="true"
+                      />
+                      {c.chips.completion}
+                    </span>
+                  </span>
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              </article>
+            )}
+            {completion > 0 && !phone && (
               <article
                 className="assistant-card"
                 tabIndex={-1}
@@ -323,6 +431,7 @@ function dueLabel(iso: string | null | undefined, now: Date) {
 }
 
 function AssistantActionCard({
+  phone,
   card,
   index,
   now,
@@ -331,6 +440,7 @@ function AssistantActionCard({
   onOpen,
   onPromote,
 }: {
+  phone: boolean;
   card: AssistantCard;
   index: number;
   now: Date;
@@ -404,6 +514,116 @@ function AssistantActionCard({
       setWorking(false);
     }
   }
+
+  const title =
+    item.suggestedTaskTitle || item.analysisSummary || item.sourceName;
+  const picker = (needsOwner || picked) && options.length > 0 && (
+    <div className="assistant-card__pick" role="group" aria-label={c.pick}>
+      {options.map((name) => (
+        <button
+          key={name}
+          type="button"
+          className="focus-visible-control"
+          aria-pressed={picked === name}
+          disabled={working}
+          onClick={() =>
+            setPicked((previous) => (previous === name ? undefined : name))
+          }
+        >
+          <span aria-hidden="true">{name.slice(0, 1)}</span>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const status = working ? (
+    <AssistantWorking
+      label={
+        held
+          ? c.holding(input?.assigneeName)
+          : c.working(input?.assigneeName, notify)
+      }
+    />
+  ) : null;
+  const error = failed && (
+    <p className="assistant-card__error" role="alert">
+      {c.failed}
+    </p>
+  );
+
+  // Phone: a list row. The whole row opens the request; only an approval that is ready sits beside it.
+  if (phone)
+    return (
+      <article
+        className="assistant-card"
+        data-layout="row"
+        tabIndex={-1}
+        data-kind={kind}
+        data-open={open || undefined}
+        data-working={working || undefined}
+        aria-labelledby={`assistant-card-${item.id}`}
+        style={{ "--card-index": index } as CSSProperties}
+      >
+        <button
+          type="button"
+          className="assistant-row__open focus-visible-control"
+          aria-expanded={open}
+          onClick={onOpen}
+        >
+          <span
+            id={`assistant-card-${item.id}`}
+            className="assistant-card__title"
+          >
+            {title}
+          </span>
+          <span className="assistant-row__meta">
+            <span className="assistant-row__kind">
+              <span className="assistant-card__dot" aria-hidden="true" />
+              {c.kind[kind]}
+            </span>
+            <span data-missing={!due || undefined}>
+              {due ? (
+                <>
+                  <span className="sr-only">{c.field.deadline} </span>
+                  {due}
+                </>
+              ) : (
+                c.missing.deadline
+              )}
+            </span>
+            <span data-missing={!assignee || undefined}>
+              {assignee ? (
+                <>
+                  <span className="sr-only">{c.field.assignee} </span>
+                  {assignee}
+                </>
+              ) : (
+                c.missing.assignee
+              )}
+            </span>
+            <span>
+              <span className="sr-only">{c.field.priority} </span>
+              {c.priority(item.suggestedPriority)}
+            </span>
+          </span>
+          <span className="sr-only">{c.evidence}</span>
+          {!input && <ChevronRight aria-hidden="true" />}
+        </button>
+        {input && !working && (
+          <button
+            type="button"
+            className="primary-button assistant-row__approve focus-visible-control"
+            aria-label={picked ? c.assignTo(picked) : c.approve}
+            onClick={() => void approve()}
+          >
+            {picked ? c.assignShort(picked) : c.approveShort}
+          </button>
+        )}
+        {picker}
+        {status}
+        {error}
+      </article>
+    );
 
   return (
     <article

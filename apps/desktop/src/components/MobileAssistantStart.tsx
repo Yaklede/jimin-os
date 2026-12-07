@@ -10,7 +10,7 @@ import { useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { mobileAssistantHomeCopy as c } from "../copy/mobileAssistantHome";
 import { homeChatEntryCopy } from "../copy/homeChatEntry";
-import { MobileAssistantHeaderHost } from "./mobileAssistantHeader";
+import { MobileAssistantHeaderHost, MobileAssistantMenuHost } from "./mobileAssistantHeader";
 import { RepresentativeImage } from "./RepresentativeImage";
 
 export type AssistantShortcut = "new" | "today" | "completion" | "scheduled";
@@ -28,6 +28,7 @@ export function MobileAssistantHeader({
   mode: ReactNode;
 }) {
   const host = useContext(MobileAssistantHeaderHost);
+  const menu = useContext(MobileAssistantMenuHost);
   const toolbar = (
     <div className="mobile-assistant-header">
       <button
@@ -43,10 +44,14 @@ export function MobileAssistantHeader({
         <span aria-hidden="true">{homeChatEntryCopy.historyShort}</span>
       </button>
       <span className="mobile-assistant-header__name">{c.name}</span>
-      {mode}
+      {/* The mode switch lives in the ⋯ menu when the shell offers one; the toolbar stays a name. */}
+      {!menu && mode}
     </div>
   );
-  return host ? createPortal(toolbar, host) : toolbar;
+  return <>
+    {host ? createPortal(toolbar, host) : toolbar}
+    {menu && createPortal(mode, menu)}
+  </>;
 }
 
 export function MobileAssistantGreeting({
