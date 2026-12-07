@@ -638,3 +638,16 @@ The phone screens were the desktop review desk made narrower. They now use phone
   rows (label left, value right). The evidence quotes are not repeated above the decision; they
   stay under "분석에 참고한 원문과 링크". "업무 아님" and "확인 처리" are quiet side-by-side text
   buttons. A ready request fits one phone screen with the approve button in view.
+
+#### The list can be put away — 2026-12-07
+
+"지금 처리할 것" on the phone home has a fold toggle. The choice is kept until changed. When the list is put away, or there is nothing to handle, the shortcut chips become a 2×2 grid of large buttons (icon, count, label) right under the briefing, followed by a full-width "더 보기" row, so the wanted view is one tap away.
+
+#### Sheets close with a drag; no desktop leftovers inside them — 2026-12-07
+
+- A sheet follows a downward drag from its grip or header, or from its content once that is scrolled to the top. Let go past a quarter of its height, or flick, and it closes; otherwise it springs back. With reduced motion it closes without the follow animation.
+- 완료 보고: no inner panel or repeated heading; reports are one grouped list; the confirm button appears as a bottom bar only once something is picked.
+- 예약 업무: a two-part segmented switch; each rule is one card with an icon-over-label action row.
+- 요청 상세: the decision is one wide button with the alternative as quiet text under it; the ITSM options and the prompt tool are grouped cards.
+- 새 요청: the group picker is a quiet title menu; "요약만 보기" is gone from the sheet, since closing the sheet does that.
+- 더 보기 on the phone home opens as an action sheet from the bottom edge over a scrim; a tap on the scrim closes it.

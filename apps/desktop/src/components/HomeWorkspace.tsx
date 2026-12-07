@@ -1,6 +1,7 @@
 import { requestStudioCopy as studio } from "../copy/requestStudio";
 import { useMobileLayout } from "../useMobileLayout";
 import { MobileTaskQueue } from "./MobileTaskQueue";
+import { useSheetDragToClose } from "./useSheetDragToClose";
 import {
   appleKeyboard,
   shortcutLabel,
@@ -389,6 +390,7 @@ export function HomeWorkspace({
     [],
   );
   const reportBody = useRef<HTMLDivElement>(null);
+  const reportSheet = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (reportBody.current) reportBody.current.scrollTop = 0;
   }, [phoneReport]);
@@ -482,6 +484,11 @@ export function HomeWorkspace({
     )?.focus({ preventScroll: true });
   }, [mobileStart]);
 
+  useSheetDragToClose(
+    reportSheet,
+    Boolean(mobileAssistant && phoneReport),
+    () => returnToPhoneStart(),
+  );
   function returnToPhoneStart() {
     clearLinkedTask();
     restorePhoneFocus.current = true;
@@ -961,6 +968,11 @@ export function HomeWorkspace({
         <details
           className="home-focus-bar__more"
           ref={moreRef}
+          // On the phone the menu is an action sheet: a tap on its scrim lands on <details> itself.
+          onClick={(event) => {
+            if (event.target === event.currentTarget)
+              event.currentTarget.open = false;
+          }}
           onBlur={(event) => {
             if (
               event.relatedTarget &&
@@ -1670,6 +1682,7 @@ export function HomeWorkspace({
           )}
           <section
             id="mobile-assistant-report"
+            ref={reportSheet}
             aria-label={mobileText.reportLabel}
             hidden={mobileStart}
           >

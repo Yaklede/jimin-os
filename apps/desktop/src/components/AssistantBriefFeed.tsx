@@ -66,6 +66,25 @@ function markBriefSeen(day: string) {
   }
 }
 
+// The list of things to handle can be put away on the phone; the choice stays until changed, and
+// the home then offers its destinations as large buttons instead.
+const listKey = "jimin-os.assistant-list-hidden";
+function listHiddenSaved() {
+  try {
+    return window.localStorage.getItem(listKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveListHidden(hidden: boolean) {
+  try {
+    if (hidden) window.localStorage.setItem(listKey, "1");
+    else window.localStorage.removeItem(listKey);
+  } catch {
+    // Private mode: the list simply opens again next time.
+  }
+}
+
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function watchMotion(listener: () => void) {
   const media = window.matchMedia(motionQuery);
@@ -95,6 +114,15 @@ export function AssistantBriefFeed({
   const today = now.toDateString();
   const [folded, setFolded] = useState(() => phone && briefSeenToday(today));
   const foldedNow = phone && folded;
+  const [listHidden, setListHidden] = useState(
+    () => phone && listHiddenSaved(),
+  );
+  function toggleList() {
+    setListHidden((hidden) => {
+      saveListHidden(!hidden);
+      return !hidden;
+    });
+  }
   useEffect(() => {
     if (phone && brief && !loading) markBriefSeen(today);
   }, [phone, brief, loading, today]);
@@ -165,6 +193,15 @@ export function AssistantBriefFeed({
       ref={feedRef}
       className="assistant-feed"
       data-mode={mode}
+      data-list={
+        phone && ready
+          ? listHidden
+            ? "hidden"
+            : cards.length || completion
+              ? "shown"
+              : "empty"
+          : undefined
+      }
       aria-label={c.label}
       role="region"
       onKeyDown={moveCard}
@@ -258,119 +295,154 @@ export function AssistantBriefFeed({
 
       {cardsVisible && (
         <>
-          {(cards.length > 0 || completion > 0) && (
+          {phone && (cards.length > 0 || completion > 0 || listHidden) && (
+            <h2 className="assistant-feed__section">
+              <button
+                type="button"
+                className="assistant-feed__section-toggle focus-visible-control"
+                aria-expanded={!listHidden}
+                aria-controls="assistant-feed-list"
+                onClick={toggleList}
+              >
+                <span>
+                  {c.section}{" "}
+                  <span className="assistant-feed__section-count">
+                    {c.sectionCount(cards.length + (completion > 0 ? 1 : 0))}
+                  </span>
+                </span>
+                <span className="assistant-feed__section-verb">
+                  {listHidden ? c.list.show : c.list.hide}
+                  {listHidden ? (
+                    <ChevronDown aria-hidden="true" />
+                  ) : (
+                    <ChevronUp aria-hidden="true" />
+                  )}
+                </span>
+              </button>
+            </h2>
+          )}
+          {!phone && (cards.length > 0 || completion > 0) && (
             <h2 className="assistant-feed__section">{c.section}</h2>
           )}
-          <div className="assistant-stack">
-            {cards.flatMap((card, index) => [
-              ...(index === lineSlot ? [lineNode] : []),
-              resultLine?.itemId === card.item.id ? (
-                <div key={card.item.id} className="assistant-result-line">
-                  {resultLine.node}
-                </div>
-              ) : (
-                <AssistantActionCard
-                  key={card.item.id}
-                  phone={phone}
-                  card={card}
-                  index={index}
-                  now={now}
-                  open={openItemId === card.item.id}
-                  held={heldItemId === card.item.id}
-                  onOpen={() => onOpen(card.item)}
-                  onPromote={async (input) => {
-                    approvedSlot.current[card.item.id] = index;
-                    await onPromote(card.item, input);
-                    clearSavedInflowDraft(card.item);
-                    setAssignedAny(true);
-                  }}
-                />
-              ),
-            ])}
-            {lineSlot === cards.length && lineNode}
-            {completion > 0 && phone && (
-              <article
-                className="assistant-card"
-                data-layout="row"
-                data-kind="completion"
-                tabIndex={-1}
-                style={{ "--card-index": cards.length } as CSSProperties}
-              >
-                <button
-                  type="button"
-                  className="assistant-row__open focus-visible-control"
-                  onClick={onOpenCompletion}
-                >
-                  <span className="assistant-card__title">
-                    {c.completionTitle(completionCount ?? String(completion))}
-                  </span>
-                  <span className="assistant-row__meta">
-                    <span className="assistant-row__kind">
+          {!(phone && listHidden) && (
+            <>
+              <div className="assistant-stack" id="assistant-feed-list">
+                {cards.flatMap((card, index) => [
+                  ...(index === lineSlot ? [lineNode] : []),
+                  resultLine?.itemId === card.item.id ? (
+                    <div key={card.item.id} className="assistant-result-line">
+                      {resultLine.node}
+                    </div>
+                  ) : (
+                    <AssistantActionCard
+                      key={card.item.id}
+                      phone={phone}
+                      card={card}
+                      index={index}
+                      now={now}
+                      open={openItemId === card.item.id}
+                      held={heldItemId === card.item.id}
+                      onOpen={() => onOpen(card.item)}
+                      onPromote={async (input) => {
+                        approvedSlot.current[card.item.id] = index;
+                        await onPromote(card.item, input);
+                        clearSavedInflowDraft(card.item);
+                        setAssignedAny(true);
+                      }}
+                    />
+                  ),
+                ])}
+                {lineSlot === cards.length && lineNode}
+                {completion > 0 && phone && (
+                  <article
+                    className="assistant-card"
+                    data-layout="row"
+                    data-kind="completion"
+                    tabIndex={-1}
+                    style={{ "--card-index": cards.length } as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className="assistant-row__open focus-visible-control"
+                      onClick={onOpenCompletion}
+                    >
+                      <span className="assistant-card__title">
+                        {c.completionTitle(
+                          completionCount ?? String(completion),
+                        )}
+                      </span>
+                      <span className="assistant-row__meta">
+                        <span className="assistant-row__kind">
+                          <span
+                            className="assistant-card__dot"
+                            aria-hidden="true"
+                          />
+                          {c.chips.completion}
+                        </span>
+                      </span>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                  </article>
+                )}
+                {completion > 0 && !phone && (
+                  <article
+                    className="assistant-card"
+                    tabIndex={-1}
+                    data-kind="completion"
+                    style={{ "--card-index": cards.length } as CSSProperties}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target !== event.currentTarget ||
+                        event.key !== "Enter" ||
+                        event.nativeEvent.isComposing
+                      )
+                        return;
+                      event.preventDefault();
+                      onOpenCompletion();
+                    }}
+                  >
+                    <p className="assistant-card__kicker">
                       <span
                         className="assistant-card__dot"
                         aria-hidden="true"
                       />
                       {c.chips.completion}
-                    </span>
-                  </span>
+                    </p>
+                    <h3 className="assistant-card__title">
+                      {c.completionTitle(completionCount ?? String(completion))}
+                    </h3>
+                    <p className="assistant-card__say">{c.completionSay}</p>
+                    <div className="assistant-card__actions">
+                      <button
+                        type="button"
+                        className="primary-button focus-visible-control"
+                        onClick={onOpenCompletion}
+                      >
+                        <CheckCheck aria-hidden="true" />
+                        {c.completionOpen}
+                      </button>
+                    </div>
+                  </article>
+                )}
+              </div>
+              {!cards.length && !completion && assignedAny && (
+                <p className="assistant-feed__quiet">{c.allDone}</p>
+              )}
+              <p className="assistant-feed__quiet">
+                {brief && brief.quietCount > 0 && (
+                  <span>{c.quiet(brief.quietCount)}</span>
+                )}
+                <button
+                  type="button"
+                  className="assistant-feed__link focus-visible-control"
+                  onClick={onOpenAll}
+                >
+                  {c.openAll}
                   <ChevronRight aria-hidden="true" />
                 </button>
-              </article>
-            )}
-            {completion > 0 && !phone && (
-              <article
-                className="assistant-card"
-                tabIndex={-1}
-                data-kind="completion"
-                style={{ "--card-index": cards.length } as CSSProperties}
-                onKeyDown={(event) => {
-                  if (
-                    event.target !== event.currentTarget ||
-                    event.key !== "Enter" ||
-                    event.nativeEvent.isComposing
-                  )
-                    return;
-                  event.preventDefault();
-                  onOpenCompletion();
-                }}
-              >
-                <p className="assistant-card__kicker">
-                  <span className="assistant-card__dot" aria-hidden="true" />
-                  {c.chips.completion}
-                </p>
-                <h3 className="assistant-card__title">
-                  {c.completionTitle(completionCount ?? String(completion))}
-                </h3>
-                <p className="assistant-card__say">{c.completionSay}</p>
-                <div className="assistant-card__actions">
-                  <button
-                    type="button"
-                    className="primary-button focus-visible-control"
-                    onClick={onOpenCompletion}
-                  >
-                    <CheckCheck aria-hidden="true" />
-                    {c.completionOpen}
-                  </button>
-                </div>
-              </article>
-            )}
-          </div>
-          {!cards.length && !completion && assignedAny && (
-            <p className="assistant-feed__quiet">{c.allDone}</p>
+              </p>
+            </>
           )}
-          <p className="assistant-feed__quiet">
-            {brief && brief.quietCount > 0 && (
-              <span>{c.quiet(brief.quietCount)}</span>
-            )}
-            <button
-              type="button"
-              className="assistant-feed__link focus-visible-control"
-              onClick={onOpenAll}
-            >
-              {c.openAll}
-              <ChevronRight aria-hidden="true" />
-            </button>
-          </p>
           {footer}
         </>
       )}

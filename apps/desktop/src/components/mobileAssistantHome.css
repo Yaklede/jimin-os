@@ -1223,3 +1223,337 @@
     font-size: 14px;
   }
 }
+
+/* Phone-first pass over the remaining sheets: no desktop panels inside a sheet, no toolbars of
+   boxed buttons, no always-on bulk bars. */
+@media (max-width: 720px) {
+  /* Request detail: one wide decision, the alternative under it. */
+  :root #mobile-assistant-report .assignment-decision__actions {
+    flex-direction: column;
+    gap: 4px;
+  }
+  :root
+    #mobile-assistant-report
+    .assignment-decision__actions
+    > :is(.primary-button, .secondary-button) {
+    flex: none;
+    width: 100%;
+  }
+  :root
+    #mobile-assistant-report
+    .assignment-decision__actions
+    > .secondary-button {
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+  :root #mobile-assistant-report div.inflow-assignment-preview {
+    margin: 0;
+    padding: 4px 16px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  :root #mobile-assistant-report div.inflow-assignment-preview p {
+    margin-block: 6px 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 19px;
+  }
+  :root #mobile-assistant-report .ticket-prompt-draft {
+    margin-block-start: 16px;
+    padding: 12px 16px 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  :root #mobile-assistant-report .ticket-prompt-draft header p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  /* New requests: the group picker reads as a quiet title menu, not a desktop field. */
+  :root #mobile-assistant-report .mobile-report-kind select {
+    min-height: 44px;
+    padding: 0 28px 0 4px;
+    border: 0;
+    background-color: transparent;
+    color: var(--text-strong);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  /* "Summary only" folds the list the sheet exists to show; closing the sheet does that. */
+  :root #mobile-assistant-report #mobile-report-toggle-list {
+    display: none;
+  }
+
+  /* Completion reports: the sheet title says it, so the panel loses its frame and heading,
+     the rows group, and the confirm bar shows only once something is picked. */
+  :root #mobile-assistant-report .completion-reviews {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root #mobile-assistant-report .completion-reviews > header {
+    display: flex;
+    align-items: start;
+    gap: 8px;
+    padding: 0;
+  }
+  :root #mobile-assistant-report .completion-reviews > header h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :root #mobile-assistant-report .completion-reviews > header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 19px;
+  }
+  :root #mobile-assistant-report .completion-reviews > header .icon-button {
+    flex: none;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    margin-block-start: -12px;
+  }
+  :root #mobile-assistant-report .completion-reviews__selection {
+    display: flex;
+    margin-block: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+  }
+  :root
+    #mobile-assistant-report
+    .completion-reviews__selection:has(.primary-button:disabled)
+    :is(.primary-button, .completion-reviews__count) {
+    display: none;
+  }
+  :root
+    #mobile-assistant-report
+    .completion-reviews__selection:not(:has(.primary-button:disabled))
+    .primary-button {
+    position: fixed;
+    inset: auto 16px calc(12px + var(--safe-area-bottom));
+    z-index: 2;
+    width: auto;
+    min-height: 52px;
+    font-size: 16px;
+    box-shadow: 0 8px 24px
+      color-mix(in srgb, var(--text-strong) 18%, transparent);
+  }
+  :root #mobile-assistant-report .completion-review {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: none;
+  }
+  :root #mobile-assistant-report .completion-review + .completion-review {
+    border-top: 0;
+  }
+  :root #mobile-assistant-report .completion-review:first-of-type {
+    border-radius: 16px 16px 0 0;
+  }
+  :root #mobile-assistant-report .completion-review:last-of-type {
+    border-radius: 0 0 16px 16px;
+  }
+  :root #mobile-assistant-report .completion-review:first-of-type:last-of-type {
+    border-radius: 16px;
+  }
+  :root #mobile-assistant-report .completion-review__row {
+    border: 0;
+    background: transparent;
+  }
+  :root
+    #mobile-assistant-report
+    .completion-reviews:has(
+      .completion-reviews__selection:not(:has(.primary-button:disabled))
+    ) {
+    padding-block-end: 72px;
+  }
+
+  /* Scheduled work: a segmented switch, then each rule as one card with an icon action row. */
+  :root #mobile-assistant-report .scheduled-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 12px;
+    border: 0;
+  }
+  :root #mobile-assistant-report .scheduled-tabs {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 2px;
+    border-radius: 12px;
+    background: var(--surface-hover);
+  }
+  :root #mobile-assistant-report .scheduled-tabs > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  :root #mobile-assistant-report .scheduled-tabs > button svg {
+    width: 16px;
+    height: 16px;
+  }
+  :root #mobile-assistant-report .scheduled-tabs > button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: 0 1px 3px
+      color-mix(in srgb, var(--text-strong) 12%, transparent);
+  }
+  :root #mobile-assistant-report .scheduled-toolbar > .scheduled-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+  }
+  :root #mobile-assistant-report .scheduled-content > .scheduled-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-block-end: 12px;
+  }
+  :root
+    #mobile-assistant-report
+    .scheduled-content
+    > .scheduled-actions
+    > button {
+    width: 100%;
+    min-height: 48px;
+  }
+  :root #mobile-assistant-report .scheduled-rule {
+    margin: 0 0 12px;
+    padding: 16px 16px 8px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  :root #mobile-assistant-report .scheduled-rule p {
+    font-size: 13px;
+    line-height: 19px;
+  }
+  :root #mobile-assistant-report .scheduled-rule .scheduled-actions {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    margin: 12px -8px 0;
+    padding-block-start: 4px;
+    border-top: 1px solid var(--border);
+  }
+  :root #mobile-assistant-report .scheduled-rule .scheduled-actions > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 60px;
+    padding: 6px 2px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    word-break: keep-all;
+  }
+  :root
+    #mobile-assistant-report
+    .scheduled-rule
+    .scheduled-actions
+    > button:active {
+    background: var(--surface-hover);
+  }
+  :root
+    #mobile-assistant-report
+    .scheduled-rule
+    .scheduled-actions
+    > button.destructive-quiet-button {
+    color: var(--danger, #b42318);
+  }
+
+  /* More: a phone action sheet from the bottom edge, over a scrim, instead of a desktop popover. */
+  .os-content__view:has(
+    .home-page[data-mobile-assistant] .home-focus-bar__more[open]
+  ) {
+    will-change: auto;
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more[open]::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--text-strong) 28%, transparent);
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more[open]
+    > .home-focus-bar__more-items {
+    position: fixed;
+    inset: auto 8px calc(8px + var(--safe-area-bottom));
+    z-index: 41;
+    width: auto;
+    max-width: none;
+    display: grid;
+    gap: 0;
+    min-width: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: 0 -8px 32px
+      color-mix(in srgb, var(--text-strong) 16%, transparent);
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more[open]
+    > .home-focus-bar__more-items
+    > * {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-strong);
+    font-size: 16px;
+    text-align: start;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root
+      .home-page.home-page--focused[data-mobile-assistant]
+      .home-focus-bar__more[open]
+      > .home-focus-bar__more-items {
+      animation: mobile-sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+}

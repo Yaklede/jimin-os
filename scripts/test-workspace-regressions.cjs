@@ -1495,6 +1495,53 @@ test("phone-home-list-and-folding-chips", async (page) => {
   assert.equal(await feed.evaluate(el => el.scrollTop), before, "closing the sheet returns to the same place in the briefing");
   // The chip row scrolls sideways only.
   assert.equal(await page.locator(".home-focus-bar__views").evaluate(el => getComputedStyle(el).touchAction), "pan-x");
+  // The list can be put away; the home then offers its destinations as large buttons, and stays so after a reload.
+  const toggle = page.locator(".assistant-feed__section-toggle");
+  await toggle.tap();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator(".assistant-card").count(), 0, "the list is put away");
+  const tile = await page.locator("#mobile-assistant-today").boundingBox();
+  assert(tile.height >= 88 && tile.width >= 150, `destinations become large buttons (${JSON.stringify(tile)})`);
+  await page.reload();
+  await page.locator(".assistant-feed[data-list=hidden]").waitFor();
+  await page.locator("#mobile-assistant-today").tap();
+  await page.locator("#mobile-assistant-report").waitFor();
+  await page.locator(".mobile-report-fold:visible").tap();
+  await page.locator(".assistant-feed__section-toggle").tap();
+  await page.locator(".assistant-card").first().waitFor();
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+
+// Phone sheets close with a downward drag, not only with ✕; a small drag springs back, and a drag on a
+// scrolled list scrolls it. "More" opens as an action sheet, and the completion confirm bar appears only
+// once something is picked.
+test("phone-sheet-drag-and-action-sheet", async (page) => {
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (y0, y1, steps) => {
+    const at = y => [{ x: 195, y, id: 1 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(y0) });
+    for (let i = 1; i <= steps; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y0 + (y1 - y0) * i / steps) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(350);
+  };
+  const sheet = page.locator("#mobile-assistant-report");
+  await page.locator(".assistant-card").first().waitFor();
+  await page.locator("#mobile-assistant-completion").tap();
+  await sheet.waitFor();
+  const top = (await sheet.boundingBox()).y;
+  await drag(top + 10, top + 70, 6);
+  assert(await sheet.isVisible(), "a short drag springs back");
+  assert.equal(await sheet.evaluate(el => el.style.transform), "", "the sheet returns to its place");
+  assert.equal(await page.locator(".completion-reviews__selection .primary-button:visible").count(), 0, "no confirm bar before a pick");
+  await page.locator(".completion-review .completion-reviews__pick").first().tap();
+  const bar = await page.locator(".completion-reviews__selection .primary-button").boundingBox();
+  assert(bar.y + bar.height > 844 - 40 && bar.width >= 340, `the confirm bar sits at the bottom edge (${JSON.stringify(bar)})`);
+  await drag(top + 10, top + 420, 10);
+  await sheet.waitFor({ state: "hidden" });
+  await page.locator(".home-focus-bar__more > summary").tap();
+  const menu = await page.locator(".home-focus-bar__more-items").boundingBox();
+  assert(menu.width >= 370 && menu.y + menu.height >= 844 - 48, `"more" is an action sheet at the bottom (${JSON.stringify(menu)})`);
+  await page.mouse.click(195, 120);
+  assert.equal(await page.locator(".home-focus-bar__more").evaluate(el => el.open), false, "a tap on the scrim closes it");
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
 // On a wide window the to-do list sits below the requests, not beside them, and every view stays readable.

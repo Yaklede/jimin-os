@@ -807,11 +807,44 @@
   min-height: 44px;
 }
 .assistant-feed[data-mode="phone"] .assistant-feed__section {
-  margin: 6px 4px -4px;
+  margin: 0 0 -8px;
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
   color: var(--muted);
+}
+.assistant-feed__section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.assistant-feed__section-count {
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+.assistant-feed__section-verb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.assistant-feed__section-verb svg {
+  width: 16px;
+  height: 16px;
+}
+.assistant-feed__section-toggle:active {
+  background: var(--surface-hover);
 }
 .assistant-feed[data-mode="phone"] .assistant-stack {
   gap: 0;
@@ -1154,4 +1187,105 @@
   color: var(--text);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Phone: with the list put away, or nothing to handle, the home offers its destinations as
+   large buttons right under the briefing, so the wanted view is one tap away. */
+@media (max-width: 720px) {
+  .home-page[data-mobile-assistant="start"]:has(
+      .assistant-feed:is([data-list="hidden"], [data-list="empty"])
+    ) {
+    & .mobile-assistant-feed {
+      flex: none;
+    }
+    & .home-focus-bar {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-block: 12px 0;
+    }
+    & .home-focus-bar__views {
+      display: grid;
+      flex: 1 1 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      overflow: visible;
+      touch-action: auto;
+    }
+    & .home-focus-bar__views .mobile-assistant-shortcut {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      min-height: 92px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text-strong);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 20px;
+      text-align: start;
+    }
+    & .home-focus-bar__views .mobile-assistant-shortcut__symbol {
+      order: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: auto;
+      color: var(--accent-text);
+    }
+    & .home-focus-bar__views .mobile-assistant-shortcut__symbol svg {
+      display: block;
+      width: 20px;
+      height: 20px;
+    }
+    & .home-focus-bar__views .mobile-assistant-shortcut__count {
+      color: var(--text-strong);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 28px;
+    }
+    & .home-focus-bar__actions {
+      flex: 1 1 100%;
+    }
+    & .home-focus-bar__more {
+      width: 100%;
+    }
+    & .home-focus-bar__more > summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      min-height: 44px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    & .home-focus-bar__more > summary > span {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      overflow: visible;
+    }
+    & .home-focus-bar__more > summary > svg:not(.home-more-compact) {
+      display: block;
+      width: 16px;
+      height: 16px;
+    }
+    & .home-focus-bar__more > summary > .home-more-compact {
+      display: none;
+    }
+    & .home-focus-bar + #home-focus-assistant {
+      margin-block-start: auto;
+    }
+  }
 }
