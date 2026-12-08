@@ -354,6 +354,7 @@ export function AssistantBriefFeed({
                       index={index}
                       now={now}
                       open={openItemId === card.item.id}
+                      panelOpen={Boolean(openItemId)}
                       held={heldItemId === card.item.id}
                       onOpen={() => onOpen(card.item)}
                       onPromote={async (input) => {
@@ -428,7 +429,7 @@ export function AssistantBriefFeed({
                     <div className="assistant-card__actions">
                       <button
                         type="button"
-                        className="primary-button focus-visible-control"
+                        className={`${cards.length ? "secondary-button" : "primary-button"} focus-visible-control`}
                         onClick={onOpenCompletion}
                       >
                         <CheckCheck aria-hidden="true" />
@@ -523,6 +524,7 @@ function AssistantActionCard({
   index,
   now,
   open,
+  panelOpen,
   held,
   onOpen,
   onPromote,
@@ -532,6 +534,8 @@ function AssistantActionCard({
   index: number;
   now: Date;
   open: boolean;
+  /** Any request panel is open beside the list; it then holds the page's primary action. */
+  panelOpen: boolean;
   held: boolean;
   onOpen(): void;
   onPromote(input: PromoteInflowInput): Promise<void>;
@@ -560,6 +564,8 @@ function AssistantActionCard({
         evidence?.deadline?.quote ??
         evidence?.priority?.quote);
   const due = dueLabel(item.suggestedDueAt, now);
+  // One filled primary on the desk: the top card's, and not while its panel already offers the same action.
+  const lead = index === 0 && !panelOpen;
   // A quoted deadline without a time is left open on purpose; say so instead of "not found".
   const dateOnly = !due && Boolean(evidence?.deadline?.quote?.trim());
   const quotedDay = dateOnly
@@ -827,7 +833,7 @@ function AssistantActionCard({
           {input ? (
             <button
               type="button"
-              className="primary-button focus-visible-control"
+              className={`${lead ? "primary-button" : "secondary-button"} focus-visible-control`}
               onClick={() => void approve()}
             >
               {picked ? c.assignTo(picked) : c.approve}
@@ -835,7 +841,7 @@ function AssistantActionCard({
           ) : needsOwner ? (
             <button
               type="button"
-              className="primary-button focus-visible-control"
+              className={`${lead ? "primary-button" : "secondary-button"} focus-visible-control`}
               disabled
             >
               {c.chooseFirst}

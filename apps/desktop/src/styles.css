@@ -382,6 +382,8 @@ svg {
   height: 18px;
 }
 
+/* The top bar's "질문 ⌘K" opens the same conversation, so this stays quiet: no accent fill
+   competing with the page's one primary action. */
 .os-sidebar__assistant {
   display: flex;
   align-items: center;
@@ -389,22 +391,18 @@ svg {
   gap: 8px;
   min-height: 44px;
   margin-top: auto;
-  border: 0;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   padding: 10px 12px;
-  background: var(--accent);
-  box-shadow: var(--shadow-float);
-  color: var(--on-accent);
+  background: transparent;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
-  transition:
-    background 160ms ease,
-    transform 160ms ease;
+  transition: background 160ms ease;
 }
 
 .os-sidebar__assistant:hover {
-  background: var(--accent-hover);
-  transform: translateY(-1px);
+  background: var(--surface-hover);
 }
 
 .os-sidebar__assistant svg {
