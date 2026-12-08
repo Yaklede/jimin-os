@@ -1128,6 +1128,11 @@ export function HomeWorkspace({
             planFirst={focused}
             selectFirst={focused && !mobile}
             pinnedItemId={focused ? verifiedIncident?.id : undefined}
+            toolbarEnd={
+              focused && !mobile && workView === "requests"
+                ? destinations
+                : undefined
+            }
             requestOnly={deskRequestOnly}
             lineInBriefing={Boolean(briefingLine)}
             onReviewingChange={setReviewing}
@@ -2019,27 +2024,26 @@ export function HomeWorkspace({
               closeDeskCanvas();
             }}
           >
-            {focused && (
+            {focused && workView !== "requests" && (
               <div className="assistant-desk__canvas-head">
-                {workView !== "requests" && (
-                  <div
-                    className="assistant-desk__views"
-                    role="group"
-                    aria-label={briefText.desk.views}
+                <div
+                  className="assistant-desk__views"
+                  role="group"
+                  aria-label={briefText.desk.views}
+                >
+                  <button
+                    type="button"
+                    className="assistant-desk__back focus-visible-control"
+                    onClick={() => setWorkView("requests")}
                   >
-                    <button
-                      type="button"
-                      className="assistant-desk__back focus-visible-control"
-                      onClick={() => setWorkView("requests")}
-                    >
-                      <ArrowLeft aria-hidden="true" />
-                      {modeText.requests}
-                    </button>
-                    <h2 className="assistant-desk__canvas-title">
-                      {briefText.canvasTitles[workView]}
-                    </h2>
-                  </div>
-                )}
+                    <ArrowLeft aria-hidden="true" />
+                    {modeText.requests}
+                  </button>
+                  <h2 className="assistant-desk__canvas-title">
+                    {briefText.canvasTitles[workView]}
+                  </h2>
+                </div>
+
                 {destinations}
               </div>
             )}

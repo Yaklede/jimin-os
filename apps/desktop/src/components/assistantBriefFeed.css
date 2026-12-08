@@ -101,7 +101,7 @@
   min-width: 0;
   padding: 18px 20px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-panel);
   background: var(--surface);
   transition:
     border-color 160ms ease,
@@ -478,6 +478,9 @@
 .assistant-desk__summary {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  /* As tall as the alerts and the switch, so the row's centre line holds when the alerts wrap. */
+  min-height: 44px;
   gap: 4px 0;
   margin: 0;
   color: var(--text-strong);
@@ -538,25 +541,149 @@
 .assistant-desk__canvas[data-view="requests"] .home-board__rail {
   display: none;
 }
-/* The list/date switch rides on the queue tabs' row instead of taking a row of its own. */
-.assistant-desk__canvas .inflow-review-queues:has([data-decision-split]) {
-  position: relative;
+/* Requests: one flat work surface. The queue tabs and the desk's other destinations share a real
+   toolbar row; the list's own controls head the list; list and open request sit edge to edge. */
+.assistant-desk__canvas[data-view="requests"]:has([data-decision-split]) {
+  --desk-inset: 24px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.assistant-desk__canvas .home-inflow-tabbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border);
+}
+.assistant-desk__canvas .home-inflow-tabbar > .home-inflow-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  scrollbar-width: none;
+}
+.assistant-desk__canvas .home-inflow-tabbar > .home-inflow-tabs > * {
+  flex: none;
+  white-space: nowrap;
+}
+.assistant-desk__canvas .home-inflow-tabbar > .home-focus-bar {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .assistant-desk__canvas
   .home-inflow:has([data-decision-split])
-  > .home-inflow__view-controls {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 196px;
-  margin: 0;
+  .home-inflow-review {
+  padding: 0;
 }
-/* On the request list the work area needs no header row: 예약 업무 and 더 보기 join the tab row. */
-.assistant-desk__canvas[data-view="requests"] > .assistant-desk__canvas-head {
+.assistant-desk__canvas [data-decision-split] > .home-inflow-review__queue {
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+/* The tab already names the list and its count, so the list header is the list's toolbar. */
+.home-page
+  .assistant-desk__canvas
+  .home-inflow[data-view]
+  [data-decision-split]
+  .home-inflow-review__queue-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.assistant-desk__canvas
+  [data-decision-split]
+  .home-inflow-review__queue-heading
+  > :is(strong, span) {
   position: absolute;
-  inset-block-start: 14px;
-  inset-inline-end: 16px;
-  z-index: 2;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.assistant-desk__canvas
+  .home-inflow-review__queue-heading
+  > .home-inflow__view-controls {
+  flex: 1;
+  gap: 4px;
   margin: 0;
+  padding: 0;
+}
+.assistant-desk__canvas
+  .home-inflow-review__queue-heading
+  .home-inflow-bulk__trigger {
+  margin-inline-start: auto;
+}
+.home-page--focused
+  .assistant-desk__canvas
+  [data-decision-inbox]
+  [data-decision-split]
+  > .home-inflow-review__detail {
+  padding: 20px var(--desk-inset) var(--desk-inset);
+  /* The list's edge already divides the two panes. */
+  border-inline-start: 0;
+}
+/* The selected row beside it already names the sender: the detail opens on the request's title.
+   The line stays for screen readers and as the detail's focus anchor. */
+.assistant-desk__canvas
+  [data-decision-split]
+  > .home-inflow-review__detail
+  > header:not(:has(:focus-visible)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.assistant-desk__canvas[data-view="requests"] {
+  --decision-inset: var(--desk-inset, 24px);
+}
+/* The themes tint the list as a second layer; on the desk the list is the surface itself. */
+:root
+  .assistant-desk__canvas
+  [data-decision-split]
+  .home-inflow-review__queue
+  ol {
+  background: transparent;
+}
+/* The greeting row holds only the AI 비서 홈 switch and folds to no height: the desk's summary row
+   moves up into it, so the switch sits centred on the summary. */
+.home-page.home-page--focused:not([data-mobile-assistant]) > .assistant-desk {
+  margin-block-start: -12px;
+}
+/* The form is the composer's one box; the field inside it stays flat. */
+:root
+  #root
+  .home-page
+  .assistant-desk
+  > .assistant-desk__composer
+  .home-command__form
+  input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .assistant-desk__canvas[data-view="requests"] {
   padding-block-end: 0;
@@ -738,7 +865,7 @@
   min-width: 0;
   padding: 14px 16px 18px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-panel);
   background: var(--surface);
 }
 .assistant-desk__canvas[hidden] {

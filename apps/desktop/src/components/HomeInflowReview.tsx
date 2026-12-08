@@ -180,6 +180,8 @@ type HomeInflowReviewProps = {
   selectFirst?: boolean;
   /** A verified incident leads the list whatever its received time. */
   pinnedItemId?: string;
+  /** Trailing controls that share the queue tabs' row, such as the desk's other destinations. */
+  toolbarEnd?: ReactNode;
   /** Show only the request named by briefReviewRequest: no queue tabs and no way back to a list. */
   requestOnly?: boolean;
   /** The AI home briefing shows the assignment result as a line, so no floating box here. */
@@ -446,6 +448,74 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
       </>
     );
   }
+  const showTabs = !props.inlineReport && !props.requestOnly;
+  const tablist = (
+    <div
+      className="home-inflow-tabs"
+      role="tablist"
+      aria-label={copy.projects.inflowTabsLabel}
+      data-completion={hasCompletion || undefined}
+    >
+      {tabs.map((kind, index) => (
+        <button
+          key={kind}
+          id={`home-inflow-tab-${kind}`}
+          className="focus-visible-control"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === kind}
+          aria-controls={`home-inflow-panel-${kind}`}
+          tabIndex={activeTab === kind ? 0 : -1}
+          onClick={() => setActiveTab(kind)}
+          onKeyDown={(event) => {
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? tabs.length - 1
+                  : event.key === "ArrowRight"
+                    ? (index + 1) % tabs.length
+                    : event.key === "ArrowLeft"
+                      ? (index + tabs.length - 1) % tabs.length
+                      : null;
+            if (next === null) return;
+            event.preventDefault();
+            setActiveTab(tabs[next]);
+            event.currentTarget.parentElement
+              ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              [next]?.focus();
+          }}
+        >
+          <span className="home-inflow-tabs__full-label">
+            {kind === "new"
+              ? copy.projects.inflowNewTitle
+              : kind === "completion"
+                ? completionReviewCopy.tab
+                : kind === "existing"
+                  ? copy.projects.inflowExistingTitle
+                  : copy.projects.inflowUncertainTitle}
+          </span>
+          <span className="home-inflow-tabs__short-label">
+            {kind === "new"
+              ? copy.projects.inflowNewTabShort
+              : kind === "completion"
+                ? completionReviewCopy.tab
+                : kind === "existing"
+                  ? copy.projects.inflowExistingTabShort
+                  : copy.projects.inflowUncertainTitle}
+          </span>
+          {(kind !== "completion" || props.completionReviewCountLabel) && (
+            <span className="home-inflow-tabs__count">
+              {kind === "completion"
+                ? props.completionReviewCountLabel
+                : groups[kind].length}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       {receipt}
@@ -507,72 +577,13 @@ export function HomeInflowReview({ ...props }: HomeInflowReviewProps) {
             )}
           </div>
         )}
-        {!props.inlineReport && !props.requestOnly && (
-          <div
-            className="home-inflow-tabs"
-            role="tablist"
-            aria-label={copy.projects.inflowTabsLabel}
-            data-completion={hasCompletion || undefined}
-          >
-            {tabs.map((kind, index) => (
-              <button
-                key={kind}
-                id={`home-inflow-tab-${kind}`}
-                className="focus-visible-control"
-                type="button"
-                role="tab"
-                aria-selected={activeTab === kind}
-                aria-controls={`home-inflow-panel-${kind}`}
-                tabIndex={activeTab === kind ? 0 : -1}
-                onClick={() => setActiveTab(kind)}
-                onKeyDown={(event) => {
-                  const next =
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? tabs.length - 1
-                        : event.key === "ArrowRight"
-                          ? (index + 1) % tabs.length
-                          : event.key === "ArrowLeft"
-                            ? (index + tabs.length - 1) % tabs.length
-                            : null;
-                  if (next === null) return;
-                  event.preventDefault();
-                  setActiveTab(tabs[next]);
-                  event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                    [next]?.focus();
-                }}
-              >
-                <span className="home-inflow-tabs__full-label">
-                  {kind === "new"
-                    ? copy.projects.inflowNewTitle
-                    : kind === "completion"
-                      ? completionReviewCopy.tab
-                      : kind === "existing"
-                        ? copy.projects.inflowExistingTitle
-                        : copy.projects.inflowUncertainTitle}
-                </span>
-                <span className="home-inflow-tabs__short-label">
-                  {kind === "new"
-                    ? copy.projects.inflowNewTabShort
-                    : kind === "completion"
-                      ? completionReviewCopy.tab
-                      : kind === "existing"
-                        ? copy.projects.inflowExistingTabShort
-                        : copy.projects.inflowUncertainTitle}
-                </span>
-                {(kind !== "completion" ||
-                  props.completionReviewCountLabel) && (
-                  <span className="home-inflow-tabs__count">
-                    {kind === "completion"
-                      ? props.completionReviewCountLabel
-                      : groups[kind].length}
-                  </span>
-                )}
-              </button>
-            ))}
+        {props.toolbarEnd ? (
+          <div className="home-inflow-tabbar">
+            {showTabs && tablist}
+            {props.toolbarEnd}
           </div>
+        ) : (
+          showTabs && tablist
         )}
         {tabs.map((kind) => (
           <div
@@ -1079,6 +1090,53 @@ function HomeInflowGroup({
     weekday: "short",
   }).format(range.anchor);
 
+  const viewControls = (
+    <div
+      className="home-inflow__view-controls"
+      role="group"
+      aria-label={copy.projects.inflowHomeViews}
+    >
+      {(["list", "calendar"] as const).map((mode) => (
+        <button
+          type="button"
+          key={mode}
+          className="focus-visible-control"
+          aria-pressed={view === mode}
+          data-active={view === mode}
+          onClick={() => {
+            if (view === mode) return;
+            setView(mode);
+            setSelectedConversationId(undefined);
+            setMobileDetailOpen(false);
+            try {
+              window.sessionStorage.setItem(preferenceKey, mode);
+            } catch {
+              // The current view remains usable when storage is unavailable.
+            }
+          }}
+        >
+          {mode === "list"
+            ? copy.projects.inflowHomeListView
+            : copy.projects.inflowHomeCalendarView}
+        </button>
+      ))}
+      {onMarkSeenMany && (
+        <button
+          ref={bulkTrigger}
+          type="button"
+          className="focus-visible-control home-inflow-bulk__trigger"
+          disabled={saving}
+          onClick={() => {
+            setMobileDetailOpen(false);
+            setSelecting(true);
+          }}
+        >
+          {copy.projects.inflowBulkSelect}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <section
       className="home-inflow"
@@ -1236,50 +1294,7 @@ function HomeInflowGroup({
           )}
         </div>
       ) : (
-        <div
-          className="home-inflow__view-controls"
-          role="group"
-          aria-label={copy.projects.inflowHomeViews}
-        >
-          {(["list", "calendar"] as const).map((mode) => (
-            <button
-              type="button"
-              key={mode}
-              className="focus-visible-control"
-              aria-pressed={view === mode}
-              data-active={view === mode}
-              onClick={() => {
-                if (view === mode) return;
-                setView(mode);
-                setSelectedConversationId(undefined);
-                setMobileDetailOpen(false);
-                try {
-                  window.sessionStorage.setItem(preferenceKey, mode);
-                } catch {
-                  // The current view remains usable when storage is unavailable.
-                }
-              }}
-            >
-              {mode === "list"
-                ? copy.projects.inflowHomeListView
-                : copy.projects.inflowHomeCalendarView}
-            </button>
-          ))}
-          {onMarkSeenMany && (
-            <button
-              ref={bulkTrigger}
-              type="button"
-              className="focus-visible-control home-inflow-bulk__trigger"
-              disabled={saving}
-              onClick={() => {
-                setMobileDetailOpen(false);
-                setSelecting(true);
-              }}
-            >
-              {copy.projects.inflowBulkSelect}
-            </button>
-          )}
-        </div>
+        !listBeside && viewControls
       )}
       <div className="home-inflow-review" ref={reviewRef}>
         {view === "calendar" && (
@@ -1345,6 +1360,7 @@ function HomeInflowGroup({
                     ? `${visibleItems.length}건`
                     : visibleItems.length}
                 </span>
+                {listBeside && !selecting && viewControls}
                 {view === "calendar" && (
                   <button
                     type="button"
