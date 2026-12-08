@@ -660,6 +660,27 @@
 .assistant-desk__canvas[data-view="requests"] {
   --decision-inset: var(--desk-inset, 24px);
 }
+/* The list pane is a column: its toolbar on top, and the list itself takes every pixel left and
+   scrolls there. No fixed list height, and no second scroll box inside a scrolling pane. */
+.home-page.home-page--focused
+  .assistant-desk__canvas
+  [data-decision-split]
+  > .home-inflow-review__queue {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.assistant-desk__canvas [data-decision-split] .home-inflow-review__queue ol {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A pane that reaches the bottom of the window shows its own scrollbar; the hint only takes a row. */
+.assistant-desk__canvas [data-decision-split] .home-inflow-review__scroll-hint {
+  display: none;
+}
 /* The themes tint the list as a second layer; on the desk the list is the surface itself. */
 :root
   .assistant-desk__canvas
