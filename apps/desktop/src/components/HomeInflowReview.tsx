@@ -176,6 +176,10 @@ type HomeInflowReviewProps = {
   planFirst?: boolean;
   /** Show the list or one request at a time, as in a side canvas. */
   singlePane?: boolean;
+  /** List and detail side by side, with a request always open: the first until another is picked. */
+  selectFirst?: boolean;
+  /** A verified incident leads the list whatever its received time. */
+  pinnedItemId?: string;
   /** Show only the request named by briefReviewRequest: no queue tabs and no way back to a list. */
   requestOnly?: boolean;
   /** The AI home briefing shows the assignment result as a line, so no floating box here. */
@@ -634,6 +638,8 @@ function HomeInflowGroup({
   items,
   planFirst,
   singlePane,
+  selectFirst,
+  pinnedItemId,
   deskListRequest,
   onReviewingChange,
   assignmentFeedback,
@@ -687,10 +693,15 @@ function HomeInflowGroup({
     id?: string;
   }>({ scrollTop: 0, rowIndex: 0 });
   const [queueOverflows, setQueueOverflows] = useState(false);
-  const allItems = useMemo(
-    () => homeInflowByReceivedDate(items.filter(isProjectInflowAttentionItem)),
-    [items],
-  );
+  const allItems = useMemo(() => {
+    const ordered = homeInflowByReceivedDate(
+      items.filter(isProjectInflowAttentionItem),
+    );
+    const pinned = ordered.findIndex(({ id }) => id === pinnedItemId);
+    return pinned > 0
+      ? [ordered[pinned], ...ordered.filter((_, index) => index !== pinned)]
+      : ordered;
+  }, [items, pinnedItemId]);
   const preferenceKey = `home-inflow-view-${kind}`;
   const [preferredView, setView] = useState<"list" | "calendar">(() => {
     if (planFirst) return initialView;
@@ -826,9 +837,12 @@ function HomeInflowGroup({
     ) ??
     retainedRequest ??
     (view === "calendar" ? visibleItems[0] : undefined);
+  // Beside an open request the list scrolls on its own, so it never stops at a "show the rest" row.
+  const listBeside =
+    Boolean(selectFirst) && decisionInbox && !narrow && view === "list";
   const queueItems = visibleHomeInflowItems(
     visibleItems,
-    selecting || view === "calendar" || showAll,
+    selecting || view === "calendar" || showAll || listBeside,
   );
   const openPreparedItem = useCallback(
     (item: ProjectInflowItem) => {
@@ -894,6 +908,25 @@ function HomeInflowGroup({
       : undefined;
   const isSingleDetail = mobile && Boolean(showDetail && displayedItem);
   const splitDecision = decisionInbox && !narrow && view === "list";
+  // Opened on its own, so it must not pull focus or scroll the page the way a pick does.
+  const quietOpen = useRef(false);
+  const firstQueued = queueItems[0];
+  useLayoutEffect(() => {
+    if (!selectFirst || !splitDecision || selecting) return;
+    if (mobileDetailOpen && selectedItem) return;
+    const next = selectedItem ?? firstQueued;
+    if (!next) return;
+    quietOpen.current = true;
+    setSelectedConversationId(inflowConversationKey(next));
+    setMobileDetailOpen(true);
+  }, [
+    selectFirst,
+    splitDecision,
+    selecting,
+    mobileDetailOpen,
+    selectedItem,
+    firstQueued,
+  ]);
   useLayoutEffect(() => {
     if (!planFirst || !onReviewingChange) return;
     onReviewingChange(isSingleDetail);
@@ -974,6 +1007,10 @@ function HomeInflowGroup({
       isSingleDetail &&
       activeConversation !== lastOpenDecision.current;
     lastOpenDecision.current = isSingleDetail ? activeConversation : undefined;
+    if (quietOpen.current && isSingleDetail) {
+      quietOpen.current = false;
+      return;
+    }
     if (isSingleDetail && (!wasOpen || switched)) {
       const detail = detailRef.current;
       if (!detail?.getClientRects().length) return;
@@ -1495,6 +1532,7 @@ function HomeInflowGroup({
                 })}
               </ol>
               {!selecting &&
+                !listBeside &&
                 view === "list" &&
                 visibleItems.length > HOME_INFLOW_PREVIEW_SIZE && (
                   <button
@@ -1538,23 +1576,25 @@ function HomeInflowGroup({
                 aria-labelledby={detailId}
               >
                 <header>
-                  {mobile && !requestOnly && (
-                    <button
-                      ref={mobileBackRef}
-                      type="button"
-                      className="secondary-button focus-visible-control"
-                      onClick={() => {
-                        setMobileDetailOpen(false);
-                      }}
-                    >
-                      {splitDecision ? (
-                        <X aria-hidden="true" />
-                      ) : (
-                        <ArrowLeft aria-hidden="true" />
-                      )}
-                      {splitDecision ? studio.closeDetail : "요청 목록으로"}
-                    </button>
-                  )}
+                  {mobile &&
+                    !requestOnly &&
+                    !(selectFirst && splitDecision) && (
+                      <button
+                        ref={mobileBackRef}
+                        type="button"
+                        className="secondary-button focus-visible-control"
+                        onClick={() => {
+                          setMobileDetailOpen(false);
+                        }}
+                      >
+                        {splitDecision ? (
+                          <X aria-hidden="true" />
+                        ) : (
+                          <ArrowLeft aria-hidden="true" />
+                        )}
+                        {splitDecision ? studio.closeDetail : "요청 목록으로"}
+                      </button>
+                    )}
                   <span>{copy.projects.inflowHomeSelectedLabel}</span>
                   <strong
                     id={detailId}

@@ -453,33 +453,195 @@
   }
 }
 
-/* Desk: a calm reading column, with every existing list one step away in the side canvas. */
+/* Desk: the request list is the home. One line of counts and problems, the rest of today, then the
+   list and the open request side by side; the composer stays under them. */
 .assistant-desk {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0 24px;
-  align-items: start;
-  min-width: 0;
-}
-.assistant-desk[data-canvas="open"] {
-  grid-template-columns: minmax(360px, 1fr) minmax(0, 1.25fr);
-}
-.assistant-desk__column {
-  position: sticky;
-  top: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  /* The desk fills the window under the top bar; the list and the open request scroll on their own. */
+  height: calc(var(--mobile-viewport-height, 100dvh) - 140px);
+  min-height: 560px;
   width: 100%;
-  max-width: 720px;
+  max-width: 1360px;
   min-width: 0;
   margin-inline: auto;
 }
-.assistant-desk[data-canvas="open"] .assistant-desk__column {
-  margin-inline: 0;
+.assistant-desk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 44px;
+  padding-inline-end: 152px;
 }
-.assistant-desk__brief:not([hidden]) {
-  display: contents;
+.assistant-desk__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.assistant-desk__summary > span + span::before {
+  content: "·";
+  margin-inline: 10px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.assistant-desk__summary > [data-tone="danger"] {
+  color: var(--danger);
+}
+.assistant-desk__head > .home-attention {
+  flex: 0 1 auto;
+  flex-basis: auto;
+  width: auto;
+}
+.assistant-desk
+  > :is(.assistant-desk__head, .today-strip, .assistant-desk__composer) {
+  flex: none;
+}
+.assistant-desk > .assistant-desk__chat {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+.assistant-desk > .assistant-desk__canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Requests: every wrapper down to the list and the open request passes the height on. */
+.assistant-desk__canvas[data-view="requests"]:has(
+    .home-inflow-review__selection[data-decision-split]
+  ) {
+  overflow: hidden;
+}
+.assistant-desk__canvas[data-view="requests"]
+  :is(
+    .home-board__main,
+    #home-focus-requests,
+    .inflow-review-queues,
+    .home-inflow-tab-panel,
+    .home-inflow:has([data-decision-split]),
+    .home-inflow-review:has(> [data-decision-split])
+  ):not([hidden]) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+.assistant-desk__canvas[data-view="requests"] .home-board__rail {
+  display: none;
+}
+/* The list/date switch rides on the queue tabs' row instead of taking a row of its own. */
+.assistant-desk__canvas .inflow-review-queues:has([data-decision-split]) {
+  position: relative;
+}
+.assistant-desk__canvas
+  .home-inflow:has([data-decision-split])
+  > .home-inflow__view-controls {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 196px;
+  margin: 0;
+}
+/* On the request list the work area needs no header row: 예약 업무 and 더 보기 join the tab row. */
+.assistant-desk__canvas[data-view="requests"] > .assistant-desk__canvas-head {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 16px;
+  z-index: 2;
+  margin: 0;
+}
+.assistant-desk__canvas[data-view="requests"] {
+  padding-block-end: 0;
+}
+.assistant-desk__canvas[data-view="requests"]
+  .home-inflow-review__selection[data-decision-split] {
+  padding-block-end: 0;
+}
+.assistant-desk__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.assistant-desk__back:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+.assistant-desk__back svg {
+  width: 16px;
+  height: 16px;
+}
+/* "N시간 전" already dates a row beside its list; the full time stays on hover. */
+.assistant-desk__canvas
+  [data-decision-split]
+  .home-inflow-review__elapsed
+  + time {
+  display: none;
+}
+.assistant-desk > .assistant-desk__composer {
+  padding: 0;
+  background: none;
+}
+.assistant-desk > .assistant-desk__composer::after {
+  content: none;
+}
+.home-page.home-page--focused
+  .assistant-desk__canvas
+  .home-inflow-review__selection[data-decision-split] {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+}
+.home-page.home-page--focused
+  .assistant-desk__canvas
+  [data-decision-split]
+  > :is(.home-inflow-review__queue, .home-inflow-review__detail) {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The tab already names the list: its title stays for screen readers only. */
+.assistant-desk__canvas
+  .home-inflow:has([data-decision-split])
+  > .home-inflow__heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.assistant-desk__views {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.assistant-desk__views .assistant-desk__canvas-title {
+  margin-inline-start: 8px;
+  font-size: 15px;
+  line-height: 22px;
 }
 /* Desk conversation: it takes the briefing's place and fills the window under the top bar, so the answer
    and its composer read like a chat app instead of a separate page. */
@@ -569,12 +731,7 @@
   pointer-events: none;
 }
 .assistant-desk__canvas {
-  position: sticky;
-  top: 0;
-  max-height: calc(var(--mobile-viewport-height, 100dvh) - 112px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-top: 72px;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -588,11 +745,8 @@
   display: none;
 }
 .assistant-desk__canvas-head {
-  position: sticky;
-  top: -14px;
-  z-index: 3;
-  margin: -14px -16px 0;
-  padding: 14px 16px 8px;
+  margin: -6px -8px 0;
+  padding: 0;
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -652,38 +806,9 @@
   width: 18px;
   height: 18px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .assistant-desk__canvas:not([hidden]) {
-    animation: assistant-canvas-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @keyframes assistant-canvas-in {
-    from {
-      opacity: 0;
-      transform: translateX(16px);
-    }
-  }
-}
 @media (max-width: 1100px) {
-  /* Too narrow for two columns: the open canvas takes the feed's place, and the composer stays below it. */
-  .assistant-desk[data-canvas="open"] {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .assistant-desk[data-canvas="open"] .assistant-desk__column {
-    position: static;
-    max-width: none;
-  }
-  .assistant-desk[data-canvas="open"] .assistant-feed {
-    display: none;
-  }
-  .assistant-desk__canvas {
-    order: -1;
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-  .assistant-desk__canvas-head {
-    position: static;
+  .assistant-desk__head {
+    padding-inline-end: 0;
   }
 }
 
@@ -982,45 +1107,6 @@
   gap: 14px;
   min-width: 0;
 }
-.assistant-desk__chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.assistant-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.assistant-chip svg {
-  width: 15px;
-  height: 15px;
-  color: var(--muted);
-}
-.assistant-chip:hover {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong));
-}
-.assistant-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--text-strong);
-}
-.assistant-chip[aria-pressed="true"] svg {
-  color: var(--accent-text);
-}
-
 /* Phone AI home: the briefing scrolls on its own; shortcuts and the input stay put above the nav. */
 @media (max-width: 720px) {
   .os-shell:has(.home-overview-frame:not([hidden]) .mobile-assistant-feed) {

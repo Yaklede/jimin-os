@@ -492,18 +492,6 @@ body {
     .home-appearance-switch {
     pointer-events: auto;
   }
-  .home-page.home-page--focused:not([data-mobile-assistant])
-    .assistant-desk__canvas {
-    margin-block-start: 56px;
-    max-height: calc(var(--mobile-viewport-height, 100dvh) - 168px);
-  }
-}
-@media (min-width: 1001px) and (max-width: 1239px) {
-  .home-page.home-page--focused:not([data-mobile-assistant])
-    .assistant-desk[data-canvas="closed"]
-    :is(.assistant-feed__brief, .assistant-desk__chat-head) {
-    padding-inline-end: 132px;
-  }
 }
 /* Phone AI home: the pills wrap so every problem is visible without a sideways swipe. */
 .home-page[data-mobile-assistant] .home-attention[data-compact] ul {
@@ -511,7 +499,7 @@ body {
 }
 .home-page[data-mobile-assistant]
   .home-attention[data-compact]
-  :is(.home-attention__row, .home-attention__hide) {
+  .home-attention__item {
   flex: none;
   white-space: nowrap;
 }
@@ -605,52 +593,40 @@ body {
 .assistant-feed > .home-attention {
   margin-block: 4px 8px;
 }
-/* Folding the notice for today, and opening it again: quiet text buttons, never a second alarm. */
-.home-attention:not([data-hidden]) {
-  display: grid;
-  gap: 4px;
+/* Each kind carries its own quiet close inside the row; muting never leaves a second notice behind. */
+.home-attention__item {
+  position: relative;
+  min-width: 0;
 }
-.home-attention__hide,
-.home-attention__reopen {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-self: end;
-  min-height: 44px;
-  padding: 0 12px;
+.home-attention__item > .home-attention__row {
+  padding-inline-end: 52px;
+}
+.home-attention__mute {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-block: auto;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
 }
-.home-attention__reopen {
-  justify-self: start;
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-.home-attention__hide:hover,
-.home-attention__reopen:hover {
-  background: var(--surface-hover);
+.home-attention__mute:hover {
+  background: color-mix(in srgb, var(--text-strong) 8%, transparent);
   color: var(--text-strong);
 }
-.home-attention__hide svg,
-.home-attention__reopen svg {
+.home-attention__mute svg {
   width: 16px;
   height: 16px;
 }
-/* In the AI briefing the hide button joins the pill row instead of taking a line of its own. */
-.home-attention[data-compact]:not([data-hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.home-attention[data-compact] .home-attention__reopen {
-  border-radius: 999px;
+.home-attention__item > .home-attention__row .home-attention__chevron {
+  display: none;
 }
 /* On both homes the rows shrink to one line of pills; only the urgent request keeps a full card.
    Each reason stays in the accessible name and the hover hint. */
@@ -663,7 +639,7 @@ body {
   display: inline-flex;
   width: auto;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 48px 0 14px;
   column-gap: 8px;
   border-radius: 999px;
 }

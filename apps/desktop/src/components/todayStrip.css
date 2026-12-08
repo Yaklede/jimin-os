@@ -1,0 +1,136 @@
+/* The day in one line: a label, what is left of today, and the way to the full calendar. */
+.today-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.today-strip__title {
+  flex: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.today-strip__entries {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+.today-strip__entries > li {
+  min-width: 0;
+}
+.today-strip__entry {
+  display: inline-flex;
+  gap: 8px;
+  max-width: 280px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: start;
+  cursor: pointer;
+  align-items: center;
+}
+.today-strip__entry:hover {
+  background: var(--surface-hover);
+}
+.today-strip__time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.today-strip__entry[data-live] .today-strip__time {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.today-strip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-strip__rest,
+.today-strip__empty {
+  flex: 1;
+  margin: 0;
+  padding-inline: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.today-strip__rest {
+  flex: none;
+}
+.today-strip__tasks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.today-strip__tasks:hover {
+  background: var(--surface-hover);
+}
+.today-strip__tasks[aria-pressed="true"] {
+  background: var(--segment-selected, var(--surface-hover));
+}
+.today-strip__tasks svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.today-strip__tasks + .today-strip__full {
+  margin-inline-start: 0;
+}
+.today-strip__full {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.today-strip__full:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+.today-strip__full svg {
+  width: 16px;
+  height: 16px;
+}

@@ -162,6 +162,14 @@ export const assistantBriefCopy = {
     history: "지난 대화",
     close: "대화 닫고 브리핑 보기",
   },
-  chipsLabel: "바로 열기",
+  /** The desk's one line above the day: counts only, each a word the request list also uses. */
+  desk: {
+    label: "오늘 요약",
+    newCount: (n: number) => `새 요청 ${n}건`,
+    urgent: (n: number) => `급한 버그 ${n}건`,
+    ready: (n: number) => `승인 가능 ${n}건`,
+    completion: (n: string) => `완료 보고 ${n}건`,
+    views: "업무 보기",
+  },
   canvasLabel: "업무 상세",
 };

@@ -1,10 +1,9 @@
 import {
   AlertTriangle,
-  BellOff,
   CalendarClock,
   ChevronRight,
-  Eye,
   Unplug,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -26,8 +25,8 @@ export type HomeAttentionProps = {
 /**
  * What must never slip, above everything else on the home: writes that did not reach
  * Redmine or Chat, tasks past their deadline, and connections that stopped syncing.
- * Renders nothing when all three are clear, so a calm day stays calm. It can be folded for
- * today and opened again; a new item, or a higher count, unfolds it on its own.
+ * Renders nothing when all three are clear, so a calm day stays calm. Each kind can be muted
+ * on its own; it comes back only when its count grows, and the full lists stay in their places.
  */
 export function HomeAttention({
   deliveryFailures,
@@ -38,46 +37,48 @@ export function HomeAttention({
   onOpenSettings,
   compact = false,
 }: HomeAttentionProps) {
-  const counts = {
+  const counts: Counts = {
     delivery: deliveryFailures,
     connection: connectionIssues.length,
     overdue: overdueTasks.length,
   };
-  const [hiddenAt, setHiddenAt] = useState(readHidden);
-  // Hiding lasts for today only, and only for what was there when it was hidden: anything new shows again.
-  const hidden =
-    hiddenAt !== undefined &&
-    hiddenAt.day === localDay() &&
-    counts.delivery <= hiddenAt.delivery &&
-    counts.connection <= hiddenAt.connection &&
-    counts.overdue <= hiddenAt.overdue;
-  const moveFocus = useRef<"hidden" | "shown" | undefined>(undefined);
-  const section = useRef<HTMLElement>(null);
+  const [muted, setMuted] = useState(readMuted);
+  // A muted kind stays off until its count grows past what was muted. When the count falls,
+  // the mark falls with it, so a later new failure always shows again.
   useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = undefined;
-    section.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, [hidden]);
-  const hide = () => {
-    const value = { day: localDay(), ...counts };
-    writeHidden(value);
-    moveFocus.current = "hidden";
-    setHiddenAt(value);
-  };
-  const show = () => {
-    writeHidden(undefined);
-    moveFocus.current = "shown";
-    setHiddenAt(undefined);
+    const lowered = lowerMuted(muted, counts);
+    if (lowered !== muted) {
+      writeMuted(lowered);
+      setMuted(lowered);
+    }
+  });
+  const section = useRef<HTMLElement>(null);
+  const shown = (kind: Kind) => counts[kind] > (muted[kind] ?? 0);
+  const order = (["delivery", "connection", "overdue"] as const).filter(shown);
+  const mute = (kind: Kind) => {
+    const index = order.indexOf(kind);
+    const next = { ...muted, [kind]: counts[kind] };
+    writeMuted(next);
+    setMuted(next);
+    // Keep focus in the row of pills: the next pill, else the previous one, else the page moves on.
+    requestAnimationFrame(() => {
+      const rows =
+        section.current?.querySelectorAll<HTMLButtonElement>(
+          ".home-attention__row",
+        ) ?? [];
+      rows[Math.min(index, rows.length - 1)]?.focus();
+    });
   };
 
   const rows: ReactNode[] = [];
-  if (deliveryFailures > 0)
+  if (shown("delivery"))
     rows.push(
       <Row
         key="delivery"
         tone="danger"
         icon={<AlertTriangle />}
         onOpen={onOpenDelivery}
+        onMute={() => mute("delivery")}
         title={
           compact
             ? c.short.delivery(deliveryFailures)
@@ -86,13 +87,14 @@ export function HomeAttention({
         detail={c.deliveryDetail}
       />,
     );
-  if (connectionIssues.length > 0)
+  if (shown("connection"))
     rows.push(
       <Row
         key="connection"
         tone="danger"
         icon={<Unplug />}
         onOpen={onOpenSettings}
+        onMute={() => mute("connection")}
         title={
           compact
             ? c.short.connection(connectionIssues.length)
@@ -101,13 +103,14 @@ export function HomeAttention({
         detail={c.connectionDetail}
       />,
     );
-  if (overdueTasks.length > 0)
+  if (shown("overdue"))
     rows.push(
       <Row
         key="overdue"
         tone="warning"
         icon={<CalendarClock />}
         onOpen={onOpenOverdue}
+        onMute={() => mute("overdue")}
         title={
           compact
             ? c.short.overdue(overdueTasks.length)
@@ -117,25 +120,6 @@ export function HomeAttention({
       />,
     );
   if (!rows.length) return null;
-  if (hidden)
-    return (
-      <section
-        ref={section}
-        className="home-attention"
-        data-compact={compact || undefined}
-        data-hidden="true"
-        aria-label={c.label}
-      >
-        <button
-          type="button"
-          className="home-attention__reopen focus-visible-control"
-          onClick={show}
-        >
-          <Eye aria-hidden="true" />
-          {c.showHidden(rows.length)}
-        </button>
-      </section>
-    );
   return (
     <section
       ref={section}
@@ -144,49 +128,41 @@ export function HomeAttention({
       aria-label={c.label}
     >
       <ul>{rows}</ul>
-      <button
-        type="button"
-        className="home-attention__hide focus-visible-control"
-        onClick={hide}
-      >
-        <BellOff aria-hidden="true" />
-        {c.hideToday}
-      </button>
     </section>
   );
 }
 
-type HiddenAttention = {
-  day: string;
-  delivery: number;
-  connection: number;
-  overdue: number;
-};
-const HIDDEN_KEY = "home-attention-hidden";
+type Kind = "delivery" | "connection" | "overdue";
+type Counts = Record<Kind, number>;
+const MUTED_KEY = "home-attention-muted";
 
-function localDay(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+/** The counts each kind was muted at; a kind shows again only once it has more than that. */
+export function lowerMuted(muted: Partial<Counts>, counts: Counts) {
+  let next = muted;
+  for (const kind of Object.keys(counts) as Kind[]) {
+    const mark = muted[kind];
+    if (mark !== undefined && counts[kind] < mark)
+      next = { ...next, [kind]: counts[kind] };
+  }
+  return next;
 }
 
-function readHidden(): HiddenAttention | undefined {
+function readMuted(): Partial<Counts> {
   try {
     const value = JSON.parse(
-      globalThis.localStorage?.getItem(HIDDEN_KEY) ?? "null",
-    ) as HiddenAttention | null;
-    return value && value.day === localDay() ? value : undefined;
+      globalThis.localStorage?.getItem(MUTED_KEY) ?? "null",
+    ) as Partial<Counts> | null;
+    return value && typeof value === "object" ? value : {};
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-function writeHidden(value: HiddenAttention | undefined) {
+function writeMuted(value: Partial<Counts>) {
   try {
-    if (value)
-      globalThis.localStorage?.setItem(HIDDEN_KEY, JSON.stringify(value));
-    else globalThis.localStorage?.removeItem(HIDDEN_KEY);
+    globalThis.localStorage?.setItem(MUTED_KEY, JSON.stringify(value));
   } catch {
-    // Storage can be unavailable (private mode); hiding then lasts until the page reloads.
+    // Storage can be unavailable (private mode); muting then lasts until the page reloads.
   }
 }
 
@@ -196,15 +172,17 @@ function Row({
   title,
   detail,
   onOpen,
+  onMute,
 }: {
   tone: "danger" | "warning";
   icon: ReactNode;
   title: string;
   detail: string;
   onOpen(): void;
+  onMute(): void;
 }) {
   return (
-    <li>
+    <li className="home-attention__item" data-tone={tone}>
       <button
         type="button"
         className="home-attention__row focus-visible-control"
@@ -219,6 +197,15 @@ function Row({
           <strong>{title}</strong> <small>{detail}</small>
         </span>
         <ChevronRight className="home-attention__chevron" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="home-attention__mute focus-visible-control"
+        aria-label={c.mute(title)}
+        title={c.muteHint}
+        onClick={onMute}
+      >
+        <X aria-hidden="true" />
       </button>
     </li>
   );

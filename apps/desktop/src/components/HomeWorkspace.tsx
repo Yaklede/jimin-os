@@ -13,6 +13,7 @@ import { TaskSelectionControl } from "./TaskSelectionControl";
 import {
   AlertTriangle,
   X,
+  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -106,6 +107,7 @@ import {
 } from "./ProjectInflowPanel";
 import { filterMobileTasks } from "../mobileTaskView";
 import { HomeAttention } from "./HomeAttention";
+import { TodayStrip, todaysRemaining } from "./TodayStrip";
 import { focusWorkspaceActionTarget } from "./WorkspaceNextAction";
 import "./homeWorkBrief.css";
 import "./homeFocusWorkspace.css";
@@ -459,7 +461,8 @@ export function HomeWorkspace({
   const [briefReviewRequest, setBriefReviewRequest] =
     useState<HomeBriefReviewRequest>();
   const [reviewing, setReviewing] = useState(false);
-  const [deskCanvas, setDeskCanvas] = useState(false);
+  // The desk keeps its work area open: the request list is the home, not a panel opened from it.
+  const [deskCanvas, setDeskCanvas] = useState(true);
   useLayoutEffect(() => {
     if (requestOpenRequest || highlightedCompletionReviewId) {
       setPhoneListOpen(true);
@@ -545,7 +548,8 @@ export function HomeWorkspace({
     }));
   }
   function closeDeskCanvas() {
-    setDeskCanvas(false);
+    // Nothing to close on the desk any more: leaving a view goes back to the request list.
+    setWorkView("requests");
     setBriefReviewRequest(undefined);
     const card =
       deskReturnId.current &&
@@ -564,6 +568,10 @@ export function HomeWorkspace({
     [scheduleNow, snapshot?.schedule],
   );
   const nextSchedule = upcomingSchedule[0];
+  const todayEntries = useMemo(
+    () => todaysRemaining(upcomingSchedule, scheduleNow),
+    [upcomingSchedule, scheduleNow],
+  );
   const verifiedIncident = useMemo(
     () =>
       error || !snapshot ? undefined : selectHomeUrgentBug(snapshot.inflow),
@@ -902,7 +910,7 @@ export function HomeWorkspace({
         const page = event.currentTarget.closest(".home-page");
         focusWorkspaceActionTarget(
           page?.querySelector<HTMLElement>(
-            ".assistant-chip[aria-pressed=true], .home-focus-bar summary[data-selected]",
+            ".today-strip__tasks[aria-pressed=true], .home-focus-bar summary[data-selected], .home-inflow-review__queue-item[aria-pressed=true]",
           ) ?? page?.querySelector<HTMLElement>(".assistant-card"),
         );
       }}
@@ -1118,7 +1126,8 @@ export function HomeWorkspace({
                 : undefined
             }
             planFirst={focused}
-            singlePane={focused && !mobile}
+            selectFirst={focused && !mobile}
+            pinnedItemId={focused ? verifiedIncident?.id : undefined}
             requestOnly={deskRequestOnly}
             lineInBriefing={Boolean(briefingLine)}
             onReviewingChange={setReviewing}
@@ -1907,10 +1916,57 @@ export function HomeWorkspace({
           data-canvas={focused ? (deskCanvas ? "open" : "closed") : undefined}
         >
           {focused && (
-            <div
-              className="assistant-desk__column"
-              data-chat={deskChat || undefined}
-            >
+            <>
+              <div className="assistant-desk__head">
+                <p
+                  className="assistant-desk__summary"
+                  aria-label={briefText.desk.label}
+                >
+                  {assistantBrief ? (
+                    <>
+                      <span>
+                        {briefText.desk.newCount(assistantBrief.newCount)}
+                      </span>
+                      {assistantBrief.counts.urgent > 0 && (
+                        <span data-tone="danger">
+                          {briefText.desk.urgent(assistantBrief.counts.urgent)}
+                        </span>
+                      )}
+                      {assistantBrief.counts.ready > 0 && (
+                        <span>
+                          {briefText.desk.ready(assistantBrief.counts.ready)}
+                        </span>
+                      )}
+                      {completionReviewCountLabel &&
+                        completionReviewCountLabel !== "0" && (
+                          <span>
+                            {briefText.desk.completion(
+                              completionReviewCountLabel,
+                            )}
+                          </span>
+                        )}
+                    </>
+                  ) : (
+                    <span>{greeting}</span>
+                  )}
+                </p>
+                {feedAttention}
+              </div>
+              <TodayStrip
+                entries={todayEntries}
+                now={scheduleNow}
+                onOpenEntry={(entry) => void onOpenSchedule(entry)}
+                onOpenPlanning={onOpenPlanning}
+                tasks={{
+                  label: briefText.chips.today(todayTasks.length),
+                  open: workView === "today",
+                  onOpen: () => {
+                    setWorkView("today");
+                    setBriefReviewRequest(undefined);
+                    setTodayRequest((n) => n + 1);
+                  },
+                }}
+              />
               {deskChat && (
                 <section
                   className="assistant-desk__chat"
@@ -1938,99 +1994,13 @@ export function HomeWorkspace({
                   {inlineConversation}
                 </section>
               )}
-              {/* The briefing stays mounted under an open conversation, so its receipts and drafts survive. */}
-              <div className="assistant-desk__brief" hidden={deskChat}>
-                <AssistantBriefFeed
-                  mode="desk"
-                  brief={assistantBrief}
-                  loading={loading && !snapshot}
-                  now={scheduleNow}
-                  completionCount={completionReviewCountLabel}
-                  openItemId={
-                    deskCanvas && workView === "requests"
-                      ? briefReviewRequest?.itemId
-                      : undefined
-                  }
-                  onPromote={onPromoteInflow}
-                  heldItemId={
-                    assignmentFeedback?.holding
-                      ? assignmentFeedback.item.id
-                      : undefined
-                  }
-                  resultLine={
-                    briefingLine && !briefingLine.holding
-                      ? {
-                          itemId: briefingLine.item.id,
-                          node: briefingLine.line,
-                        }
-                      : undefined
-                  }
-                  onOpen={openDeskItem}
-                  onOpenAll={() => openDeskTab("new")}
-                  onOpenCompletion={() => openDeskTab("completion")}
-                  attention={feedAttention}
-                />
-                <div className="assistant-desk__composer">
-                  <div
-                    className="assistant-desk__chips"
-                    role="group"
-                    aria-label={briefText.chipsLabel}
-                  >
-                    <button
-                      type="button"
-                      className="assistant-chip focus-visible-control"
-                      aria-pressed={deskCanvas && workView === "today"}
-                      onClick={() => {
-                        setDeskCanvas(true);
-                        setWorkView("today");
-                        setBriefReviewRequest(undefined);
-                        setTodayRequest((n) => n + 1);
-                      }}
-                    >
-                      <ListTodo aria-hidden="true" />
-                      {briefText.chips.today(todayTasks.length)}
-                    </button>
-                    <button
-                      type="button"
-                      className="assistant-chip focus-visible-control"
-                      aria-pressed={deskCanvas && workView === "schedule"}
-                      onClick={() => {
-                        setDeskCanvas(true);
-                        setWorkView("schedule");
-                        setBriefReviewRequest(undefined);
-                      }}
-                    >
-                      <CalendarDays aria-hidden="true" />
-                      {briefText.chips.schedule}
-                    </button>
-                    <button
-                      type="button"
-                      className="assistant-chip focus-visible-control"
-                      aria-pressed={
-                        deskCanvas &&
-                        workView === "requests" &&
-                        !briefReviewRequest
-                      }
-                      onClick={() => {
-                        // Coming back from another view keeps the open request and its unsaved edits.
-                        if (deskCanvas && workView !== "requests")
-                          setWorkView("requests");
-                        else openDeskTab("new");
-                      }}
-                    >
-                      <MessageSquare aria-hidden="true" />
-                      {modeText.requests}
-                    </button>
-                  </div>
-                  {composer}
-                </div>
-              </div>
-            </div>
+            </>
           )}
           <section
             className={focused ? "assistant-desk__canvas" : "home-board"}
             aria-label={focused ? briefText.canvasLabel : undefined}
-            hidden={focused && !deskCanvas}
+            hidden={focused && deskChat}
+            data-view={focused ? workView : undefined}
             onKeyDown={(event) => {
               if (
                 !focused ||
@@ -2051,21 +2021,26 @@ export function HomeWorkspace({
           >
             {focused && (
               <div className="assistant-desk__canvas-head">
-                <h2 className="assistant-desk__canvas-title">
-                  {deskRequestOnly
-                    ? briefText.canvasTitles.request
-                    : briefText.canvasTitles[workView]}
-                </h2>
+                {workView !== "requests" && (
+                  <div
+                    className="assistant-desk__views"
+                    role="group"
+                    aria-label={briefText.desk.views}
+                  >
+                    <button
+                      type="button"
+                      className="assistant-desk__back focus-visible-control"
+                      onClick={() => setWorkView("requests")}
+                    >
+                      <ArrowLeft aria-hidden="true" />
+                      {modeText.requests}
+                    </button>
+                    <h2 className="assistant-desk__canvas-title">
+                      {briefText.canvasTitles[workView]}
+                    </h2>
+                  </div>
+                )}
                 {destinations}
-                <button
-                  type="button"
-                  className="assistant-desk__close focus-visible-control"
-                  aria-label={briefText.canvasClose}
-                  title={briefText.canvasClose}
-                  onClick={closeDeskCanvas}
-                >
-                  <X aria-hidden="true" />
-                </button>
               </div>
             )}
             {/* DOM order is inbox → composer → tasks → the rest (reading and Tab order). The composer sits
@@ -2078,6 +2053,9 @@ export function HomeWorkspace({
               {secondaryPanes}
             </div>
           </section>
+          {focused && !deskChat && (
+            <div className="assistant-desk__composer">{composer}</div>
+          )}
         </div>
       )}
     </section>

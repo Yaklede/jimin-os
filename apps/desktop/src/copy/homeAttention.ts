@@ -1,8 +1,8 @@
 export const homeAttentionCopy = {
   label: "놓치면 안 되는 일",
-  hideToday: "오늘은 숨기기",
-  /** The folded notice: it says how many are tucked away and opens them again. */
-  showHidden: (count: number) => `숨긴 알림 ${count}개 다시 보기`,
+  /** Mutes one kind until more of it happens; the hint says when it comes back. */
+  mute: (title: string) => `${title} 알림 끄기`,
+  muteHint: "새로 생기면 다시 알려드려요",
   deliveryDetail:
     "Redmine·Chat에 반영하지 못했어요. 기록에서 다시 시도할 수 있어요.",
   overdue: (count: number) => `기한 지난 할 일 ${count}개 보기`,
