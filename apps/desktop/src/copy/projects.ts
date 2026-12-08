@@ -253,7 +253,7 @@ export const projectCopy = {
   inflowTitle: "확인할 대화",
   inflowNewTitle: "새 업무 요청",
   inflowExistingTitle: "기존 일감 소식",
-  inflowUncertainTitle: "확인 필요",
+  inflowUncertainTitle: "확인할 대화",
   inflowUncertainDescription:
     "새 업무인지 확실하지 않은 대화예요. 원문을 확인한 뒤 다시 분석하거나 업무에서 제외해 주세요.",
   inflowUncertainEmpty: "분류를 확인할 대화가 없어요.",
@@ -274,6 +274,9 @@ export const projectCopy = {
   inflowReviewed: "확인함",
   inflowUnread: "새 내용 있음",
   inflowMarkSeen: "확인 처리",
+  /** Neither quiet action makes a task; say what each does before it is pressed. */
+  inflowQuietActionsHelp:
+    "확인 처리는 일감 없이 확인한 대화로 옮겨요. 업무 아님은 사유를 정한 뒤 닫아요.",
   inflowMarkSeenSaving: "확인 처리 중…",
   inflowReviewMoved: "확인한 대화로 이동했어요.",
   inflowBulkSelect: "여러 건 선택",

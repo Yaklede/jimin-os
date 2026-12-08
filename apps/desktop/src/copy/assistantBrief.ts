@@ -22,7 +22,7 @@ export const assistantBriefCopy = {
     const parts: { text: string; strong?: boolean }[] = [];
     const ready: [number, string][] = [
       [counts.urgent, `급한 버그 ${counts.urgent}건`],
-      [counts.ready, `바로 승인할 배정안 ${counts.ready}건`],
+      [counts.ready, `바로 승인할 요청 ${counts.ready}건`],
       [counts.owner, `담당자만 정하면 되는 요청 ${counts.owner}건`],
     ];
     const chosen = ready.filter(([n]) => n > 0);
@@ -38,7 +38,7 @@ export const assistantBriefCopy = {
       chosen.forEach(([, label], i) => {
         parts.push({ text: label, strong: true });
         parts.push({
-          text: i === chosen.length - 1 ? "을 준비해뒀어요." : ", ",
+          text: i === chosen.length - 1 ? "은 배정안까지 준비해뒀어요." : ", ",
         });
       });
       if (counts.judgment) {
@@ -63,7 +63,8 @@ export const assistantBriefCopy = {
   fold: {
     title: "지민 브리핑",
     todo: (n: number) => (n ? `처리할 것 ${n}건` : "처리할 것 없음"),
-    attention: (n: number) => `확인 필요 ${n}`,
+    /** Failed writes, lost connections and overdue tasks: problems, not requests to review. */
+    attention: (n: number) => `문제 ${n}`,
     open: "브리핑 펼치기",
     close: "접기",
   },
@@ -74,7 +75,7 @@ export const assistantBriefCopy = {
     urgent: "급한 버그",
     ready: "바로 승인 가능",
     owner: "담당자 선택 필요",
-    judgment: "직접 확인 필요",
+    judgment: "판단 필요",
   } satisfies Record<AssistantCardKind, string>,
   say: {
     urgent: (ready: boolean) =>
@@ -117,9 +118,9 @@ export const assistantBriefCopy = {
   working: (name: string | undefined, notify: boolean) =>
     name
       ? notify
-        ? `${name}님에게 배정하고 알리는 중`
-        : `${name}님에게 배정하는 중`
-      : "배정하는 중",
+        ? `${name}님에게 배정하고 알리고 있어요`
+        : `${name}님에게 배정하고 있어요`
+      : "배정하고 있어요",
   /** Before approval: every place the approval writes to, in one line. */
   writes: (parts: readonly string[]) => `승인하면 ${parts.join(" · ")}`,
   writeNotify: (name: string) => `${name}님에게 Chat 알림`,
@@ -145,7 +146,7 @@ export const assistantBriefCopy = {
   },
   canvasClose: "업무 패널 닫기",
   canvasTitles: {
-    request: "원문과 근거",
+    request: "요청 검토",
     requests: "요청함",
     today: "오늘 할 일",
     schedule: "일정",

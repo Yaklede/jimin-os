@@ -594,7 +594,10 @@ export function HomeWorkspace({
             kind === "ready"
               ? mobileText.readyExample
               : field
-                ? mobileText.needsField(studio.fields[field])
+                ? mobileText.needsField(
+                    studio.fields[field],
+                    field === "basis" || field === "replies",
+                  )
                 : mobileText.judgmentExample,
         },
       ];
@@ -1683,7 +1686,12 @@ export function HomeWorkspace({
           <section
             id="mobile-assistant-report"
             ref={reportSheet}
-            aria-label={mobileText.reportLabel}
+            role="dialog"
+            aria-modal={phoneReport ? true : undefined}
+            aria-labelledby={
+              phoneReport ? "mobile-assistant-report-title" : undefined
+            }
+            aria-label={phoneReport ? undefined : mobileText.reportLabel}
             hidden={mobileStart}
           >
             <span className="mobile-report-grip" aria-hidden="true" />
@@ -1695,7 +1703,7 @@ export function HomeWorkspace({
                 >
                   <span className="mobile-report-reveal" aria-hidden="true" />
                   <div>
-                    <h2 aria-live="polite">
+                    <h2 id="mobile-assistant-report-title" aria-live="polite">
                       {phoneReport === "new"
                         ? phoneGroup.kind === "existing"
                           ? mobileText.existingTitle(phoneGroup.count)

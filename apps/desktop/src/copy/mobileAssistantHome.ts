@@ -7,34 +7,36 @@ export const mobileAssistantHomeCopy = {
   today: "오늘 할 일",
   completion: "완료 보고",
   scheduled: "예약 업무",
-  fold: "보고 접기",
+  fold: "닫기",
   suggestedPlan: "배정안 보기",
   readyExample: "바로 승인 가능",
-  judgmentExample: "내 확인 필요",
-  needsField: (field: string) => `${field} 확인 필요`,
+  judgmentExample: "판단 필요",
+  /** A value to pick reads "선택 필요"; a basis or a new reply to read stays "확인 필요". */
+  needsField: (field: string, read = false) =>
+    `${field} ${read ? "확인" : "선택"} 필요`,
   reviewExample: "요청 검토하기",
   showFullList: "전체 목록 보기",
   backToBrief: "요약만 보기",
   newSummary: (ready: number, decision: number) =>
-    `승인 가능 ${ready}건 · 내 판단 필요 ${decision}건`,
+    `승인 가능 ${ready}건 · 판단 필요 ${decision}건`,
   todaySummary: (count: number) =>
     count ? `오늘 마감인 일이 ${count}건 있어요.` : "오늘 마감인 일이 없어요.",
   newTitle: (count?: number) =>
     typeof count !== "number"
-      ? "새 요청을 확인할게요"
+      ? "새 요청"
       : count
-        ? `새 요청 ${count}건이 왔어요`
-        : "새로 들어온 요청이 없어요",
+        ? `새 요청 ${count}건`
+        : "새 요청 없음",
   completionTitle: (count?: string) =>
-    count ? `완료 보고 ${count}건이 기다리고 있어요` : "완료 보고",
+    count ? `완료 보고 ${count}건` : "완료 보고",
   todayTitle: "오늘 할 일",
-  scheduleTitle: "예약해 둔 업무예요",
+  scheduleTitle: "예약 업무",
   reading: "업무를 불러오고 있어요",
   reflecting: "변경을 반영하고 있어요",
   groupLabel: "요청 종류",
   reportLabel: "비서의 업무 보고",
   existingTitle: (count: number) => `기존 일감 소식 ${count}건`,
-  uncertainTitle: (count: number) => `확인이 필요한 대화 ${count}건`,
+  uncertainTitle: (count: number) => `확인할 대화 ${count}건`,
   mail: "들어온 메일",
   weekly: "이번 주 운영 리포트",
   decisions: "결정할 일",

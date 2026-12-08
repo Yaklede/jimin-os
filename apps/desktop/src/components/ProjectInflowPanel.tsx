@@ -2387,6 +2387,11 @@ export function InflowItemRow({
             <X aria-hidden="true" /> {copy.projects.inflowDismiss}
           </button>
           {reviewAction}
+          {reviewAction && (
+            <p className="inline-assignment__help">
+              {copy.projects.inflowQuietActionsHelp}
+            </p>
+          )}
         </div>
       )}
       {dismissEditing && (

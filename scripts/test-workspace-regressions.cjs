@@ -194,7 +194,7 @@ for (const width of [1280, 390]) {
       assert(await first.isVisible());
       await input.press("Enter");
       // The AI home answers in place on both: the phone folds its report, the desk closes the conversation.
-      const back = page.getByRole("button",{name:width < 500 ? "보고 접기" : "대화 닫고 브리핑 보기", exact:true});
+      const back = page.getByRole("button",{name:width < 500 ? "닫기" : "대화 닫고 브리핑 보기", exact:true});
       await back.waitFor();
       await page.getByText(text,{exact:true}).filter({visible:true}).first().waitFor();
       await back.click();
@@ -474,7 +474,7 @@ test("home-brief-opens-the-exact-request-in-received-date-view", async (page) =>
   await brief.getByText("긴급 수정 필요", { exact: true }).waitFor();
   await brief.getByText(/운영 결제 결과가 열리지 않아 거래 확인이 멈췄습니다/).waitFor();
   await calendar.press("Enter");
-  await page.getByRole("tab", { name: /확인 필요/ }).press("Enter");
+  await page.getByRole("tab", { name: /확인할 대화/ }).press("Enter");
   assert.equal(await newRequests.getAttribute("aria-selected"), "false");
   await brief.getByRole("button", { name: "배정안 보기", exact: true }).press("Enter");
   const detail = page.locator(".home-inflow-review__detail:visible");
@@ -495,7 +495,7 @@ test("brief-card-opens-only-its-request", async (page) => {
   const canvas = page.locator(".assistant-desk__canvas");
   const cards = page.locator(".assistant-card");
   await cards.first().getByRole("button", { name: /원문/ }).first().click();
-  await canvas.getByRole("heading", { name: "원문과 근거", exact: true }).waitFor();
+  await canvas.getByRole("heading", { name: "요청 검토", exact: true }).waitFor();
   await canvas.getByRole("form", { name: "AI 배정안" }).waitFor();
   assert.equal(await canvas.getByRole("tab").count(), 0, "no queue tabs");
   assert.equal(await canvas.getByRole("button", { name: "요청 목록으로", exact: true }).count(), 0);
@@ -527,7 +527,7 @@ test("brief-arrows-and-result-line", async (page) => {
   assert.equal(await focusedTitle(), "로그인 안내 문구 개선");
   await page.keyboard.press("Enter");
   const canvas = page.locator(".assistant-desk__canvas");
-  await canvas.getByRole("heading", { name: "원문과 근거", exact: true }).waitFor();
+  await canvas.getByRole("heading", { name: "요청 검토", exact: true }).waitFor();
   await canvas.getByRole("button", { name: "업무 패널 닫기" }).click();
   await page.keyboard.press("ArrowUp");
   assert.equal(await focusedTitle(), "긴급: 결제 결과 조회 불가");
@@ -644,7 +644,7 @@ test("home-queue-shows-who-acts-next-before-opening-a-request", async (page) => 
   await ready.getByText("배정안 보기", { exact: true }).waitFor();
   await ready.press("Enter");
   await page.getByRole("form", { name: "AI 배정안" }).waitFor();
-  const uncertainty = page.getByRole("tab", { name: /확인 필요/ });
+  const uncertainty = page.getByRole("tab", { name: /확인할 대화/ });
   await uncertainty.press("Enter");
   const failed = queue.getByRole("button", { name: /^보고서 내보내기 요청/ });
   await failed.getByText("정리 실패 · 이유 확인", { exact: true }).waitFor();
