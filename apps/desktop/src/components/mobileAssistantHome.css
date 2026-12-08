@@ -1254,7 +1254,10 @@
     color: var(--accent-text);
     font-weight: 500;
   }
-  :root #mobile-assistant-report div.inflow-assignment-preview {
+  /* A lone ticket disclosure is a plain row like its neighbours, not a box around a divider. */
+  :root
+    #mobile-assistant-report
+    div.inflow-assignment-preview:not(:has([data-plan-disclosure])) {
     margin: 0;
     padding: 4px 16px 12px;
     border: 1px solid var(--border);

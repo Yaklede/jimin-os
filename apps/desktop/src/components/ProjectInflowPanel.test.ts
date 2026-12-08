@@ -88,6 +88,10 @@ describe("project inflow deadline", () => {
       canNotifyAssignee: false,
     });
     expect(
+      inflowRegistrationSummary("", [], undefined, "마감은 12월 9일까지요")
+        .deadlineLabel,
+    ).toBe("12월 9일 · 시간 미정");
+    expect(
       inflowRegistrationSummary(
         "송천안",
         ["김경주"],

@@ -1,5 +1,7 @@
 import { isApprovalUndone } from "../approvalHold";
 import { requestStudioCopy as studio } from "../copy/requestStudio";
+import { quotedDeadlineDay } from "../assistantBrief";
+import { assistantBriefCopy } from "../copy/assistantBrief";
 import { workspaceScrollport } from "../workspaceScroll";
 import {
   Check,
@@ -874,6 +876,10 @@ export function InflowItemRow({
     assigneeName,
     item.notifiableAssigneeNames,
     deadline,
+    // Untouched and with no suggested time: the source named only a day.
+    !dueAt && !suggestedDueAt
+      ? item.assignmentEvidence?.deadline?.quote
+      : undefined,
   );
   const { canNotifyAssignee } = registrationSummary;
   const registrationSummaryId = `inflow-registration-summary-${item.id}`;
@@ -2725,6 +2731,7 @@ export function inflowRegistrationSummary(
   assigneeName: string,
   notifiableNames: readonly string[] | undefined,
   deadline: ReturnType<typeof resolvePromotionDeadline>,
+  deadlineQuote?: string,
 ) {
   const canNotifyAssignee = Boolean(
     assigneeName && notifiableNames?.includes(assigneeName),
@@ -2735,7 +2742,9 @@ export function inflowRegistrationSummary(
       ? registrationDeadlineFormat.format(new Date(deadline.dueAt))
       : deadline?.withoutDeadline
         ? copy.projects.inflowSummaryNoDeadline
-        : copy.projects.inflowSummaryChooseDeadline,
+        : deadlineQuote?.trim()
+          ? assistantBriefCopy.dateOnly(quotedDeadlineDay(deadlineQuote))
+          : copy.projects.inflowSummaryChooseDeadline,
     chatLabel: canNotifyAssignee
       ? copy.projects.inflowSummaryChatScheduled
       : copy.projects.inflowSummaryChatOff,
