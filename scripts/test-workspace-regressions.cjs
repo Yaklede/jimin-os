@@ -101,8 +101,11 @@ for (const width of [1280, 390, 320]) {
     const boundsByAction = await Promise.all([
       ...(width < 560 ? [nav.getByRole("button",{name:/^새 요청/})] : []), nav.getByRole("button",{name:"예약 업무"}), nav.locator("summary"),
     ].map(control => control.boundingBox()));
-    assert(boundsByAction.every(rect => rect && Math.abs(rect.y + rect.height/2 - boundsByAction[0].y - boundsByAction[0].height/2) < 4), "work actions share one row");
-    if (width < 560) assert(await nav.locator(".home-more-compact").isVisible());
+    if (width < 560) {
+      // Phone: the destinations sit in a grid, every one on screen and 44px tall, "더 보기" spelled out.
+      assert(boundsByAction.every(rect => rect && rect.height >= 44 && rect.x >= 0 && rect.x + rect.width <= width), "work actions are all on screen");
+      assert(await nav.locator("summary").getByText("더 보기").isVisible());
+    } else assert(boundsByAction.every(rect => rect && Math.abs(rect.y + rect.height/2 - boundsByAction[0].y - boundsByAction[0].height/2) < 4), "work actions share one row");
     const bounds = await firstTitle.boundingBox();
     assert(bounds && bounds.y >= 0 && bounds.y + bounds.height <= (await page.viewportSize()).height, "first request is on screen before any interaction");
     const homeAddress = page.url();
@@ -1493,22 +1496,26 @@ test("phone-home-list-and-folding-chips", async (page) => {
   await page.locator(".mobile-report-fold:visible").tap();
   await page.locator("#mobile-assistant-report").waitFor({ state: "hidden" });
   assert.equal(await feed.evaluate(el => el.scrollTop), before, "closing the sheet returns to the same place in the briefing");
-  // The chip row scrolls sideways only.
-  assert.equal(await page.locator(".home-focus-bar__views").evaluate(el => getComputedStyle(el).touchAction), "pan-x");
-  // The list can be put away; the home then offers its destinations as large buttons, and stays so after a reload.
+  // Every destination is visible at once, 44px tall, with nothing floating over the row.
+  const chips = await page.locator(".home-page .home-focus-bar :is(.mobile-assistant-shortcut, .home-focus-bar__more > summary)").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x, right: r.right, h: r.height }; }));
+  assert(chips.length === 5 && chips.every(c => c.h >= 44 && c.x >= 0 && c.right <= 390), `all destinations fit, 44px tall (${JSON.stringify(chips)})`);
+  // The list can be put away, but an urgent bug stays; the destinations become larger buttons, and it stays so after a reload.
   const toggle = page.locator(".assistant-feed__section-toggle");
   await toggle.tap();
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.equal(await page.locator(".assistant-card").count(), 0, "the list is put away");
+  assert.equal(await page.locator(".assistant-card").count(), 1, "only the urgent bug stays");
+  await page.locator(".assistant-card").getByText("급한 버그").waitFor();
   const tile = await page.locator("#mobile-assistant-today").boundingBox();
-  assert(tile.height >= 88 && tile.width >= 150, `destinations become large buttons (${JSON.stringify(tile)})`);
+  assert(tile.height >= 48 && tile.width >= 150, `destinations become larger buttons (${JSON.stringify(tile)})`);
+  const composer = await page.locator("#home-focus-assistant").boundingBox();
+  assert(composer.y + composer.height <= 844, `the composer stays on screen (${JSON.stringify(composer)})`);
   await page.reload();
   await page.locator(".assistant-feed[data-list=hidden]").waitFor();
   await page.locator("#mobile-assistant-today").tap();
   await page.locator("#mobile-assistant-report").waitFor();
   await page.locator(".mobile-report-fold:visible").tap();
   await page.locator(".assistant-feed__section-toggle").tap();
-  await page.locator(".assistant-card").first().waitFor();
+  await page.locator(".assistant-card").nth(1).waitFor();
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
 // Phone sheets close with a downward drag, not only with ✕; a small drag springs back, and a drag on a

@@ -505,23 +505,9 @@ body {
     padding-inline-end: 132px;
   }
 }
-/* Phone AI home: the attention pills and the hide button share one row that scrolls sideways, like the cards below,
-   so the first card's buttons are visible above the composer. */
-.home-page[data-mobile-assistant]
-  .home-attention[data-compact]:not([data-hidden]) {
-  flex-wrap: nowrap;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-padding-inline: 16px;
-}
-.home-page[data-mobile-assistant]
-  .home-attention[data-compact]::-webkit-scrollbar {
-  display: none;
-}
+/* Phone AI home: the pills wrap so every problem is visible without a sideways swipe. */
 .home-page[data-mobile-assistant] .home-attention[data-compact] ul {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .home-page[data-mobile-assistant]
   .home-attention[data-compact]

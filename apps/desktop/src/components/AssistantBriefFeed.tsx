@@ -192,6 +192,11 @@ export function AssistantBriefFeed({
     });
   }
 
+  // With the list put away, an urgent bug still stays on the phone home.
+  const pinnedOnly = phone && listHidden;
+  const stackCards = pinnedOnly
+    ? cards.filter((card) => card.kind === "urgent")
+    : cards;
   return (
     <div
       ref={feedRef}
@@ -328,11 +333,15 @@ export function AssistantBriefFeed({
           {!phone && (cards.length > 0 || completion > 0) && (
             <h2 className="assistant-feed__section">{c.section}</h2>
           )}
-          {!(phone && listHidden) && (
+          {(!pinnedOnly || stackCards.length > 0) && (
             <>
-              <div className="assistant-stack" id="assistant-feed-list">
-                {cards.flatMap((card, index) => [
-                  ...(index === lineSlot ? [lineNode] : []),
+              <div
+                className="assistant-stack"
+                id="assistant-feed-list"
+                data-pinned={pinnedOnly || undefined}
+              >
+                {stackCards.flatMap((card, index) => [
+                  ...(!pinnedOnly && index === lineSlot ? [lineNode] : []),
                   resultLine?.itemId === card.item.id ? (
                     <div key={card.item.id} className="assistant-result-line">
                       {resultLine.node}
@@ -356,8 +365,8 @@ export function AssistantBriefFeed({
                     />
                   ),
                 ])}
-                {lineSlot === cards.length && lineNode}
-                {completion > 0 && phone && (
+                {!pinnedOnly && lineSlot === cards.length && lineNode}
+                {completion > 0 && phone && !pinnedOnly && (
                   <article
                     className="assistant-card"
                     data-layout="row"
@@ -432,19 +441,21 @@ export function AssistantBriefFeed({
               {!cards.length && !completion && assignedAny && (
                 <p className="assistant-feed__quiet">{c.allDone}</p>
               )}
-              <p className="assistant-feed__quiet">
-                {brief && brief.quietCount > 0 && (
-                  <span>{c.quiet(brief.quietCount)}</span>
-                )}
-                <button
-                  type="button"
-                  className="assistant-feed__link focus-visible-control"
-                  onClick={onOpenAll}
-                >
-                  {c.openAll}
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </p>
+              {!pinnedOnly && (
+                <p className="assistant-feed__quiet">
+                  {brief && brief.quietCount > 0 && (
+                    <span>{c.quiet(brief.quietCount)}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="assistant-feed__link focus-visible-control"
+                    onClick={onOpenAll}
+                  >
+                    {c.openAll}
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </p>
+              )}
             </>
           )}
           {footer}

@@ -69,7 +69,10 @@ export const assistantBriefCopy = {
     close: "접기",
   },
   section: "지금 처리할 것",
-  list: { hide: "접기", show: "펼치기" },
+  list: {
+    hide: "목록 접기",
+    show: "목록 펼치기",
+  },
   sectionCount: (n: number) => (n ? `${n}건` : "없음"),
   kind: {
     urgent: "급한 버그",

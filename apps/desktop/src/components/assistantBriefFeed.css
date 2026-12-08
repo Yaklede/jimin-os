@@ -1039,8 +1039,10 @@
       min-height: 0;
     }
   }
+  /* The list takes only the room it needs, so the destinations follow it; leftover space sits
+     above the composer, which stays at the bottom in thumb reach. */
   .mobile-assistant-feed {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
@@ -1051,59 +1053,51 @@
     display: none;
   }
 
+  /* Phone dock: every destination visible at once, 44px tall, in a three-column grid;
+     "더 보기" is the last cell instead of a floating button over the row. */
   :root .home-page.home-page--focused[data-mobile-assistant] .home-focus-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     width: 100%;
     margin: 0;
-    padding: 6px 0 2px;
+    padding: 8px 0 4px;
     border: 0;
     border-radius: 0;
     background: transparent;
   }
   :root
     .home-page.home-page--focused[data-mobile-assistant]
-    .home-focus-bar__views {
-    display: flex;
-    flex: 1;
-    gap: 6px;
-    min-width: 0;
-    /* Sideways only: a vertical drag on the chips must not nudge them or pull the page. */
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior: contain;
-    touch-action: pan-x;
-    scrollbar-width: none;
-  }
+    .home-focus-bar__views,
   :root
     .home-page.home-page--focused[data-mobile-assistant]
-    .home-focus-bar__views::-webkit-scrollbar {
-    display: none;
+    .home-focus-bar__actions:not([hidden]) {
+    display: contents;
   }
   :root
     .home-page.home-page--focused[data-mobile-assistant]
     .mobile-assistant-shortcut {
-    flex: none;
     flex-direction: row;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    width: auto;
-    min-height: 36px;
-    padding: 0 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 999px;
+    border-radius: 12px;
     background: var(--surface);
     color: var(--text);
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
   }
   :root
     .home-page.home-page--focused[data-mobile-assistant]
     .mobile-assistant-shortcut__symbol {
     order: 2;
     height: auto;
-    color: var(--accent-text);
     font-weight: 600;
   }
   :root
@@ -1115,8 +1109,8 @@
   :root
     .home-page.home-page--focused[data-mobile-assistant]
     .mobile-assistant-shortcut__count {
-    color: var(--accent-text);
-    font-size: 13px;
+    color: var(--text-strong);
+    font-size: 14px;
   }
   :root
     .home-page.home-page--focused[data-mobile-assistant]
@@ -1127,18 +1121,44 @@
   }
   :root
     .home-page.home-page--focused[data-mobile-assistant]
-    .home-focus-bar__more
-    > summary {
-    min-height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
+    .home-focus-bar__more {
+    width: 100%;
   }
-  /* The menu now sits above the input, so it opens upward. */
   :root
     .home-page.home-page--focused[data-mobile-assistant]
-    .home-focus-bar__more-items {
-    inset-block: auto calc(100% + 4px);
+    .home-focus-bar__more
+    > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more
+    > summary
+    > span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+    white-space: nowrap;
+  }
+  :root
+    .home-page.home-page--focused[data-mobile-assistant]
+    .home-focus-bar__more
+    > summary
+    > svg {
+    display: none;
   }
   .home-page[data-mobile-assistant="start"] .home-delivery-attention {
     margin-block-start: 0;
@@ -1149,7 +1169,7 @@
   .home-page[data-mobile-assistant="start"]
     .home-delivery-attention
     + #home-focus-assistant {
-    margin-block-start: 0;
+    margin-block-start: auto;
   }
   :root[data-mobile-keyboard="open"]
     .home-page[data-mobile-assistant="start"]:has(#home-assistant-command:focus)
@@ -1189,103 +1209,53 @@
   line-height: 18px;
 }
 
-/* Phone: with the list put away, or nothing to handle, the home offers its destinations as
-   large buttons right under the briefing, so the wanted view is one tap away. */
+/* Phone: with the list put away, or nothing to handle, the destinations become larger buttons:
+   icon, name and count on one line, two per row. No count tiles, neutral icons. */
 @media (max-width: 720px) {
-  .home-page[data-mobile-assistant="start"]:has(
+  :root
+    .home-page.home-page--focused[data-mobile-assistant="start"]:has(
       .assistant-feed:is([data-list="hidden"], [data-list="empty"])
     ) {
-    & .mobile-assistant-feed {
-      flex: none;
-    }
     & .home-focus-bar {
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-block: 12px 0;
-    }
-    & .home-focus-bar__views {
-      display: grid;
-      flex: 1 1 100%;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      overflow: visible;
-      touch-action: auto;
+      padding-block: 12px 4px;
     }
-    & .home-focus-bar__views .mobile-assistant-shortcut {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-      min-height: 92px;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--surface);
-      color: var(--text-strong);
+    & .mobile-assistant-shortcut {
+      justify-content: flex-start;
+      gap: 10px;
+      min-height: 52px;
+      padding: 0 14px;
+      border-color: var(--border);
       font-size: 15px;
-      font-weight: 600;
-      line-height: 20px;
-      text-align: start;
+      font-weight: 500;
+      color: var(--text-strong);
     }
-    & .home-focus-bar__views .mobile-assistant-shortcut__symbol {
-      order: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      height: auto;
-      color: var(--accent-text);
+    & .mobile-assistant-shortcut__symbol {
+      display: contents;
     }
-    & .home-focus-bar__views .mobile-assistant-shortcut__symbol svg {
+    & .mobile-assistant-shortcut__symbol svg {
       display: block;
+      order: 0;
+      flex: none;
       width: 20px;
       height: 20px;
-    }
-    & .home-focus-bar__views .mobile-assistant-shortcut__count {
-      color: var(--text-strong);
-      font-size: 22px;
-      font-weight: 700;
-      line-height: 28px;
-    }
-    & .home-focus-bar__actions {
-      flex: 1 1 100%;
-    }
-    & .home-focus-bar__more {
-      width: 100%;
-    }
-    & .home-focus-bar__more > summary {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      width: 100%;
-      min-height: 44px;
-      border: 0;
-      border-radius: 12px;
-      background: transparent;
       color: var(--muted);
-      font-size: 14px;
+    }
+    & .mobile-assistant-shortcut > span:last-child {
+      order: 1;
+    }
+    & .mobile-assistant-shortcut__count {
+      order: 2;
+      margin-inline-start: auto;
+      color: var(--muted);
+      font-size: 15px;
       font-weight: 500;
     }
-    & .home-focus-bar__more > summary > span {
-      position: static;
-      width: auto;
-      height: auto;
-      clip-path: none;
-      overflow: visible;
+    & .home-focus-bar__more {
+      grid-column: 1 / -1;
     }
-    & .home-focus-bar__more > summary > svg:not(.home-more-compact) {
-      display: block;
-      width: 16px;
-      height: 16px;
-    }
-    & .home-focus-bar__more > summary > .home-more-compact {
-      display: none;
-    }
-    & .home-focus-bar + #home-focus-assistant {
-      margin-block-start: auto;
+    & .home-focus-bar__more > summary {
+      min-height: 48px;
     }
   }
 }

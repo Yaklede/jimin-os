@@ -1704,32 +1704,35 @@ export function HomeWorkspace({
                   <span className="mobile-report-reveal" aria-hidden="true" />
                   <div>
                     <h2 id="mobile-assistant-report-title" aria-live="polite">
-                      {phoneReport === "new"
-                        ? phoneGroup.kind === "existing"
-                          ? mobileText.existingTitle(phoneGroup.count)
-                          : phoneGroup.kind === "uncertain"
-                            ? mobileText.uncertainTitle(phoneGroup.count)
-                            : mobileText.newTitle(newPhoneRequests?.length)
-                        : phoneReport === "today"
-                          ? mobileText.todayTitle
-                          : phoneReport === "completion"
-                            ? mobileText.completionTitle(
-                                completionReviewCountLabel,
-                              )
-                            : phoneReport === "chat"
-                              ? mobileText.chat
-                              : phoneReport === "scheduled"
-                                ? mobileText.scheduleTitle
-                                : phoneReport === "schedule"
-                                  ? modeText.schedule
-                                  : phoneReport === "mail"
-                                    ? mobileText.mail
-                                    : phoneReport === "reports"
-                                      ? mobileText.weekly
-                                      : mobileText.decisions}
+                      {phoneReport === "new" && reviewing
+                        ? briefText.canvasTitles.request
+                        : phoneReport === "new"
+                          ? phoneGroup.kind === "existing"
+                            ? mobileText.existingTitle(phoneGroup.count)
+                            : phoneGroup.kind === "uncertain"
+                              ? mobileText.uncertainTitle(phoneGroup.count)
+                              : mobileText.newTitle(newPhoneRequests?.length)
+                          : phoneReport === "today"
+                            ? mobileText.todayTitle
+                            : phoneReport === "completion"
+                              ? mobileText.completionTitle(
+                                  completionReviewCountLabel,
+                                )
+                              : phoneReport === "chat"
+                                ? mobileText.chat
+                                : phoneReport === "scheduled"
+                                  ? mobileText.scheduleTitle
+                                  : phoneReport === "schedule"
+                                    ? modeText.schedule
+                                    : phoneReport === "mail"
+                                      ? mobileText.mail
+                                      : phoneReport === "reports"
+                                        ? mobileText.weekly
+                                        : mobileText.decisions}
                     </h2>
                     {phoneReport === "new" &&
                       phoneGroup.kind === "new" &&
+                      !reviewing &&
                       phonePlanBrief && <p>{phonePlanBrief.summary}</p>}
                     {phoneReport === "today" &&
                       (queueTodayCount != null || snapshot) && (
