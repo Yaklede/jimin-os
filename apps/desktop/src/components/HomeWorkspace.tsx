@@ -1055,6 +1055,18 @@ export function HomeWorkspace({
                 결정할 일
               </button>
             )}
+            {mobileAssistant && (
+              <button
+                type="button"
+                className="home-focus-bar__control home-focus-bar__more-close focus-visible-control"
+                onClick={() => {
+                  if (moreRef.current) moreRef.current.open = false;
+                  moreSummaryRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                {mobileText.closeMore}
+              </button>
+            )}
           </div>
         </details>
       </div>

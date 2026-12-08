@@ -723,7 +723,8 @@ function dueLabel(dueAt: string | null) {
   return dueAt
     ? new Intl.DateTimeFormat("ko-KR", {
         timeZone: "Asia/Seoul",
-        month: "numeric",
+        // "12월 8일 오전 10:52", the same words the cards and requests use.
+        month: "long",
         day: "numeric",
         hour: "numeric",
         minute: "2-digit",

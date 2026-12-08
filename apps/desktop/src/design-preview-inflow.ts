@@ -1,7 +1,8 @@
 import type { ProjectInflowItem } from "./api/googleChat";
 
 // Synthetic reports are used only by the explicit, isolated design preview.
-export function designPreviewInflow(now = new Date()): ProjectInflowItem[] {
+export function designPreviewInflow(at?: Date): ProjectInflowItem[] {
+  const now = at ?? new Date();
   const titles = [
     "거래내역 조회 오류 수정",
     "월별 정산 내역 확인",
@@ -14,12 +15,18 @@ export function designPreviewInflow(now = new Date()): ProjectInflowItem[] {
   ];
   return Array.from({ length: 26 }, (_, index) => {
     const title = titles[index % titles.length];
-    const receivedAt = new Date(
+    const scheduled = new Date(
       now.getFullYear(),
       now.getMonth(),
       now.getDate() - Math.floor(index / 4),
       9 + (index % 4),
       10 + index,
+    ).getTime();
+    // In the live preview a message never arrives later than the clock; fixed-date callers keep the schedule.
+    const receivedAt = new Date(
+      at
+        ? scheduled
+        : Math.min(scheduled, now.getTime() - (index + 1) * 7 * 60_000),
     ).toISOString();
     const senderName = index % 2 ? "송천안" : "김경주";
     const exampleDate = new Date(now);

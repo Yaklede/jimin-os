@@ -8,6 +8,7 @@ export const mobileAssistantHomeCopy = {
   completion: "완료 보고",
   scheduled: "예약 업무",
   fold: "닫기",
+  closeMore: "닫기",
   suggestedPlan: "배정안 보기",
   readyExample: "바로 승인 가능",
   judgmentExample: "판단 필요",

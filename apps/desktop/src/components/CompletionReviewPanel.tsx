@@ -330,6 +330,15 @@ export function CompletionReviewPanel({
               ? c.confirming(batch.done, batch.total)
               : c.selectionCount(currentSelection.length)}
           </span>
+          {currentSelection.length > 0 && !working && (
+            <button
+              type="button"
+              className="text-button completion-reviews__clear focus-visible-control"
+              onClick={() => setSelected([])}
+            >
+              {c.clearSelection}
+            </button>
+          )}
           <button
             type="button"
             ref={confirmButton}
@@ -431,6 +440,7 @@ export function CompletionReviewCard({
     <article
       id={`completion-review-${review.id}`}
       className="completion-review"
+      data-picked={picked || undefined}
       aria-busy={saving}
     >
       <div className="completion-review__row">

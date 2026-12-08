@@ -206,13 +206,17 @@ type HomeInflowReviewProps = {
 };
 
 const HOME_INFLOW_PREVIEW_SIZE = 4;
+// "12월 8일 09:10" in the row, like the rest of the home; the full date stays in the hover title.
 const homeInflowReceivedAtFormat = new Intl.DateTimeFormat("ko-KR", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
+  month: "long",
+  day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
+});
+const homeInflowReceivedAtFull = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "full",
+  timeStyle: "short",
 });
 
 function useSinglePaneInflow() {
@@ -1472,7 +1476,12 @@ function HomeInflowGroup({
                                   {age}
                                 </span>
                               )}
-                              <time dateTime={item.receivedAt}>
+                              <time
+                                dateTime={item.receivedAt}
+                                title={homeInflowReceivedAtFull.format(
+                                  receivedAt,
+                                )}
+                              >
                                 {homeInflowReceivedAtFormat.format(receivedAt)}
                               </time>
                             </span>

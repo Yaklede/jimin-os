@@ -188,7 +188,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 4px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--faint, var(--muted));
 }
@@ -218,7 +218,7 @@
 .assistant-card__quote {
   display: flex;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -247,7 +247,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .assistant-card__pick button > span {
@@ -299,7 +299,7 @@
   height: 16px;
 }
 .assistant-card__error {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--danger);
 }
 
@@ -315,7 +315,7 @@
   overflow: hidden;
   border-radius: 14px;
   background: color-mix(in srgb, var(--success) 10%, var(--surface));
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text);
 }
@@ -362,7 +362,7 @@
 .assignment-line__actions .text-button {
   min-height: 32px;
   padding-inline: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .assignment-line__actions .icon-button {
   width: 32px;
@@ -376,7 +376,7 @@
   gap: 4px 12px;
   margin: 0;
   padding: 2px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .assistant-feed__link {
@@ -808,9 +808,9 @@
 }
 .assistant-feed[data-mode="phone"] .assistant-feed__section {
   margin: 0 0 -8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
   color: var(--muted);
 }
 .assistant-feed__section-toggle {
@@ -931,7 +931,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 20px;
   color: var(--muted);
 }
@@ -1000,7 +1000,7 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1205,8 +1205,8 @@
 .assistant-card__writes {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /* Phone: with the list put away, or nothing to handle, the destinations become larger buttons:
@@ -1226,7 +1226,7 @@
       min-height: 52px;
       padding: 0 14px;
       border-color: var(--border);
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 500;
       color: var(--text-strong);
     }
@@ -1248,7 +1248,7 @@
       order: 2;
       margin-inline-start: auto;
       color: var(--muted);
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 500;
     }
     & .home-focus-bar__more {

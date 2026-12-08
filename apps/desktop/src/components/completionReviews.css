@@ -150,3 +150,8 @@
     transition: none;
   }
 }
+
+/* A picked report is tinted like every other selection, not only checked. */
+.completion-review[data-picked] {
+  background: var(--segment-selected);
+}

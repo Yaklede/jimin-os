@@ -101,13 +101,13 @@ describe("home inflow review", () => {
     ]);
     expect(
       Array.from(
-        markup.matchAll(/<time dateTime="([^"]+)">([^<]+)<\/time>/g),
+        markup.matchAll(/<time dateTime="([^"]+)"[^>]*>([^<]+)<\/time>/g),
         ([, value, label]) => [value, label],
       ),
     ).toEqual([
-      [latest, "2026. 11. 27. 16:30"],
-      [morning, "2026. 11. 27. 09:15"],
-      [oldest, "2026. 11. 25. 11:20"],
+      [latest, "11월 27일 16:30"],
+      [morning, "11월 27일 09:15"],
+      [oldest, "11월 25일 11:20"],
     ]);
     expect(markup).toContain(copy.projects.inflowHomeDatePending);
     expect(markup).toContain('data-priority="3"');
@@ -120,7 +120,7 @@ describe("home inflow review", () => {
     ).toISOString();
     const markup = renderReview([inflow("older", { receivedAt })]);
     expect(markup).toContain(
-      `class="home-inflow-review__elapsed">7일 전</span><time dateTime="${receivedAt}">`,
+      `class="home-inflow-review__elapsed">7일 전</span><time dateTime="${receivedAt}"`,
     );
   });
   it("offers batch review only for existing updates and uncertain conversations", () => {

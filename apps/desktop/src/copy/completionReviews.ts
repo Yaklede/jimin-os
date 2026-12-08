@@ -33,6 +33,7 @@ export const completionReviewCopy = {
   /** Selects the reports on screen (three until the list is expanded), never hidden ones. */
   selectVisible: (count: number) => `함께 확인할 ${count}건 선택`,
   selectionCount: (count: number) => `${count}건 선택`,
+  clearSelection: "취소",
   confirmSelected: (count: number) => `${count}건 완료 확인`,
   confirming: (done: number, total: number) =>
     `완료 확인 중 · ${done}/${total}`,
