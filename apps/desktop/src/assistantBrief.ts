@@ -75,3 +75,16 @@ export function buildAssistantBrief(
     quietCount: Math.max(0, newRequests.length - cards.length),
   };
 }
+
+/** The day a deadline quote names ("2026-12-09", "12월 9일"), for display only. */
+export function quotedDeadlineDay(quote: string) {
+  const iso = quote.match(/(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/);
+  const korean = quote.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  const [month, day] = iso
+    ? [Number(iso[2]), Number(iso[3])]
+    : korean
+      ? [Number(korean[1]), Number(korean[2])]
+      : [];
+  if (!month || !day || month > 12 || day > 31) return undefined;
+  return `${month}월 ${day}일`;
+}

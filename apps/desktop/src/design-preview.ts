@@ -581,8 +581,7 @@ export function installDesignPreview(
         projectId: parity ? parityProjectId : null,
       },
       enabled: true,
-      nextRunAt:
-        parity?.nextRunAt ?? new Date(Date.now() + 86400000).toISOString(),
+      nextRunAt: parity?.nextRunAt ?? nextWeekdayNine(new Date()),
       version: 1,
     },
   ];
@@ -1983,4 +1982,14 @@ export function installDesignPreview(
       return json({ error: "design_preview_only" }, 400);
     return json(list([]));
   };
+}
+
+// The sample rule runs on weekdays at 09:00, so its next run must be one of those.
+function nextWeekdayNine(now: Date) {
+  const next = new Date(now);
+  next.setHours(9, 0, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  while (next.getDay() === 0 || next.getDay() === 6)
+    next.setDate(next.getDate() + 1);
+  return next.toISOString();
 }

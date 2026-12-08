@@ -31,7 +31,7 @@ export const completionReviewCopy = {
   empty: "확인할 완료 보고가 없어요.",
   select: (title: string) => `${title} 완료 보고 선택`,
   /** Selects the reports on screen (three until the list is expanded), never hidden ones. */
-  selectVisible: (count: number) => `표시된 ${count}건 선택`,
+  selectVisible: (count: number) => `함께 확인할 ${count}건 선택`,
   selectionCount: (count: number) => `${count}건 선택`,
   confirmSelected: (count: number) => `${count}건 완료 확인`,
   confirming: (done: number, total: number) =>

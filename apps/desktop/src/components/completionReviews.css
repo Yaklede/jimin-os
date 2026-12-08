@@ -21,6 +21,9 @@
 .completion-review__row .completion-reviews__pick {
   justify-content: center;
 }
+.completion-reviews__pick[data-unavailable] {
+  cursor: default;
+}
 .completion-reviews > header {
   display: flex;
   justify-content: space-between;

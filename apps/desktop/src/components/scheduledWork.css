@@ -158,7 +158,7 @@
   display: inline-block;
   font-size: 12px;
   margin-left: 8px;
-  color: var(--accent-text);
+  color: var(--text-muted);
 }
 .scheduled-badge[data-status="failed"] {
   color: var(--danger);

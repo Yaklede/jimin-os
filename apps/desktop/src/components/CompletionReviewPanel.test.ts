@@ -70,7 +70,9 @@ it("excludes changed tasks from bulk approval without hiding the individual revi
       onDecide: async () => {},
     }),
   );
-  expect(html).toMatch(/type="checkbox"[^>]*disabled=""/);
+  // A changed report gets no checkbox at all, only the note saying why.
+  expect(html).not.toContain('type="checkbox"');
+  expect(html).toContain("data-unavailable");
   expect(html).toContain(
     "보고 이후 바뀐 일감은 내용을 열어 따로 확인해 주세요.",
   );

@@ -7,7 +7,7 @@ export const scheduledWorkCopy = {
   list: "예약 목록",
   empty: "아직 예약한 업무가 없어요.",
   paused: "일시정지",
-  active: "실행 중",
+  active: "예약됨",
   preview: "전송 내용 미리보기",
   activate: "확인하고 예약 시작",
   draft: "초안으로 저장",

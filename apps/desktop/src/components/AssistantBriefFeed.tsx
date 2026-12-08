@@ -11,7 +11,11 @@ import {
 } from "react";
 
 import type { ProjectInflowItem } from "../api/googleChat";
-import type { AssistantBrief, AssistantCard } from "../assistantBrief";
+import {
+  quotedDeadlineDay,
+  type AssistantBrief,
+  type AssistantCard,
+} from "../assistantBrief";
 import { assistantBriefCopy as c } from "../copy/assistantBrief";
 import { requestStudioCopy as studio } from "../copy/requestStudio";
 import { mobileAssistantHomeCopy as mobileText } from "../copy/mobileAssistantHome";
@@ -544,8 +548,14 @@ function AssistantActionCard({
       : (evidence?.assignee?.quote ??
         evidence?.deadline?.quote ??
         evidence?.priority?.quote);
+  const due = dueLabel(item.suggestedDueAt, now);
+  // A quoted deadline without a time is left open on purpose; say so instead of "not found".
+  const dateOnly = !due && Boolean(evidence?.deadline?.quote?.trim());
+  const quotedDay = dateOnly
+    ? quotedDeadlineDay(evidence!.deadline!.quote)
+    : undefined;
   const missing = decision?.missing
-    .filter((field) => field !== "basis")
+    .filter((field) => field !== "basis" && !(dateOnly && field === "deadline"))
     .map((field) => studio.fields[field])
     .join("·");
   const say =
@@ -555,8 +565,11 @@ function AssistantActionCard({
         ? c.say.ready
         : kind === "owner"
           ? c.say.owner
-          : c.say.judgment(missing || studio.fields.basis);
-  const due = dueLabel(item.suggestedDueAt, now);
+          : dateOnly
+            ? missing
+              ? c.say.judgmentDateOnly(missing)
+              : c.say.dateOnly
+            : c.say.judgment(missing || studio.fields.basis);
   const notify = Boolean(
     input?.assigneeName &&
     item.notifiableAssigneeNames?.includes(input.assigneeName),
@@ -659,6 +672,11 @@ function AssistantActionCard({
                   <span className="sr-only">{c.field.deadline} </span>
                   {due}
                 </>
+              ) : dateOnly ? (
+                <>
+                  <span className="sr-only">{c.field.deadline} </span>
+                  {c.dateOnly(quotedDay)}
+                </>
               ) : (
                 c.missing.deadline
               )}
@@ -748,7 +766,9 @@ function AssistantActionCard({
             {c.field.deadline}
             {!evidence?.deadline?.quote && <AiTag />}
           </dt>
-          <dd data-missing={!due || undefined}>{due ?? c.choose}</dd>
+          <dd data-missing={!due || undefined}>
+            {due ?? (dateOnly ? c.dateOnly(quotedDay) : c.choose)}
+          </dd>
         </div>
       </dl>
       {quote && (

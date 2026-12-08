@@ -86,16 +86,21 @@ export const assistantBriefCopy = {
     owner: "원문에 담당자가 없어요. 누구에게 맡길지만 골라 주세요.",
     judgment: (fields: string) =>
       `${fields} 근거를 원문에서 찾지 못했어요. 열어서 함께 정해요.`,
+    /** The source names a deadline day but no time, so the plan leaves the time open. */
+    dateOnly: "마감은 원문에 날짜만 있어요. 시간만 정하면 배정할 수 있어요.",
+    judgmentDateOnly: (fields: string) =>
+      `${fields} 근거를 원문에서 찾지 못했고, 마감은 날짜만 있어요. 열어서 함께 정해요.`,
   },
   field: { assignee: "담당자", priority: "우선순위", deadline: "마감" },
   choose: "선택 필요",
   /** A phone row has no field labels, so a missing value names its field. */
   missing: { assignee: "담당자 미정", deadline: "마감 미정" },
   noDeadline: "마감 없음",
+  dateOnly: (day?: string) => (day ? `${day} · 시간 미정` : "시간 선택 필요"),
   ai: "AI",
   aiHint: "원문에서 근거를 찾지 못해 지민이 제안한 값이에요",
   priority: (value: number | null | undefined) =>
-    typeof value === "number" ? (priority[value] ?? "보통") : "선택 필요",
+    typeof value === "number" ? (priority[value] ?? "선택 필요") : "선택 필요",
   pick: "담당자 선택",
   approve: "승인하고 배정하기",
   /** The phone row has room for the verb only; the full action stays in its accessible name. */

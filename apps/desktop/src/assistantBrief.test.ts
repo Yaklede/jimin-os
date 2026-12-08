@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAssistantBrief } from "./assistantBrief";
+import { buildAssistantBrief, quotedDeadlineDay } from "./assistantBrief";
 import { quickPromotionInput } from "./components/ProjectInflowPanel";
 import { assistantBriefCopy } from "./copy/assistantBrief";
 import { designPreviewInflow } from "./design-preview-inflow";
@@ -107,5 +107,24 @@ describe("one-step approval from the AI home", () => {
     expect(
       quickPromotionInput({ ...ready, status: "dismissed" }),
     ).toBeUndefined();
+  });
+});
+
+describe("quotedDeadlineDay", () => {
+  it("reads the day a deadline quote names", () => {
+    expect(quotedDeadlineDay("마감일: 2026-12-09")).toBe("12월 9일");
+    expect(quotedDeadlineDay("마감: 12월 9일 오후 3시")).toBe("12월 9일");
+    expect(quotedDeadlineDay("2026.12.9까지")).toBe("12월 9일");
+  });
+  it("gives nothing when the quote names no real day", () => {
+    expect(quotedDeadlineDay("이번 주 안에")).toBeUndefined();
+    expect(quotedDeadlineDay("2026-13-40")).toBeUndefined();
+  });
+});
+
+describe("assistant card priority label", () => {
+  it("never shows an out-of-range priority as a confident value", () => {
+    expect(assistantBriefCopy.priority(9)).toBe("선택 필요");
+    expect(assistantBriefCopy.priority(1)).toBe("보통");
   });
 });

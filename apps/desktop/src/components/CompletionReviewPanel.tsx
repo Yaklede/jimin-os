@@ -434,21 +434,24 @@ export function CompletionReviewCard({
       aria-busy={saving}
     >
       <div className="completion-review__row">
-        {onPick && (
-          <label className="completion-reviews__pick">
-            <SelectionCheckbox
-              label={c.select(currentReview.title)}
-              descriptionId={
-                canConfirmTogether(currentReview)
-                  ? undefined
-                  : `review-changed-${review.id}`
-              }
-              checked={picked}
-              disabled={busy || !canConfirmTogether(currentReview)}
-              onChange={onPick}
+        {onPick &&
+          (canConfirmTogether(currentReview) ? (
+            <label className="completion-reviews__pick">
+              <SelectionCheckbox
+                label={c.select(currentReview.title)}
+                checked={picked}
+                disabled={busy}
+                onChange={onPick}
+              />
+            </label>
+          ) : (
+            // A changed report can't join a batch; its note says why, so no dead checkbox.
+            <span
+              className="completion-reviews__pick"
+              data-unavailable=""
+              aria-hidden="true"
             />
-          </label>
-        )}
+          ))}
         <button
           className="completion-review__toggle"
           type="button"
