@@ -1701,3 +1701,88 @@
     }
   }
 }
+
+/* ── Desk alerts, folded: one pill says how many kinds need a look; they open beneath it. ── */
+.home-attention[data-folded] {
+  width: auto;
+  flex-basis: auto;
+}
+.home-attention__fold {
+  --attention-hue: var(--danger);
+  --attention-surface: var(--danger-tint);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  border: 1px solid color-mix(in srgb, var(--attention-hue) 36%, var(--border));
+  border-radius: 999px;
+  background: var(--attention-surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.home-attention__fold[data-tone="warning"] {
+  --attention-hue: var(--warning);
+  --attention-surface: var(--warning-tint);
+}
+.home-attention__fold:hover,
+.home-attention__fold:has(+ :popover-open) {
+  border-color: color-mix(in srgb, var(--attention-hue) 60%, var(--border));
+  background: color-mix(
+    in srgb,
+    var(--attention-hue) 10%,
+    var(--attention-surface)
+  );
+}
+.home-attention__fold > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--attention-hue);
+}
+.home-attention__fold > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+.home-attention__fold:has(+ :popover-open) > svg:last-child {
+  transform: rotate(180deg);
+}
+.home-attention__fold > b {
+  font-variant-numeric: tabular-nums;
+}
+.home-attention__popover {
+  position: fixed;
+  inset: auto;
+  width: min(380px, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-float);
+}
+.home-attention__popover:popover-open {
+  animation: home-attention-open 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes home-attention-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-attention__popover:popover-open,
+  .home-attention__fold > svg:last-child {
+    animation: none;
+    transition: none;
+  }
+}

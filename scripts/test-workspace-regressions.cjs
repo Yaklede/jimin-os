@@ -17,7 +17,9 @@ const button = (page, name) =>
 
 for (const width of [1280,390]) {
   test("deadline-check-in-"+width, async page => {
-    await page.getByRole("button",{name:/오늘 할 일/}).first().click();
+    // The desk opens the tasks from its 요청함 / 할 일 switch; the phone from its 오늘 할 일 button.
+    const deskTasks=page.getByRole("group",{name:"업무 보기"}).getByRole("button",{name:/^할 일/});
+    await (width>390 ? deskTasks : page.getByRole("button",{name:/오늘 할 일/}).first()).click();
     const row=page.locator(".mobile-task-row__open:visible").filter({hasText:"진행 확인 초안"});
     await row.waitFor(); assert.equal(await row.count(),1);
     const narrow=page.getByRole("button",{name:"진행 확인 1건만 보기"});
@@ -342,7 +344,7 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
   const assignee = form.getByRole("combobox", { name: "담당자" });
   await assignee.selectOption({ index: 1 });
   await form.getByRole("switch", { name: "기한 없이 등록" }).check();
-  await page.locator(".today-strip").getByRole("button", { name: /오늘 할 일/ }).press("Enter");
+  await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: /^할 일/ }).press("Enter");
   await page.locator("#home-focus-today").waitFor();
   await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: "요청함" }).press("Enter");
   assert.equal(await title.inputValue(), "모드를 넘나들며 검토한 업무");
@@ -505,8 +507,9 @@ test("desk-opens-first-request-beside-list", async (page) => {
   await rows.nth(1).click();
   await detail.getByText("로그인 안내 문구 개선").first().waitFor();
   assert(await canvas.locator("[data-decision-heading]").first().evaluate(el => el === document.activeElement), "a pick moves focus to the request title");
-  // Today's to-dos open from the day strip; the desk switch returns to the list as it was.
-  await page.locator(".today-strip").getByRole("button", { name: /오늘 할 일/ }).click();
+  // The tasks take the desk from its switch; switching back returns to the list as it was.
+  assert.equal(await page.locator(".today-strip").getByRole("button", { name: /오늘 할 일/ }).count(), 0, "one way in to the tasks");
+  await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: /^할 일/ }).click();
   await page.locator("#home-focus-today").waitFor();
   assert.equal(await detail.count(), 0);
   await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: "요청함" }).click();
@@ -1437,6 +1440,30 @@ test("home-attention-mutes-one-kind", async (page) => {
   assert.equal(await notice.locator(".home-attention__row").count(), rows - 1);
   assert.equal(await notice.getByText(first, { exact: true }).count(), 0);
 }, { review: "receipt" });
+
+// On the desk the alerts fold into one button that names every kind; they open beneath it, mute from there,
+// and Escape returns focus to the button.
+test("desk-attention-folds-into-one-button", async (page) => {
+  const fold = page.locator(".assistant-desk__head .home-attention__fold");
+  await fold.waitFor();
+  assert.match(await fold.getAttribute("aria-label"), /^확인 필요 3가지: 반영 실패 \d+건, 끊긴 연결 \d+곳, 기한 지난 할 일 \d+개$/);
+  const panel = page.locator(".home-attention__popover");
+  const rows = panel.locator(".home-attention__row");
+  assert.equal(await rows.first().isVisible(), false, "the alerts wait behind the button");
+  await fold.press("Enter");
+  await rows.first().waitFor();
+  const box = await fold.boundingBox(), opened = await panel.boundingBox();
+  assert(opened.y >= box.y + box.height && Math.abs(opened.x - box.x) < 2, "opens beneath its button");
+  const first = await rows.first().locator("strong").innerText();
+  await panel.getByRole("button", { name: `${first} 알림 끄기` }).click();
+  await page.waitForTimeout(100);
+  assert.equal(await rows.count(), 2);
+  assert(await rows.first().evaluate((el) => el === document.activeElement), "focus moves to the next alert");
+  assert.match(await fold.getAttribute("aria-label"), /^확인 필요 2가지/);
+  await page.keyboard.press("Escape");
+  assert.equal(await panel.evaluate((el) => el.matches(":popover-open")), false);
+  assert(await fold.evaluate((el) => el === document.activeElement), "Escape returns to the button");
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1280, height: 800 } });
 
 // Keyboard and screen-reader basics: a skip link to the content, one page heading, and text blue that reads at AA.
 test("skip-link-heading-and-text-contrast", async (page) => {

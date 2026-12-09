@@ -1,5 +1,8 @@
 export const homeAttentionCopy = {
   label: "놓치면 안 되는 일",
+  /** The folded button on the AI desk: the count is of kinds, each listed when it opens. */
+  foldedLabel: "확인 필요",
+  folded: (kinds: number) => `확인 필요 ${kinds}가지`,
   /** Mutes one kind until more of it happens; the hint says when it comes back. */
   mute: (title: string) => `${title} 알림 끄기`,
   muteHint: "새로 생기면 다시 알려드려요",

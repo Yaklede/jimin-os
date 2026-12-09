@@ -2075,21 +2075,19 @@ export function HomeWorkspace({
                     )}
                   </span>
                 </p>
-                {feedAttention}
+                {/* The desk's header keeps one quiet button; the alerts open beneath it. */}
+                <HomeAttention
+                  key="attention"
+                  {...attentionProps}
+                  compact
+                  folded
+                />
               </div>
               <TodayStrip
                 entries={todayEntries}
                 now={scheduleNow}
                 onOpenEntry={(entry) => void onOpenSchedule(entry)}
                 onOpenPlanning={onOpenPlanning}
-                tasks={{
-                  label: briefText.chips.today(todayTasks.length),
-                  onOpen: () =>
-                    swapDeskView("today", () => {
-                      setBriefReviewRequest(undefined);
-                      setTodayRequest((n) => n + 1);
-                    }),
-                }}
               />
               {deskChat && (
                 <section

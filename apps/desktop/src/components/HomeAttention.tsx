@@ -1,11 +1,12 @@
 import {
   AlertTriangle,
   CalendarClock,
+  ChevronDown,
   ChevronRight,
   Unplug,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { Task } from "../api/planning";
 import { deliveryAttentionCopy } from "../copy/deliveryAttention";
@@ -20,6 +21,8 @@ export type HomeAttentionProps = {
   onOpenSettings(): void;
   /** One line of pills; the reason for each sits in its accessible name and hover hint. */
   compact?: boolean;
+  /** One button that says how many kinds need a look; the pills open beneath it on demand. */
+  folded?: boolean;
 };
 
 /**
@@ -36,6 +39,7 @@ export function HomeAttention({
   onOpenOverdue,
   onOpenSettings,
   compact = false,
+  folded = false,
 }: HomeAttentionProps) {
   const counts: Counts = {
     delivery: deliveryFailures,
@@ -53,6 +57,8 @@ export function HomeAttention({
     }
   });
   const section = useRef<HTMLElement>(null);
+  const fold = useRef<HTMLButtonElement>(null);
+  const popoverId = useId();
   const shown = (kind: Kind) => counts[kind] > (muted[kind] ?? 0);
   const order = (["delivery", "connection", "overdue"] as const).filter(shown);
   const mute = (kind: Kind) => {
@@ -120,6 +126,58 @@ export function HomeAttention({
       />,
     );
   if (!rows.length) return null;
+  if (folded) {
+    const tone =
+      shown("delivery") || shown("connection") ? "danger" : "warning";
+    const titles = order.map((kind) =>
+      kind === "delivery"
+        ? c.short.delivery(deliveryFailures)
+        : kind === "connection"
+          ? c.short.connection(connectionIssues.length)
+          : c.short.overdue(overdueTasks.length),
+    );
+    return (
+      <section
+        ref={section}
+        className="home-attention"
+        data-folded
+        aria-label={c.label}
+      >
+        <button
+          ref={fold}
+          type="button"
+          className="home-attention__fold focus-visible-control"
+          data-tone={tone}
+          aria-label={`${c.folded(rows.length)}: ${titles.join(", ")}`}
+          aria-haspopup="true"
+          popoverTarget={popoverId}
+        >
+          <AlertTriangle aria-hidden="true" />
+          {c.foldedLabel}
+          <b>{rows.length}</b>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        <div
+          id={popoverId}
+          popover="auto"
+          className="home-attention__popover"
+          onToggle={(event) => {
+            // Opens beneath its button, left edges aligned, inside the window.
+            if (event.newState !== "open" || !fold.current) return;
+            const anchor = fold.current.getBoundingClientRect();
+            const panel = event.currentTarget;
+            panel.style.top = `${anchor.bottom + 8}px`;
+            panel.style.left = `${Math.max(
+              8,
+              Math.min(anchor.left, innerWidth - panel.offsetWidth - 8),
+            )}px`;
+          }}
+        >
+          <ul>{rows}</ul>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       ref={section}
