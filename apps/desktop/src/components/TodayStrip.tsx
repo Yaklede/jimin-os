@@ -36,8 +36,8 @@ export function TodayStrip({
   now: Date;
   onOpenEntry(entry: ScheduleEntry): void;
   onOpenPlanning(): void;
-  /** Today's to-dos sit with today's schedule: one button that opens them in the work area. */
-  tasks?: { label: string; open: boolean; onOpen(): void };
+  /** Today's to-dos sit with today's schedule: a shortcut to the task view, filtered to today. */
+  tasks?: { label: string; open?: boolean; onOpen(): void };
 }) {
   const shown = entries.slice(0, SHOWN);
   const rest = entries.length - shown.length;

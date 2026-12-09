@@ -1,5 +1,6 @@
 import { requestStudioCopy as studio } from "../copy/requestStudio";
 import { useMobileLayout } from "../useMobileLayout";
+import { flushSync } from "react-dom";
 import { MobileTaskQueue } from "./MobileTaskQueue";
 import { useSheetDragToClose } from "./useSheetDragToClose";
 import {
@@ -116,6 +117,15 @@ import { Spinner } from "./Spinner";
 
 type HomeWorkView =
   "requests" | "today" | "schedule" | "mail" | "reports" | "decisions";
+/** Left to right as the desk offers them: a swap slides the way the user travels along this line. */
+const deskViewOrder: readonly HomeWorkView[] = [
+  "requests",
+  "today",
+  "schedule",
+  "mail",
+  "reports",
+  "decisions",
+];
 
 type HomeWorkspaceProps = {
   appearance?: HomeAppearance;
@@ -546,24 +556,70 @@ export function HomeWorkspace({
   }
   function closeDeskCanvas() {
     // Nothing to close on the desk any more: leaving a view goes back to the request list.
-    setWorkView("requests");
-    setBriefReviewRequest(undefined);
-    focusRequestList();
+    swapDeskView(
+      "requests",
+      () => setBriefReviewRequest(undefined),
+      focusRequestList,
+    );
   }
   // Back on the request list, focus lands where the work is: the open request's row, else its tab.
   function focusRequestList() {
-    requestAnimationFrame(() => {
-      const list = document.getElementById("home-focus-requests");
-      (
-        list?.querySelector<HTMLElement>(
-          '.home-inflow-review__queue-item[aria-pressed="true"]',
-        ) ??
-        list?.querySelector<HTMLElement>(
-          '[role="tab"][aria-selected="true"]',
-        ) ??
-        document.getElementById("home-assistant-command")
-      )?.focus({ preventScroll: true });
-    });
+    const list = document.getElementById("home-focus-requests");
+    (
+      list?.querySelector<HTMLElement>(
+        '.home-inflow-review__queue-item[aria-pressed="true"]',
+      ) ??
+      list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
+      document.getElementById("home-assistant-command")
+    )?.focus({ preventScroll: true });
+  }
+  /**
+   * The desk swaps one view for another in place: only the work surface moves, in the direction of
+   * travel, while the summary, alerts and the day strip stay still. Without View Transitions, or
+   * with reduced motion, the swap is instant. `afterSwap` runs once the new view is in the page.
+   */
+  function swapDeskView(
+    next: HomeWorkView,
+    update?: () => void,
+    afterSwap?: () => void,
+  ) {
+    const run = () => {
+      setWorkView(next);
+      update?.();
+    };
+    const start = (
+      document as Document & {
+        startViewTransition?(update: () => void): {
+          ready: Promise<void>;
+          updateCallbackDone: Promise<void>;
+          finished: Promise<void>;
+        };
+      }
+    ).startViewTransition;
+    if (
+      !focused ||
+      mobile ||
+      next === workView ||
+      !start ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      run();
+      if (afterSwap) requestAnimationFrame(afterSwap);
+      return;
+    }
+    const root = document.documentElement;
+    root.dataset.deskSwap =
+      deskViewOrder.indexOf(next) > deskViewOrder.indexOf(workView)
+        ? "forward"
+        : "back";
+    const transition = start.call(document, () => flushSync(run));
+    transition.ready.catch(() => undefined);
+    void transition.updateCallbackDone.then(() => afterSwap?.());
+    void transition.finished
+      .catch(() => undefined)
+      .then(() => {
+        delete root.dataset.deskSwap;
+      });
   }
   const initialLoading = loading && snapshot === undefined;
   const skeletonVisible = useDelayedSkeleton(initialLoading);
@@ -653,6 +709,17 @@ export function HomeWorkspace({
         : copy.home.eveningGreeting;
   const scheduleCount = upcomingSchedule.length;
   const taskCount = snapshot?.tasks.length ?? 0;
+  // The 할 일 view's summary: how the work is moving, since today's and overdue counts already
+  // show in the day strip and the alerts.
+  const taskProgress = useMemo(() => {
+    const open = (snapshot?.tasks ?? []).filter(
+      (task) => task.status === "open",
+    );
+    return {
+      inProgress: open.filter((task) => task.workflowState === "in_progress")
+        .length,
+    };
+  }, [snapshot?.tasks]);
   const todayTasks = useMemo(
     () =>
       filterMobileTasks(
@@ -749,7 +816,7 @@ export function HomeWorkspace({
       phoneReturnId.current = "mobile-assistant-more";
       setPhoneReport(view);
     }
-    setWorkView(view);
+    swapDeskView(view);
     moreSummaryRef.current?.focus({ preventScroll: true });
   }
 
@@ -915,7 +982,7 @@ export function HomeWorkspace({
         const page = event.currentTarget.closest(".home-page");
         focusWorkspaceActionTarget(
           page?.querySelector<HTMLElement>(
-            ".today-strip__tasks[aria-pressed=true], .home-focus-bar summary[data-selected], .home-inflow-review__queue-item[aria-pressed=true]",
+            ".assistant-desk__focus-option[data-view=today][aria-pressed=true], .home-focus-bar summary[data-selected], .home-inflow-review__queue-item[aria-pressed=true]",
           ) ?? page?.querySelector<HTMLElement>(".assistant-card"),
         );
       }}
@@ -1211,6 +1278,11 @@ export function HomeWorkspace({
           followups={followups}
           onComplete={onCompleteTask}
           onEdit={onEditTask}
+          toolbarEnd={
+            focused && !mobile && workView === "today"
+              ? destinations
+              : undefined
+          }
         />
       )}
 
@@ -1928,37 +2000,80 @@ export function HomeWorkspace({
           {focused && (
             <>
               <div className="assistant-desk__head">
+                <div
+                  className="assistant-desk__focus"
+                  role="group"
+                  aria-label={briefText.desk.views}
+                >
+                  {(["requests", "today"] as const).map((view) => (
+                    <button
+                      key={view}
+                      type="button"
+                      className="assistant-desk__focus-option focus-visible-control"
+                      data-view={view}
+                      aria-pressed={workView === view}
+                      onClick={() =>
+                        swapDeskView(view, () =>
+                          setBriefReviewRequest(undefined),
+                        )
+                      }
+                    >
+                      {view === "requests"
+                        ? briefText.desk.focusRequests
+                        : briefText.desk.focusTasks}
+                      {(view === "requests"
+                        ? assistantBrief !== undefined
+                        : snapshot !== undefined) && (
+                        <span className="assistant-desk__focus-count">
+                          {view === "requests"
+                            ? assistantBrief?.newCount
+                            : taskCount}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                {/* Both views' lines share one grid cell, so the header keeps one width and height
+                    whichever is showing; only the current one is visible and read. */}
                 <p
                   className="assistant-desk__summary"
                   aria-label={briefText.desk.label}
                 >
-                  {assistantBrief ? (
-                    <>
-                      <span>
-                        {briefText.desk.newCount(assistantBrief.newCount)}
-                      </span>
-                      {assistantBrief.counts.urgent > 0 && (
-                        <span data-tone="danger">
-                          {briefText.desk.urgent(assistantBrief.counts.urgent)}
-                        </span>
-                      )}
-                      {assistantBrief.counts.ready > 0 && (
-                        <span>
-                          {briefText.desk.ready(assistantBrief.counts.ready)}
-                        </span>
-                      )}
-                      {completionReviewCountLabel &&
-                        completionReviewCountLabel !== "0" && (
-                          <span>
-                            {briefText.desk.completion(
-                              completionReviewCountLabel,
+                  <span
+                    className="assistant-desk__summary-set"
+                    aria-hidden={workView === "today" || undefined}
+                    data-current={workView !== "today" || undefined}
+                  >
+                    {assistantBrief ? (
+                      <>
+                        {assistantBrief.counts.urgent > 0 && (
+                          <span data-tone="danger">
+                            {briefText.desk.urgent(
+                              assistantBrief.counts.urgent,
                             )}
                           </span>
                         )}
-                    </>
-                  ) : (
-                    <span>{greeting}</span>
-                  )}
+                        {assistantBrief.counts.ready > 0 && (
+                          <span>
+                            {briefText.desk.ready(assistantBrief.counts.ready)}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span>{greeting}</span>
+                    )}
+                  </span>
+                  <span
+                    className="assistant-desk__summary-set"
+                    aria-hidden={workView !== "today" || undefined}
+                    data-current={workView === "today" || undefined}
+                  >
+                    {taskProgress.inProgress > 0 && (
+                      <span>
+                        {briefText.desk.taskInProgress(taskProgress.inProgress)}
+                      </span>
+                    )}
+                  </span>
                 </p>
                 {feedAttention}
               </div>
@@ -1969,12 +2084,11 @@ export function HomeWorkspace({
                 onOpenPlanning={onOpenPlanning}
                 tasks={{
                   label: briefText.chips.today(todayTasks.length),
-                  open: workView === "today",
-                  onOpen: () => {
-                    setWorkView("today");
-                    setBriefReviewRequest(undefined);
-                    setTodayRequest((n) => n + 1);
-                  },
+                  onOpen: () =>
+                    swapDeskView("today", () => {
+                      setBriefReviewRequest(undefined);
+                      setTodayRequest((n) => n + 1);
+                    }),
                 }}
               />
               {deskChat && (
@@ -2029,20 +2143,15 @@ export function HomeWorkspace({
               closeDeskCanvas();
             }}
           >
-            {focused && workView !== "requests" && (
+            {focused && workView !== "requests" && workView !== "today" && (
               <div className="assistant-desk__canvas-head">
-                <div
-                  className="assistant-desk__views"
-                  role="group"
-                  aria-label={briefText.desk.views}
-                >
+                <div className="assistant-desk__views">
                   <button
                     type="button"
                     className="assistant-desk__back focus-visible-control"
-                    onClick={() => {
-                      setWorkView("requests");
-                      focusRequestList();
-                    }}
+                    onClick={() =>
+                      swapDeskView("requests", undefined, focusRequestList)
+                    }
                   >
                     <ArrowLeft aria-hidden="true" />
                     {modeText.requests}

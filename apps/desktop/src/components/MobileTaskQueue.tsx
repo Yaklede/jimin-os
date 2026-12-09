@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type Ref,
 } from "react";
 import {
@@ -56,6 +57,8 @@ type Props = {
   followups?: DeadlineFollowupActions;
   onComplete(task: Task): Promise<void>;
   onEdit(task: Task): void;
+  /** Trailing controls that share the tools row, such as the desk's other destinations. */
+  toolbarEnd?: ReactNode;
 };
 
 export function MobileTaskQueue({
@@ -73,6 +76,7 @@ export function MobileTaskQueue({
   followups,
   onComplete,
   onEdit,
+  toolbarEnd,
 }: Props) {
   const [filter, setFilter] = useState<MobileTaskFilter>("all");
   const [grouping, setGrouping] = useState<MobileTaskGrouping>("latest");
@@ -358,6 +362,7 @@ export function MobileTaskQueue({
             )}
           </button>
         </div>
+        {toolbarEnd}
       </div>
       <div
         className="home-direct-tasks__filter-body"

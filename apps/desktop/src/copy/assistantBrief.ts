@@ -165,11 +165,13 @@ export const assistantBriefCopy = {
   /** The desk's one line above the day: counts only, each a word the request list also uses. */
   desk: {
     label: "오늘 요약",
-    newCount: (n: number) => `새 요청 ${n}건`,
     urgent: (n: number) => `급한 버그 ${n}건`,
     ready: (n: number) => `승인 가능 ${n}건`,
-    completion: (n: string) => `완료 보고 ${n}건`,
     views: "업무 보기",
+    /** The desk's main switch: which work fills the surface. */
+    focusRequests: "요청함",
+    focusTasks: "할 일",
+    taskInProgress: (n: number) => `진행 중 ${n}개`,
   },
   canvasLabel: "업무 상세",
 };

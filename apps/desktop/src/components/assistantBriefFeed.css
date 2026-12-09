@@ -475,26 +475,90 @@
   min-height: 44px;
   padding-inline-end: 152px;
 }
-.assistant-desk__summary {
+/* The desk's main switch: requests or to-dos fill the work surface. A track with the chosen side
+   raised, so it reads as one control with two states, not two more buttons. */
+.assistant-desk__focus {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.assistant-desk__focus-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.assistant-desk__focus-option:hover:not([aria-pressed="true"]) {
+  color: var(--text-strong);
+}
+.assistant-desk__focus-option[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-strong);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 0 0 1px var(--border);
+}
+.assistant-desk__focus-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.assistant-desk__focus-option[aria-pressed="true"]
+  .assistant-desk__focus-count {
+  color: var(--accent-text);
+}
+.assistant-desk__summary-set {
   display: flex;
-  flex-wrap: wrap;
+  grid-area: 1 / 1;
+  align-items: center;
+  white-space: nowrap;
+  transition: opacity 160ms ease;
+}
+.assistant-desk__summary-set:not([data-current]) {
+  visibility: hidden;
+  opacity: 0;
+}
+.assistant-desk__summary-set:empty {
+  display: none;
+}
+.assistant-desk__summary:not(:has(.assistant-desk__summary-set:not(:empty))) {
+  display: none;
+}
+.assistant-desk__summary {
+  /* Both views' lines stack in one cell: the wider sets the width. */
+  display: grid;
   align-items: center;
   /* As tall as the alerts and the switch, so the row's centre line holds when the alerts wrap. */
   min-height: 44px;
-  gap: 4px 0;
   margin: 0;
   color: var(--text-strong);
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
 }
-.assistant-desk__summary > span + span::before {
+.assistant-desk__summary-set > span + span::before {
   content: "·";
   margin-inline: 10px;
   color: var(--muted);
   font-weight: 400;
 }
-.assistant-desk__summary > [data-tone="danger"] {
+.assistant-desk__summary-set > [data-tone="danger"] {
   color: var(--danger);
 }
 .assistant-desk__head > .home-attention {
@@ -721,19 +785,115 @@
 }
 :root .assistant-desk__canvas[data-view="today"] .mobile-task-group > ul {
   border-inline: 0;
+  border-block-start: 0;
   border-radius: 0;
 }
-/* The other views (오늘 할 일 and the rest) open on a header row the same height, inset and rule as
-   the request tabs, so moving between them never shifts the surface. */
+/* The other views (할 일 and the rest) open on a header row the same height, inset and rule as the
+   request tabs, so moving between them never shifts the surface. Like the request panes, the view
+   scrolls inside the surface instead of the surface scrolling: the frame and its header row stay. */
 .assistant-desk__canvas[data-view]:not([data-view="requests"]) {
-  gap: 16px;
-  padding: 0 24px 24px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 .assistant-desk__canvas:not([data-view="requests"])
   > .assistant-desk__canvas-head {
-  margin: 0 -24px;
+  flex: none;
+  margin: 0;
   padding: 8px 12px 8px 16px;
   border-block-end: 1px solid var(--border);
+}
+.assistant-desk__canvas[data-view]:not([data-view="requests"])
+  .home-focus-panel:not([hidden]) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 24px 24px;
+}
+.assistant-desk__canvas[data-view="today"][data-view]
+  .home-focus-panel:not([hidden]) {
+  /* Its toolbar row is the view's first row, flush with the surface's top. */
+  padding-block-start: 0;
+}
+/* 할 일 view: the task tools are its toolbar row, the same height, inset and rule as the request
+   tabs, with the desk's other destinations at its end. */
+.assistant-desk__canvas[data-view="today"] .home-direct-tasks__tools {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -24px 8px;
+  background: var(--surface);
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border);
+}
+.assistant-desk__canvas[data-view="today"]
+  .home-direct-tasks__tools
+  > .home-focus-bar {
+  flex: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.assistant-desk__canvas[data-view="today"] .mobile-task-queue__heading {
+  margin: 0;
+  padding: 0;
+}
+.assistant-desk__canvas[data-view="today"]
+  .mobile-task-queue__heading:not(:has(.deadline-followup-jump)) {
+  display: contents;
+}
+
+/* Swapping views: only the view inside the work surface moves, a short slide the way the user
+   travels (요청함 → 할 일 goes forward) with a fade; the surface's frame, the summary and the day
+   strip hold still. Reduced motion skips the transition in script. */
+.assistant-desk__canvas .home-focus-panel:not([hidden]) {
+  view-transition-name: desk-view;
+}
+.assistant-desk__canvas > .assistant-desk__canvas-head {
+  view-transition-name: desk-view-head;
+}
+:root {
+  --desk-swap-shift: 16px;
+}
+:root[data-desk-swap="back"] {
+  --desk-swap-shift: -16px;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(desk-view),
+::view-transition-group(desk-view-head) {
+  overflow: hidden;
+  animation: none;
+}
+/* The old view is nearly gone before the new one shows, so two dense layouts never read at once. */
+::view-transition-old(desk-view),
+::view-transition-old(desk-view-head) {
+  animation: desk-view-out 90ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(desk-view),
+::view-transition-new(desk-view-head) {
+  animation: desk-view-in 240ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+@keyframes desk-view-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--desk-swap-shift) * -0.5));
+  }
+}
+@keyframes desk-view-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--desk-swap-shift));
+  }
 }
 /* The themes tint the list as a second layer; on the desk the list is the surface itself. */
 :root
@@ -1006,11 +1166,6 @@
 .assistant-desk__close svg {
   width: 18px;
   height: 18px;
-}
-@media (max-width: 1100px) {
-  .assistant-desk__head {
-    padding-inline-end: 0;
-  }
 }
 
 /* Phone: the briefing folds to one line, and each card is three lines — what, who · how urgent · when,

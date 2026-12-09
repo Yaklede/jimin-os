@@ -343,7 +343,7 @@ test("assistant-home-preserves-drafts-and-approval", async (page) => {
   await assignee.selectOption({ index: 1 });
   await form.getByRole("switch", { name: "기한 없이 등록" }).check();
   await page.locator(".today-strip").getByRole("button", { name: /오늘 할 일/ }).press("Enter");
-  assert(await page.locator("#home-focus-today").isVisible());
+  await page.locator("#home-focus-today").waitFor();
   await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: "요청함" }).press("Enter");
   assert.equal(await title.inputValue(), "모드를 넘나들며 검토한 업무");
   const binding = await mode.getAttribute("aria-keyshortcuts");
@@ -505,15 +505,44 @@ test("desk-opens-first-request-beside-list", async (page) => {
   await rows.nth(1).click();
   await detail.getByText("로그인 안내 문구 개선").first().waitFor();
   assert(await canvas.locator("[data-decision-heading]").first().evaluate(el => el === document.activeElement), "a pick moves focus to the request title");
-  // Today's to-dos open from the day strip; one back button returns to the list as it was.
+  // Today's to-dos open from the day strip; the desk switch returns to the list as it was.
   await page.locator(".today-strip").getByRole("button", { name: /오늘 할 일/ }).click();
-  assert(await page.locator("#home-focus-today").isVisible());
+  await page.locator("#home-focus-today").waitFor();
   assert.equal(await detail.count(), 0);
   await page.getByRole("group", { name: "업무 보기" }).getByRole("button", { name: "요청함" }).click();
   await detail.getByText("로그인 안내 문구 개선").first().waitFor();
   assert((await canvas.getByRole("tab").count()) > 0, "the request list keeps its own tabs");
   await page.locator(".today-strip").getByRole("button", { name: "일정 전체" }).waitFor();
 }, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1440, height: 900 } });
+
+test("desk-switch-swaps-requests-for-tasks-in-place", async (page) => {
+  const switcher = page.getByRole("group", { name: "업무 보기" });
+  const requests = switcher.getByRole("button", { name: /^요청함/ });
+  const tasks = switcher.getByRole("button", { name: /^할 일/ });
+  await requests.waitFor();
+  await page.locator(".home-inflow-review__queue-item:visible").first().waitFor();
+  await page.waitForTimeout(400);
+  assert.equal(await requests.getAttribute("aria-pressed"), "true");
+  const frame = async () => page.evaluate(() => {
+    const box = (selector) => [...document.querySelectorAll(selector)].find((el) => el.offsetParent)?.getBoundingClientRect();
+    const head = box(".assistant-desk__head"), canvas = box(".assistant-desk__canvas");
+    const row = box(".home-inflow-tabbar") ?? box(".home-direct-tasks__tools");
+    return { head: Math.round(head.height), canvasTop: Math.round(canvas.top), rowTop: Math.round(row.top), rowHeight: Math.round(row.height) };
+  });
+  const before = await frame();
+  await tasks.click();
+  await page.locator("#home-today-task-list").waitFor();
+  await page.waitForTimeout(400);
+  assert.equal(await tasks.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#home-focus-requests").isVisible(), false, "the tasks take the requests' place");
+  assert.equal(await page.locator(".assistant-desk__back").count(), 0, "a peer view needs no back button");
+  assert.deepEqual(await frame(), before, "the header, surface and toolbar row stay where they were");
+  await page.locator(".home-direct-tasks__tools").getByRole("button", { name: /예약 업무/ }).waitFor();
+  assert(await tasks.evaluate((el) => el === document.activeElement), "focus stays on the switch");
+  await requests.click();
+  await page.locator(".home-inflow-review__queue-item:visible").first().waitFor();
+  assert.deepEqual(await frame(), before);
+}, { review: "receipt", "preview-home": "assistant" }, { viewport: { width: 1280, height: 800 } });
 
 test("home-brief-drafts-a-question-without-sending-or-overwriting", async (page) => {
   const brief = page.locator(".home-work-brief");
