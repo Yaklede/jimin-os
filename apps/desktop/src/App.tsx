@@ -210,6 +210,7 @@ import {
 } from "./api/sync";
 import { LatestRequestGate } from "./latestRequestGate";
 import { SyncPullCoordinator } from "./syncPullCoordinator";
+import { applySyncProjections } from "./syncProjections";
 import {
   AgentRequestError,
   deleteConversation,
@@ -262,15 +263,15 @@ import {
 } from "./conversationRouting";
 import {
   clearDeviceSession,
+  prepareDeviceSessionWrite,
   readDeviceSession,
   readOrCreateInstallationId,
   saveDeviceSession,
 } from "./device-session";
 import { personalServerBaseUrl } from "./server-config";
-import {
-  isUnauthorizedFailure,
-  retryUnauthorizedRequest,
-} from "./session-retry";
+import { isUnauthorizedFailure } from "./session-retry";
+import { SessionCoordinator, SessionSuperseded } from "./sessionCoordinator";
+import { withinDeadline } from "./api/request";
 import { createUuidV7 } from "./uuid";
 import {
   earlierSyncCursor,
@@ -489,6 +490,8 @@ export default function App({
   const [planningRange, setPlanningRange] = useState<PlanningViewRange>(() =>
     planningViewRange("month"),
   );
+  const planningRangeRef = useRef(planningRange);
+  planningRangeRef.current = planningRange;
   const [planningProjectReferences, setPlanningProjectReferences] = useState<
     ScheduleProjectReference[]
   >([]);
@@ -555,6 +558,7 @@ export default function App({
     PlanningEditTarget | undefined
   >();
   const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectTasksLoading, setProjectTasksLoading] = useState(false);
   const [projectDirectoryLoading, setProjectDirectoryLoading] = useState(false);
   const [projectDirectoryScope, setProjectDirectoryScope] = useState<string>();
   const [webhooksLoading, setWebhooksLoading] = useState(false);
@@ -664,15 +668,26 @@ export default function App({
   const gmailInflowRequestGateRef = useRef(new LatestRequestGate());
   const projectItsmRequestGateRef = useRef(new LatestRequestGate());
   const homeRequestGateRef = useRef(new LatestRequestGate());
+  const workBriefRequestGateRef = useRef(new LatestRequestGate());
   const projectInflowRequestGateRef = useRef(new LatestRequestGate());
   const projectDirectoryRequestGateRef = useRef(new LatestRequestGate());
+  const planningRequestGateRef = useRef(new LatestRequestGate());
+  const projectTasksRequestGateRef = useRef(new LatestRequestGate());
+  const projectReportsRequestGateRef = useRef(new LatestRequestGate());
+  const projectWebhooksRequestGateRef = useRef(new LatestRequestGate());
+  const weeklyReportRequestGateRef = useRef(new LatestRequestGate());
+  const weeklyHistoryRequestGateRef = useRef(new LatestRequestGate());
+  const goalsRequestGateRef = useRef(new LatestRequestGate());
+  const workspacesRequestGateRef = useRef(new LatestRequestGate());
+  const calendarConnectionRequestGateRef = useRef(new LatestRequestGate());
+  const gmailAccountsRequestGateRef = useRef(new LatestRequestGate());
+  const refreshRequestGateRef = useRef(new LatestRequestGate());
+  const bootstrapRequestGateRef = useRef(new LatestRequestGate());
   const chatAccountsRequestGateRef = useRef(new LatestRequestGate());
   const decisionInboxRequestGateRef = useRef(new LatestRequestGate());
   const openedAuthenticationUrl = useRef<string | undefined>(undefined);
   const activeSessionRef = useRef<SessionTokens | undefined>(undefined);
-  const refreshInFlightRef = useRef<Promise<SessionTokens> | undefined>(
-    undefined,
-  );
+  const recoverSessionRef = useRef<(epoch: number) => void>(() => undefined);
   const syncCursorRef = useRef("0");
   const syncPullCoordinatorRef = useRef(new SyncPullCoordinator());
   const reminderSyncInFlightRef = useRef<Promise<boolean> | undefined>(
@@ -709,10 +724,29 @@ export default function App({
     [setCurrentConversationId],
   );
 
-  const applyActiveSession = useCallback((session: SessionTokens) => {
-    activeSessionRef.current = session;
-    setTokens(session);
-  }, []);
+  const sessionCoordinator = useMemo(
+    () =>
+      new SessionCoordinator({
+        rotate: async (value) =>
+          (await refreshDeviceSession(apiBaseUrl, value)).tokens,
+        changed: (value) => {
+          activeSessionRef.current = value;
+          setTokens(value);
+        },
+        storage: {
+          prepare: prepareDeviceSessionWrite,
+          save: (value, intent) => saveDeviceSession({ tokens: value }, intent),
+          clear: clearDeviceSession,
+        },
+      }),
+    [apiBaseUrl],
+  );
+  const applyActiveSession = useCallback(
+    (session: SessionTokens) => {
+      sessionCoordinator.adopt(session);
+    },
+    [sessionCoordinator],
+  );
 
   const initializeSyncCursor = useCallback((serverCursor?: string) => {
     const storedCursor = readSyncCursor();
@@ -726,47 +760,29 @@ export default function App({
 
   const persistActiveSession = useCallback(
     async (session: SessionTokens) => {
-      applyActiveSession(session);
-      try {
-        await saveDeviceSession({ tokens: session });
-      } catch {
-        // The current session is still usable. A later launch will bootstrap again.
-      }
+      await sessionCoordinator.install(session);
     },
-    [applyActiveSession],
-  );
-
-  const refreshActiveSession = useCallback(
-    async (staleRefreshToken: string): Promise<SessionTokens> => {
-      const current = activeSessionRef.current;
-      if (current && current.refreshToken !== staleRefreshToken) return current;
-      if (refreshInFlightRef.current) return refreshInFlightRef.current;
-
-      const refresh = refreshDeviceSession(apiBaseUrl, staleRefreshToken).then(
-        async (refreshed) => {
-          await persistActiveSession(refreshed.tokens);
-          return refreshed.tokens;
-        },
-      );
-      refreshInFlightRef.current = refresh;
-      try {
-        return await refresh;
-      } finally {
-        if (refreshInFlightRef.current === refresh) {
-          refreshInFlightRef.current = undefined;
-        }
-      }
-    },
-    [apiBaseUrl, persistActiveSession],
+    [sessionCoordinator],
   );
 
   const withAuthenticatedSession = useCallback(
     async <T,>(operation: (accessToken: string) => Promise<T>): Promise<T> => {
-      const session = activeSessionRef.current;
-      if (!session) throw new AgentRequestError("unauthorized");
-      return retryUnauthorizedRequest(session, operation, refreshActiveSession);
+      const epoch = sessionCoordinator.epoch;
+      try {
+        return await sessionCoordinator.authorized(operation);
+      } catch (error) {
+        if (
+          isUnauthorizedFailure(error) &&
+          sessionCoordinator.isCurrent(epoch) &&
+          sessionCoordinator.current
+        ) {
+          recoverSessionRef.current(epoch);
+          throw new SessionSuperseded();
+        }
+        throw error;
+      }
     },
-    [refreshActiveSession],
+    [sessionCoordinator],
   );
   const {
     notice: workNotice,
@@ -857,80 +873,90 @@ export default function App({
   }, [sessionLoaded, tokens, ticketPromptSession]);
 
   const bootstrapTrustedNetworkDevice = useCallback(async () => {
+    const epoch = sessionCoordinator.epoch;
+    const gate = bootstrapRequestGateRef.current;
+    const generation = gate.begin();
+    const isCurrent = () =>
+      gate.isCurrent(generation) && sessionCoordinator.isCurrent(epoch);
     setMode("loading");
     setMessage(undefined);
     try {
-      const installationId = await readOrCreateInstallationId();
+      const installationId = await withinDeadline(() =>
+        readOrCreateInstallationId(),
+      );
       const issued = await bootstrapTrustedNetworkSession(
         apiBaseUrl,
         copy.personalServer.deviceName,
         installationId,
       );
+      if (!isCurrent()) return;
       initializeSyncCursor(issued.syncCursor);
       await persistActiveSession(issued.tokens);
     } catch {
+      if (!isCurrent()) return;
       setMode("server-unreachable");
       setMessage(copy.messages.serverOffline);
     }
-  }, [apiBaseUrl, initializeSyncCursor, persistActiveSession]);
+  }, [
+    apiBaseUrl,
+    initializeSyncCursor,
+    persistActiveSession,
+    sessionCoordinator,
+  ]);
 
   const refreshConversations = useCallback(async () => {
     if (!tokens) return;
-    const requestGeneration = conversationListRequestGateRef.current.begin();
-    setConversationLoading(true);
-    setConversationError(undefined);
-    try {
-      const nextConversations = await withAuthenticatedSession((accessToken) =>
-        fetchConversations(apiBaseUrl, accessToken),
-      );
-      if (conversationListRequestGateRef.current.isCurrent(requestGeneration)) {
-        acceptConversationList(nextConversations);
-      }
-    } catch {
-      if (conversationListRequestGateRef.current.isCurrent(requestGeneration)) {
-        setConversationError(copy.messages.conversationLoadNotice);
-      }
-    } finally {
-      if (conversationListRequestGateRef.current.isCurrent(requestGeneration)) {
-        setConversationLoading(false);
-      }
-    }
+    return conversationListRequestGateRef.current.run(
+      "conversations",
+      (signal) =>
+        withAuthenticatedSession((accessToken) =>
+          fetchConversations(apiBaseUrl, accessToken, signal),
+        ),
+      {
+        loading: setConversationLoading,
+        data: acceptConversationList,
+        error: (error) =>
+          setConversationError(
+            error ? copy.messages.conversationLoadNotice : undefined,
+          ),
+      },
+    );
   }, [acceptConversationList, apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const loadHomeSnapshot = useCallback(
     async (options?: { background?: boolean; quiet?: boolean }) => {
       if (!tokens) return undefined;
-      const requestGeneration = homeRequestGateRef.current.begin();
-      if (!options?.background) setHomeLoading(true);
-      if (!options?.quiet) setHomeError(undefined);
-      try {
-        const [from, to] = currentLocalDayRange();
-        if (!options?.quiet) {
-          await withAuthenticatedSession((accessToken) =>
-            refreshWorkBrief(apiBaseUrl, accessToken),
-          ).catch(() => undefined);
-        }
-        const snapshot = await withAuthenticatedSession((accessToken) =>
-          fetchHomeSnapshot(apiBaseUrl, accessToken, from, to),
-        );
-        if (homeRequestGateRef.current.isCurrent(requestGeneration)) {
-          setHomeSnapshot(snapshot);
-          setDecisionInflowItems(snapshot.inflow);
-        } else if (options?.background) {
-          return undefined;
-        }
-        return snapshot;
-      } catch {
-        if (
-          !options?.quiet &&
-          homeRequestGateRef.current.isCurrent(requestGeneration)
-        )
-          setHomeError(copy.messages.homeLoadNotice);
-        return undefined;
-      } finally {
-        if (homeRequestGateRef.current.isCurrent(requestGeneration))
-          setHomeLoading(false);
-      }
+      const [from, to] = currentLocalDayRange();
+      return homeRequestGateRef.current.run(
+        "home",
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchHomeSnapshot(apiBaseUrl, accessToken, from, to, signal),
+          ),
+        {
+          loading: (value) => {
+            if (!options?.background || !value) setHomeLoading(value);
+          },
+          data: (snapshot) => {
+            setHomeSnapshot(snapshot);
+            setDecisionInflowItems(snapshot.inflow);
+            if (!options?.background && !options?.quiet) {
+              void workBriefRequestGateRef.current.run(
+                "work-brief",
+                () =>
+                  withAuthenticatedSession((accessToken) =>
+                    refreshWorkBrief(apiBaseUrl, accessToken),
+                  ),
+                { data: () => undefined },
+              );
+            }
+          },
+          error: (error) => {
+            if (!options?.quiet)
+              setHomeError(error ? copy.messages.homeLoadNotice : undefined);
+          },
+        },
+      );
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -1159,43 +1185,42 @@ export default function App({
       includeBoundaryDates = false,
     ) => {
       if (!tokens) return undefined;
-      setPlanningLoading(true);
-      setPlanningError(undefined);
-      try {
-        const targetDate = targetStartsAt
-          ? new Date(targetStartsAt)
-          : undefined;
-        const nextRange =
-          requestedRange ??
-          (targetDate && !Number.isNaN(targetDate.getTime())
-            ? planningViewRange("month", targetDate)
-            : planningRange);
-        setPlanningRange((current) =>
-          samePlanningViewRange(current, nextRange) ? current : nextRange,
-        );
-        const snapshot = await withAuthenticatedSession((accessToken) =>
-          // All-day provider dates use UTC date bounds; include boundary records without changing the displayed month.
-          fetchPlanning(
-            apiBaseUrl,
-            accessToken,
-            includeBoundaryDates
-              ? new Date(nextRange.from.getTime() - 86400000)
-              : nextRange.from,
-            includeBoundaryDates
-              ? new Date(nextRange.to.getTime() + 86400000)
-              : nextRange.to,
+      const targetDate = targetStartsAt ? new Date(targetStartsAt) : undefined;
+      const nextRange =
+        requestedRange ??
+        (targetDate && !Number.isNaN(targetDate.getTime())
+          ? planningViewRange("month", targetDate)
+          : planningRangeRef.current);
+      planningRangeRef.current = nextRange;
+      setPlanningRange((current) =>
+        samePlanningViewRange(current, nextRange) ? current : nextRange,
+      );
+      return planningRequestGateRef.current.run(
+        `${nextRange.from.toISOString()}/${nextRange.to.toISOString()}`,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            // All-day provider dates use UTC date bounds; include boundary records without changing the displayed month.
+            fetchPlanning(
+              apiBaseUrl,
+              accessToken,
+              includeBoundaryDates
+                ? new Date(nextRange.from.getTime() - 86400000)
+                : nextRange.from,
+              includeBoundaryDates
+                ? new Date(nextRange.to.getTime() + 86400000)
+                : nextRange.to,
+              signal,
+            ),
           ),
-        );
-        setPlanningSnapshot(snapshot);
-        return snapshot;
-      } catch {
-        setPlanningError(copy.messages.homeLoadNotice);
-        return undefined;
-      } finally {
-        setPlanningLoading(false);
-      }
+        {
+          loading: setPlanningLoading,
+          data: (snapshot) => setPlanningSnapshot(snapshot),
+          error: (error) =>
+            setPlanningError(error ? copy.messages.homeLoadNotice : undefined),
+        },
+      );
     },
-    [apiBaseUrl, planningRange, tokens, withAuthenticatedSession],
+    [apiBaseUrl, tokens, withAuthenticatedSession],
   );
 
   const changePlanningRange = useCallback(
@@ -1383,23 +1408,25 @@ export default function App({
     GoogleCalendarConnection | undefined
   > => {
     if (!tokens) return undefined;
-    setCalendarLoading(true);
-    setCalendarError(undefined);
-    try {
-      const connection = await withAuthenticatedSession((accessToken) =>
-        fetchGoogleCalendarConnection(apiBaseUrl, accessToken),
-      );
-      setCalendarConnection(connection);
-      if (connection.status === "active") {
-        setCalendarAuthorizationExpiresAt(undefined);
-      }
-      return connection;
-    } catch {
-      setCalendarError(copy.settings.calendarLoadFailed);
-      return undefined;
-    } finally {
-      setCalendarLoading(false);
-    }
+    return calendarConnectionRequestGateRef.current.run(
+      "calendar-connection",
+      (signal) =>
+        withAuthenticatedSession((accessToken) =>
+          fetchGoogleCalendarConnection(apiBaseUrl, accessToken, signal),
+        ),
+      {
+        loading: setCalendarLoading,
+        data: (connection) => {
+          setCalendarConnection(connection);
+          if (connection.status === "active")
+            setCalendarAuthorizationExpiresAt(undefined);
+        },
+        error: (error) =>
+          setCalendarError(
+            error ? copy.settings.calendarLoadFailed : undefined,
+          ),
+      },
+    );
   }, [apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const beginGoogleCalendarConnection = useCallback(async (): Promise<void> => {
@@ -1498,28 +1525,28 @@ export default function App({
     GmailAccount[] | undefined
   > => {
     if (!tokens) return undefined;
-    setGmailLoading(true);
-    setGmailError(undefined);
-    try {
-      const response = await withAuthenticatedSession((accessToken) =>
-        fetchGmailAccounts(apiBaseUrl, accessToken),
-      );
-      setGmailAccountsAvailable(response.available);
-      setGmailAccounts(response.items);
-      setGmailError(undefined);
-      setGmailAuthorizationPending((pending) => {
-        if (pending && gmailAuthorizationChanged(pending, response.items)) {
-          return undefined;
-        }
-        return pending;
-      });
-      return response.items;
-    } catch {
-      setGmailError(copy.settings.gmailLoadRecovery);
-      return undefined;
-    } finally {
-      setGmailLoading(false);
-    }
+    const response = await gmailAccountsRequestGateRef.current.run(
+      "gmail-accounts",
+      (signal) =>
+        withAuthenticatedSession((accessToken) =>
+          fetchGmailAccounts(apiBaseUrl, accessToken, signal),
+        ),
+      {
+        loading: setGmailLoading,
+        data: (response) => {
+          setGmailAccountsAvailable(response.available);
+          setGmailAccounts(response.items);
+          setGmailAuthorizationPending((pending) =>
+            pending && gmailAuthorizationChanged(pending, response.items)
+              ? undefined
+              : pending,
+          );
+        },
+        error: (error) =>
+          setGmailError(error ? copy.settings.gmailLoadRecovery : undefined),
+      },
+    );
+    return response?.items;
   }, [apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const beginGmailConnection = useCallback(
@@ -1758,26 +1785,29 @@ export default function App({
 
   const loadWorkspaces = useCallback(async () => {
     if (!tokens) return;
-    setWorkspacesReady(false);
-    setProjectsLoading(true);
-    setProjectsError(undefined);
-    try {
-      const items = await withAuthenticatedSession((accessToken) =>
-        fetchWorkspaces(apiBaseUrl, accessToken),
-      );
-      setWorkspaces(items);
-      setSelectedWorkspaceId((current) =>
-        items.some((workspace) => workspace.id === current)
-          ? current
-          : items[0]?.id,
-      );
-      setWorkspacesReady(true);
-    } catch {
-      setWorkspacesReady(false);
-      setProjectsError(copy.messages.projectsLoadNotice);
-    } finally {
-      setProjectsLoading(false);
-    }
+    return workspacesRequestGateRef.current.run(
+      "workspaces",
+      (signal) =>
+        withAuthenticatedSession((accessToken) =>
+          fetchWorkspaces(apiBaseUrl, accessToken, signal),
+        ),
+      {
+        loading: setProjectsLoading,
+        data: (items) => {
+          setWorkspaces(items);
+          setSelectedWorkspaceId((current) =>
+            items.some((workspace) => workspace.id === current)
+              ? current
+              : items[0]?.id,
+          );
+          setWorkspacesReady(true);
+        },
+        error: (error) =>
+          setProjectsError(
+            error ? copy.messages.projectsLoadNotice : undefined,
+          ),
+      },
+    );
   }, [apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const loadPlanningProjectReferences = useCallback(async () => {
@@ -1834,94 +1864,103 @@ export default function App({
     withAuthenticatedSession,
   ]);
 
-  const loadGmailInflow = useCallback(async (): Promise<void> => {
-    if (!tokens) return;
-    if (workspaces.length === 0) {
-      setGmailInflowItems([]);
-      setGmailInflowProjects([]);
-      setGmailInflowCursors({});
-      setGmailInflowError(undefined);
-      setGmailInflowLoadHealth(emptyGmailInflowLoadHealth);
-      setGmailInflowLoading(false);
-      setGmailInflowLoadingMore(false);
-      return;
-    }
-    const requestGeneration = gmailInflowRequestGateRef.current.begin();
-    setGmailInflowLoading(true);
-    setGmailInflowLoadingMore(false);
-    setGmailInflowCursors({});
-    setGmailInflowError(undefined);
-    try {
-      const results = await Promise.all(
-        workspaces.map(async (workspace) => {
-          const [inflow, workspaceProjects] = await Promise.allSettled([
-            withAuthenticatedSession((accessToken) =>
-              fetchGmailInflow(apiBaseUrl, accessToken, workspace.id),
-            ),
-            withAuthenticatedSession((accessToken) =>
-              fetchProjects(apiBaseUrl, accessToken, workspace.id),
-            ),
-          ]);
-          return { workspace, inflow, workspaceProjects };
-        }),
-      );
-      if (!gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
+  const loadGmailInflow = useCallback(
+    async (strict = false): Promise<void> => {
+      if (!tokens) return;
+      if (workspaces.length === 0) {
+        setGmailInflowItems([]);
+        setGmailInflowProjects([]);
+        setGmailInflowCursors({});
+        setGmailInflowError(undefined);
+        setGmailInflowLoadHealth(emptyGmailInflowLoadHealth);
+        setGmailInflowLoading(false);
+        setGmailInflowLoadingMore(false);
         return;
       }
-      const nextItems = results.flatMap(({ inflow }) =>
-        inflow.status === "fulfilled" ? inflow.value.items : [],
-      );
-      const nextProjects = results.flatMap(({ workspaceProjects }) =>
-        workspaceProjects.status === "fulfilled" ? workspaceProjects.value : [],
-      );
-      const initialFailedWorkspaces = results.flatMap(
-        ({ workspace, inflow, workspaceProjects }) =>
-          inflow.status === "rejected" ||
-          workspaceProjects.status === "rejected" ||
-          (inflow.status === "fulfilled" && inflow.value.partial)
-            ? [workspace.name]
-            : [],
-      );
-      setGmailInflowItems(
-        [...nextItems].sort(
-          (left, right) =>
-            (Date.parse(right.receivedAt) || 0) -
-            (Date.parse(left.receivedAt) || 0),
-        ),
-      );
-      const nextCursors: Record<string, string | null> = {};
-      for (const { workspace, inflow } of results) {
-        if (inflow.status === "fulfilled") {
-          nextCursors[workspace.id] = inflow.value.nextCursor;
-        }
-      }
-      setGmailInflowCursors(nextCursors);
-      setGmailInflowProjects(
-        Array.from(
-          new Map(
-            nextProjects.map((project) => [project.id, project]),
-          ).values(),
-        ),
-      );
-      setGmailInflowLoadHealth(
-        gmailInflowHealthAfterInitial(initialFailedWorkspaces),
-      );
+      const requestGeneration = gmailInflowRequestGateRef.current.begin();
+      setGmailInflowLoading(true);
+      setGmailInflowLoadingMore(false);
+      setGmailInflowCursors({});
       setGmailInflowError(undefined);
-    } catch {
-      if (gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
-        setGmailInflowLoadHealth(
-          gmailInflowHealthAfterInitial(
-            workspaces.map((workspace) => workspace.name),
+      try {
+        const results = await Promise.all(
+          workspaces.map(async (workspace) => {
+            const [inflow, workspaceProjects] = await Promise.allSettled([
+              withAuthenticatedSession((accessToken) =>
+                fetchGmailInflow(apiBaseUrl, accessToken, workspace.id),
+              ),
+              withAuthenticatedSession((accessToken) =>
+                fetchProjects(apiBaseUrl, accessToken, workspace.id),
+              ),
+            ]);
+            return { workspace, inflow, workspaceProjects };
+          }),
+        );
+        if (!gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
+          if (strict) throw new SessionSuperseded();
+          return;
+        }
+        const nextItems = results.flatMap(({ inflow }) =>
+          inflow.status === "fulfilled" ? inflow.value.items : [],
+        );
+        const nextProjects = results.flatMap(({ workspaceProjects }) =>
+          workspaceProjects.status === "fulfilled"
+            ? workspaceProjects.value
+            : [],
+        );
+        const initialFailedWorkspaces = results.flatMap(
+          ({ workspace, inflow, workspaceProjects }) =>
+            inflow.status === "rejected" ||
+            workspaceProjects.status === "rejected" ||
+            (inflow.status === "fulfilled" && inflow.value.partial)
+              ? [workspace.name]
+              : [],
+        );
+        setGmailInflowItems(
+          [...nextItems].sort(
+            (left, right) =>
+              (Date.parse(right.receivedAt) || 0) -
+              (Date.parse(left.receivedAt) || 0),
           ),
         );
-        setGmailInflowError(copy.gmailInflow.loadProblem);
+        const nextCursors: Record<string, string | null> = {};
+        for (const { workspace, inflow } of results) {
+          if (inflow.status === "fulfilled") {
+            nextCursors[workspace.id] = inflow.value.nextCursor;
+          }
+        }
+        setGmailInflowCursors(nextCursors);
+        setGmailInflowProjects(
+          Array.from(
+            new Map(
+              nextProjects.map((project) => [project.id, project]),
+            ).values(),
+          ),
+        );
+        setGmailInflowLoadHealth(
+          gmailInflowHealthAfterInitial(initialFailedWorkspaces),
+        );
+        setGmailInflowError(undefined);
+        if (strict && initialFailedWorkspaces.length)
+          throw new Error("Gmail projection incomplete");
+      } catch (error) {
+        if (gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
+          setGmailInflowLoadHealth(
+            gmailInflowHealthAfterInitial(
+              workspaces.map((workspace) => workspace.name),
+            ),
+          );
+          setGmailInflowError(copy.gmailInflow.loadProblem);
+        }
+        if (strict) throw error;
+      } finally {
+        if (gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
+          setGmailInflowLoading(false);
+        }
       }
-    } finally {
-      if (gmailInflowRequestGateRef.current.isCurrent(requestGeneration)) {
-        setGmailInflowLoading(false);
-      }
-    }
-  }, [apiBaseUrl, tokens, withAuthenticatedSession, workspaces]);
+    },
+    [apiBaseUrl, tokens, withAuthenticatedSession, workspaces],
+  );
 
   const loadMoreGmailInflow = useCallback(async (): Promise<void> => {
     if (!tokens || gmailInflowLoadingMore) return;
@@ -2011,48 +2050,70 @@ export default function App({
 
   const loadGoals = useCallback(async () => {
     if (!tokens) return;
-    setGoalsLoading(true);
-    setGoalsError(undefined);
-    try {
-      setGoals(
-        await withAuthenticatedSession((accessToken) =>
-          fetchGoals(apiBaseUrl, accessToken),
+    return goalsRequestGateRef.current.run(
+      "goals",
+      (signal) =>
+        withAuthenticatedSession((accessToken) =>
+          fetchGoals(apiBaseUrl, accessToken, signal),
         ),
-      );
-    } catch {
-      setGoalsError(copy.goals.loadProblem);
-    } finally {
-      setGoalsLoading(false);
-    }
+      {
+        loading: setGoalsLoading,
+        data: (items) => setGoals(items),
+        error: (error) =>
+          setGoalsError(error ? copy.goals.loadProblem : undefined),
+      },
+    );
   }, [apiBaseUrl, tokens, withAuthenticatedSession]);
 
   const loadWeeklyReport = useCallback(
     async (workspaceId: string) => {
       if (!tokens) return undefined;
-      setWeeklyReportError(undefined);
-      try {
-        const { report, history } = await withAuthenticatedSession(
-          async (accessToken) => {
-            const [report, history] = await Promise.all([
-              fetchWeeklyReport(apiBaseUrl, accessToken, workspaceId),
-              fetchWeeklyReportHistory(
-                apiBaseUrl,
-                accessToken,
-                workspaceId,
-              ).catch(() => []),
-            ]);
-            return { report, history };
+      void weeklyHistoryRequestGateRef.current.run(
+        workspaceId,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchWeeklyReportHistory(
+              apiBaseUrl,
+              accessToken,
+              workspaceId,
+              8,
+              signal,
+            ),
+          ),
+        {
+          data: (history) => {
+            if (selectedWorkspaceIdRef.current === workspaceId)
+              setWeeklyReportHistory(history);
           },
-        );
-        setWeeklyReport(report);
-        setWeeklyReportHistory(history);
-        return report;
-      } catch {
-        setWeeklyReport(undefined);
-        setWeeklyReportHistory([]);
-        setWeeklyReportError(copy.projects.weeklyReportLoadProblem);
-        return undefined;
-      }
+          error: (error) => {
+            if (error)
+              setWeeklyReportError(copy.projects.weeklyReportLoadProblem);
+          },
+        },
+      );
+      return weeklyReportRequestGateRef.current.run(
+        workspaceId,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchWeeklyReport(
+              apiBaseUrl,
+              accessToken,
+              workspaceId,
+              undefined,
+              signal,
+            ),
+          ),
+        {
+          data: (report) => {
+            if (selectedWorkspaceIdRef.current === workspaceId)
+              setWeeklyReport(report);
+          },
+          error: (error) =>
+            setWeeklyReportError(
+              error ? copy.projects.weeklyReportLoadProblem : undefined,
+            ),
+        },
+      );
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2062,84 +2123,68 @@ export default function App({
       workspaceId: string,
       preferredProjectId?: string,
       openWorkspace = false,
+      refreshWeekly = true,
     ) => {
       if (
         !tokens ||
         (!openWorkspace && selectedWorkspaceIdRef.current !== workspaceId)
       )
         return false;
-      const gate = projectDirectoryRequestGateRef.current;
-      const generation = gate.begin();
-      setProjectDirectoryLoading(true);
-      setProjectsError(undefined);
-      setWeeklyReportError(undefined);
-      try {
-        const result = await withAuthenticatedSession(async (accessToken) => {
-          const [items, report, history] = await Promise.all([
-            fetchProjects(apiBaseUrl, accessToken, workspaceId),
-            fetchWeeklyReport(apiBaseUrl, accessToken, workspaceId).catch(
-              () => undefined,
+      if (refreshWeekly) void loadWeeklyReport(workspaceId);
+      const result = await projectDirectoryRequestGateRef.current.run(
+        workspaceId,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchProjects(apiBaseUrl, accessToken, workspaceId, signal),
+          ),
+        {
+          loading: (value) => {
+            setProjectDirectoryLoading(value);
+            if (!value) setProjectDirectoryScope(workspaceId);
+          },
+          data: (items) => {
+            setProjects(items);
+            setSelectedProjectId((current) => {
+              const next = preferredProjectId ?? current;
+              return items.some((project) => project.id === next)
+                ? next
+                : undefined;
+            });
+          },
+          error: (error) =>
+            setProjectsError(
+              error ? copy.messages.projectsLoadNotice : undefined,
             ),
-            fetchWeeklyReportHistory(
-              apiBaseUrl,
-              accessToken,
-              workspaceId,
-            ).catch(() => []),
-          ]);
-          return { items, report, history };
-        });
-        if (!gate.isCurrent(generation)) return false;
-        setProjects(result.items);
-        setWeeklyReport(result.report);
-        setWeeklyReportHistory(result.history);
-        if (!result.report) {
-          setWeeklyReportError(copy.projects.weeklyReportLoadProblem);
-        }
-        setSelectedProjectId((current) => {
-          const next = preferredProjectId ?? current;
-          return result.items.some((project) => project.id === next)
-            ? next
-            : undefined;
-        });
-        return true;
-      } catch {
-        if (!gate.isCurrent(generation)) return false;
-        setProjects([]);
-        setWeeklyReport(undefined);
-        setWeeklyReportHistory([]);
-        setSelectedProjectId(undefined);
-        setProjectTasks([]);
-        setProjectsError(copy.messages.projectsLoadNotice);
-        return false;
-      } finally {
-        if (gate.isCurrent(generation)) {
-          setProjectDirectoryScope(workspaceId);
-          setProjectDirectoryLoading(false);
-        }
-      }
+        },
+      );
+      return result !== undefined;
     },
-    [apiBaseUrl, tokens, withAuthenticatedSession],
+    [apiBaseUrl, tokens, withAuthenticatedSession, loadWeeklyReport],
   );
 
   const loadProjectTasks = useCallback(
     async (projectId: string) => {
       if (!tokens) return undefined;
-      setProjectsLoading(true);
-      try {
-        const items = await withAuthenticatedSession((accessToken) =>
-          fetchProjectTasks(apiBaseUrl, accessToken, projectId),
-        );
-        if (selectedProjectIdRef.current === projectId) setProjectTasks(items);
-        return items;
-      } catch {
-        if (selectedProjectIdRef.current === projectId) {
-          setProjectTasks([]);
-          setProjectsError(copy.messages.projectsLoadNotice);
-        }
-        return undefined;
-      } finally {
-        setProjectsLoading(false);
-      }
+      return projectTasksRequestGateRef.current.run(
+        projectId,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchProjectTasks(apiBaseUrl, accessToken, projectId, signal),
+          ),
+        {
+          loading: setProjectTasksLoading,
+          data: (items) => {
+            if (selectedProjectIdRef.current === projectId)
+              setProjectTasks(items);
+          },
+          error: (error) => {
+            if (selectedProjectIdRef.current === projectId)
+              setProjectsError(
+                error ? copy.messages.projectsLoadNotice : undefined,
+              );
+          },
+        },
+      );
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2161,21 +2206,30 @@ export default function App({
   const loadProjectReports = useCallback(
     async (workspaceId: string, projectId: string) => {
       if (!tokens) return undefined;
-      setReportsLoading(true);
-      setReportsError(undefined);
-      try {
-        const reports = await withAuthenticatedSession((accessToken) =>
-          fetchProjectReports(apiBaseUrl, accessToken, workspaceId, projectId),
-        );
-        setProjectReports(reports);
-        return reports;
-      } catch {
-        setProjectReports([]);
-        setReportsError(copy.projects.reportLoadProblem);
-        return undefined;
-      } finally {
-        setReportsLoading(false);
-      }
+      return projectReportsRequestGateRef.current.run(
+        `${workspaceId}/${projectId}`,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchProjectReports(
+              apiBaseUrl,
+              accessToken,
+              workspaceId,
+              projectId,
+              signal,
+            ),
+          ),
+        {
+          loading: setReportsLoading,
+          data: (reports) => {
+            if (selectedProjectIdRef.current === projectId)
+              setProjectReports(reports);
+          },
+          error: (error) =>
+            setReportsError(
+              error ? copy.projects.reportLoadProblem : undefined,
+            ),
+        },
+      );
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2257,26 +2311,41 @@ export default function App({
   const loadProjectWebhooks = useCallback(
     async (projectId: string) => {
       if (!tokens) return undefined;
-      setWebhooksLoading(true);
-      try {
-        const [webhooks, deliveries] = await withAuthenticatedSession(
-          (accessToken) =>
-            Promise.all([
-              fetchProjectWebhooks(apiBaseUrl, accessToken, projectId),
-              fetchWebhookDeliveries(apiBaseUrl, accessToken, projectId),
-            ]),
+      return projectWebhooksRequestGateRef.current
+        .run(
+          projectId,
+          (signal) =>
+            withAuthenticatedSession((accessToken) =>
+              Promise.all([
+                fetchProjectWebhooks(
+                  apiBaseUrl,
+                  accessToken,
+                  projectId,
+                  signal,
+                ),
+                fetchWebhookDeliveries(
+                  apiBaseUrl,
+                  accessToken,
+                  projectId,
+                  signal,
+                ),
+              ]),
+            ),
+          {
+            loading: setWebhooksLoading,
+            data: ([webhooks, deliveries]) => {
+              if (selectedProjectIdRef.current !== projectId) return;
+              setProjectWebhooks(webhooks);
+              setWebhookDeliveries(deliveries);
+            },
+            error: (error) => {
+              if (error) setProjectsError(copy.projects.webhookLoadProblem);
+            },
+          },
+        )
+        .then((result) =>
+          result ? { webhooks: result[0], deliveries: result[1] } : undefined,
         );
-        setProjectWebhooks(webhooks);
-        setWebhookDeliveries(deliveries);
-        return { webhooks, deliveries };
-      } catch {
-        setProjectWebhooks([]);
-        setWebhookDeliveries([]);
-        setProjectsError(copy.projects.webhookLoadProblem);
-        return undefined;
-      } finally {
-        setWebhooksLoading(false);
-      }
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2284,28 +2353,29 @@ export default function App({
   const loadProjectItsmConnection = useCallback(
     async (projectId: string) => {
       if (!tokens) return undefined;
-      const requestGeneration = projectItsmRequestGateRef.current.begin();
-      setItsmLoading(true);
-      setItsmError(undefined);
-      try {
-        const snapshot = await withAuthenticatedSession((accessToken) =>
-          fetchProjectItsmConnection(apiBaseUrl, accessToken, projectId),
-        );
-        if (projectItsmRequestGateRef.current.isCurrent(requestGeneration)) {
-          setProjectItsmConnection(snapshot);
-        }
-        return snapshot;
-      } catch {
-        if (projectItsmRequestGateRef.current.isCurrent(requestGeneration)) {
-          setProjectItsmConnection(undefined);
-          setItsmError(copy.projects.itsmLoadProblem);
-        }
-        return undefined;
-      } finally {
-        if (projectItsmRequestGateRef.current.isCurrent(requestGeneration)) {
-          setItsmLoading(false);
-        }
-      }
+      return projectItsmRequestGateRef.current.run(
+        projectId,
+        (signal) =>
+          withAuthenticatedSession((accessToken) =>
+            fetchProjectItsmConnection(
+              apiBaseUrl,
+              accessToken,
+              projectId,
+              signal,
+            ),
+          ),
+        {
+          loading: setItsmLoading,
+          data: (snapshot) => {
+            if (selectedProjectIdRef.current === projectId)
+              setProjectItsmConnection(snapshot);
+          },
+          error: (error) => {
+            if (selectedProjectIdRef.current === projectId)
+              setItsmError(error ? copy.projects.itsmLoadProblem : undefined);
+          },
+        },
+      );
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2313,37 +2383,41 @@ export default function App({
   const loadProjectInflow = useCallback(
     async (projectId: string) => {
       if (!tokens) return undefined;
-      const generation =
-        selectedProjectIdRef.current === projectId
-          ? projectInflowRequestGateRef.current.begin()
-          : undefined;
-      const isDisplayedRequest = () =>
-        generation !== undefined &&
-        projectInflowRequestGateRef.current.isCurrent(generation) &&
-        selectedProjectIdRef.current === projectId;
-      if (isDisplayedRequest()) {
-        setInflowLoading(true);
-        setInflowError(undefined);
-      }
-      try {
+      const read = async (signal?: AbortSignal) => {
         const [sources, items] = await withAuthenticatedSession((accessToken) =>
           Promise.all([
-            fetchProjectGoogleChatSources(apiBaseUrl, accessToken, projectId),
-            fetchProjectInflow(apiBaseUrl, accessToken, projectId, "all"),
+            fetchProjectGoogleChatSources(
+              apiBaseUrl,
+              accessToken,
+              projectId,
+              signal,
+            ),
+            fetchProjectInflow(
+              apiBaseUrl,
+              accessToken,
+              projectId,
+              "all",
+              signal,
+            ),
           ]),
         );
-        if (isDisplayedRequest()) {
+        return { sources, items };
+      };
+      // Off-screen refreshes are used by assignment flows; they must not own the visible project's gate.
+      if (selectedProjectIdRef.current !== projectId)
+        return read().catch(() => undefined);
+      return projectInflowRequestGateRef.current.run(projectId, read, {
+        loading: setInflowLoading,
+        data: ({ sources, items }) => {
+          if (selectedProjectIdRef.current !== projectId) return;
           setProjectGoogleChatSources(sources);
           setProjectInflowItems(items);
-        }
-        return { sources, items };
-      } catch {
-        if (isDisplayedRequest())
-          setInflowError(copy.projects.inflowLoadProblem);
-        return undefined;
-      } finally {
-        if (isDisplayedRequest()) setInflowLoading(false);
-      }
+        },
+        error: (error) => {
+          if (selectedProjectIdRef.current === projectId)
+            setInflowError(error ? copy.projects.inflowLoadProblem : undefined);
+        },
+      });
     },
     [apiBaseUrl, tokens, withAuthenticatedSession],
   );
@@ -2427,47 +2501,75 @@ export default function App({
   const refresh = useCallback(async () => {
     if (!sessionLoaded) return;
     if (!tokens) return;
+    const epoch = sessionCoordinator.epoch;
     const conversationRequestGeneration =
       conversationListRequestGateRef.current.begin();
-    setMode("loading");
-    setMessage(undefined);
-    try {
-      const [nextConversations, authentication] = await Promise.all([
-        withAuthenticatedSession((accessToken) =>
-          fetchConversations(apiBaseUrl, accessToken),
-        ),
-        withAuthenticatedSession((accessToken) =>
-          fetchAgentAuthentication(apiBaseUrl, accessToken),
-        ),
-        loadHomeSnapshot(),
-      ]);
-      if (
-        conversationListRequestGateRef.current.isCurrent(
-          conversationRequestGeneration,
-        )
-      ) {
-        acceptConversationList(nextConversations);
-      }
-      setAgentAuthentication(authentication);
-      setMode("ready");
-    } catch (error) {
-      if (isUnauthorizedFailure(error)) {
-        await discardSession();
-        return;
-      }
-      setMode("error");
-      setMessage(copy.messages.conversationLoadNotice);
-    }
+    await refreshRequestGateRef.current.run(
+      "session-overview",
+      async (signal) => {
+        const results = await Promise.allSettled([
+          withAuthenticatedSession((accessToken) =>
+            fetchConversations(apiBaseUrl, accessToken, signal),
+          ),
+          withAuthenticatedSession((accessToken) =>
+            fetchAgentAuthentication(apiBaseUrl, accessToken, signal),
+          ),
+          loadHomeSnapshot(),
+        ]);
+        if (!sessionCoordinator.isCurrent(epoch) || !sessionCoordinator.current)
+          throw new SessionSuperseded();
+        return results;
+      },
+      {
+        loading: (value) => {
+          if (value) {
+            setMode("loading");
+            setMessage(undefined);
+          }
+        },
+        data: ([conversationsResult, authenticationResult, homeResult]) => {
+          if (
+            conversationsResult.status === "fulfilled" &&
+            conversationListRequestGateRef.current.isCurrent(
+              conversationRequestGeneration,
+            )
+          ) {
+            acceptConversationList(conversationsResult.value);
+          }
+          if (authenticationResult.status === "fulfilled")
+            setAgentAuthentication(authenticationResult.value);
+          const available =
+            conversationsResult.status === "fulfilled" ||
+            authenticationResult.status === "fulfilled" ||
+            (homeResult.status === "fulfilled" && homeResult.value);
+          setMode(available ? "ready" : "error");
+          if (conversationsResult.status === "rejected")
+            setConversationError(copy.messages.conversationLoadNotice);
+          if (!available) setMessage(copy.messages.conversationLoadNotice);
+        },
+        error: (error) => {
+          if (!error) return;
+          setMode("error");
+          setMessage(copy.messages.conversationLoadNotice);
+        },
+      },
+      16_000,
+    );
   }, [
     acceptConversationList,
     loadHomeSnapshot,
     sessionLoaded,
     tokens,
     withAuthenticatedSession,
+    sessionCoordinator,
   ]);
 
   const refreshSynchronizedProjections = useCallback(
-    async (changes: SyncChange[], forceFull = false): Promise<void> => {
+    async (
+      changes: SyncChange[],
+      forceFull = false,
+      signal?: AbortSignal,
+    ): Promise<void> => {
       const entityTypes = new Set(changes.map((change) => change.entityType));
       if (forceFull || entityTypes.has("task"))
         setCompletedHistoryRevision((current) => current + 1);
@@ -2521,127 +2623,96 @@ export default function App({
         entityTypes.has("gmail_message") ||
         entityTypes.has("gmail_inflow_candidate");
 
+      const required = async (operation: Promise<unknown>) => {
+        const result = await operation;
+        if (result === undefined || result === false)
+          throw new Error("Projection read did not complete");
+        return result;
+      };
+      const projections: Record<
+        string,
+        (signal: AbortSignal) => Promise<unknown>
+      > = {};
       if (affectsWork) {
-        // Commit Home independently of slower or failing sibling projections.
-        const homeRefresh = loadHomeSnapshot({ background: true });
-        const synchronized = await withAuthenticatedSession(
-          async (accessToken) => {
-            const [planning, synchronizedGoals, synchronizedProjects] =
-              await Promise.all([
-                fetchPlanning(
-                  apiBaseUrl,
-                  accessToken,
-                  planningRange.from,
-                  planningRange.to,
-                ),
-                fetchGoals(apiBaseUrl, accessToken),
-                selectedWorkspaceId
-                  ? fetchProjects(apiBaseUrl, accessToken, selectedWorkspaceId)
-                  : Promise.resolve(undefined),
-              ]);
-            const synchronizedProjectTasks = selectedProjectId
-              ? await fetchProjectTasks(
-                  apiBaseUrl,
-                  accessToken,
-                  selectedProjectId,
-                )
-              : undefined;
-            return {
-              planning,
-              synchronizedGoals,
-              synchronizedProjects,
-              synchronizedProjectTasks,
-            };
-          },
-        );
-        setPlanningSnapshot(synchronized.planning);
-        setGoals(synchronized.synchronizedGoals);
-        if (
-          synchronized.synchronizedProjects &&
-          selectedWorkspaceIdRef.current === selectedWorkspaceId
-        ) {
-          setProjects(synchronized.synchronizedProjects);
-          if (
-            selectedProjectId &&
-            selectedProjectIdRef.current === selectedProjectId &&
-            !synchronized.synchronizedProjects.some(
-              (project) => project.id === selectedProjectId,
-            )
-          ) {
-            setSelectedProjectId(undefined);
-            setProjectTasks([]);
-          } else if (
-            selectedProjectIdRef.current === selectedProjectId &&
-            synchronized.synchronizedProjectTasks
-          ) {
-            setProjectTasks(synchronized.synchronizedProjectTasks);
-          }
-        }
-        if (!(await homeRefresh)) {
-          // Keep the sync cursor replayable when Home could not load.
-          throw new Error("Home projection could not be refreshed");
-        }
+        projections.home = () =>
+          required(loadHomeSnapshot({ background: true }));
+        projections.planning = () => required(loadPlanningSnapshot());
+        projections.goals = () => required(loadGoals());
+        if (selectedWorkspaceId)
+          projections.projects = () =>
+            required(
+              loadProjectsForWorkspace(
+                selectedWorkspaceId,
+                undefined,
+                false,
+                false,
+              ),
+            );
+        if (selectedProjectId)
+          projections.tasks = () =>
+            required(loadProjectTasks(selectedProjectId));
       }
-
-      if (affectsDecisions) {
-        setDecisionRecommendations(
-          await withAuthenticatedSession((accessToken) =>
+      if (affectsDecisions)
+        projections.decisions = async (signal) => {
+          const items = await withAuthenticatedSession((accessToken) =>
             fetchRecommendationHistory(apiBaseUrl, accessToken),
-          ),
-        );
-      }
+          );
+          signal.throwIfAborted();
+          setDecisionRecommendations(items);
+        };
       if (affectsConversations) {
-        const conversationRequestGeneration =
-          conversationListRequestGateRef.current.begin();
-        const synchronizedConversations = await withAuthenticatedSession(
-          (accessToken) => fetchConversations(apiBaseUrl, accessToken),
-        );
-        if (
-          conversationListRequestGateRef.current.isCurrent(
-            conversationRequestGeneration,
-          )
-        ) {
-          acceptConversationList(synchronizedConversations);
-        }
-        if (selectedConversationId) {
-          await loadConversationMessages(selectedConversationId, true);
-        }
+        projections.conversations = async () => {
+          await required(refreshConversations());
+          if (selectedConversationId)
+            await loadConversationMessages(selectedConversationId, true);
+        };
       }
-      if (affectsAgentSettings) {
-        setAgentModelSettings(
-          await withAuthenticatedSession((accessToken) =>
+      if (affectsAgentSettings)
+        projections.agentSettings = async (signal) => {
+          const settings = await withAuthenticatedSession((accessToken) =>
             fetchAgentModelSettings(apiBaseUrl, accessToken),
-          ),
-        );
-      }
-      if (affectsCalendarConnection) {
-        setCalendarConnection(
-          await withAuthenticatedSession((accessToken) =>
+          );
+          signal.throwIfAborted();
+          setAgentModelSettings(settings);
+        };
+      if (affectsCalendarConnection)
+        projections.calendarConnection = async (signal) => {
+          const connection = await withAuthenticatedSession((accessToken) =>
             fetchGoogleCalendarConnection(apiBaseUrl, accessToken),
-          ),
-        );
-      }
+          );
+          signal.throwIfAborted();
+          setCalendarConnection(connection);
+        };
       if (affectsGoogleChat) {
-        await loadGoogleChatAccounts();
-        if (selectedProjectId) await loadProjectInflow(selectedProjectId);
+        projections.chatAccounts = () => required(loadGoogleChatAccounts());
+        if (selectedProjectId)
+          projections.inflow = () =>
+            required(loadProjectInflow(selectedProjectId));
       }
       if (affectsItsm) {
-        const itsmCandidates = await loadDecisionItsmCandidates();
-        decisionInboxRequestGateRef.current.invalidate();
-        setDecisionsLoading(false);
-        setDecisionItsmCandidates(itsmCandidates.items);
-        setDecisionsError(
-          itsmCandidates.partialFailure
-            ? copy.decisions.partialLoadNotice
-            : undefined,
-        );
-        if (selectedProjectId) {
-          await loadProjectItsmConnection(selectedProjectId);
-        }
+        projections.itsmCandidates = async (signal) => {
+          const candidates = await loadDecisionItsmCandidates();
+          signal.throwIfAborted();
+          decisionInboxRequestGateRef.current.invalidate();
+          setDecisionsLoading(false);
+          setDecisionItsmCandidates(candidates.items);
+          setDecisionsError(
+            candidates.partialFailure
+              ? copy.decisions.partialLoadNotice
+              : undefined,
+          );
+          if (candidates.partialFailure)
+            throw new Error("ITSM candidates incomplete");
+        };
+        if (selectedProjectId)
+          projections.itsmConnection = () =>
+            required(loadProjectItsmConnection(selectedProjectId));
       }
       if (affectsGmail) {
-        await Promise.all([loadGmailAccounts(), loadGmailInflow()]);
+        projections.gmailAccounts = () => required(loadGmailAccounts());
+        projections.gmailInflow = () => loadGmailInflow(true);
       }
+      await applySyncProjections(projections, signal);
     },
     [
       acceptConversationList,
@@ -2659,27 +2730,34 @@ export default function App({
       loadProjectItsmConnection,
       loadDecisionItsmCandidates,
       loadConversationMessages,
+      refreshConversations,
+      loadPlanningSnapshot,
+      loadGoals,
+      loadProjectTasks,
+      loadProjectsForWorkspace,
       withAuthenticatedSession,
     ],
   );
 
   const pullSyncChanges = useCallback(async (): Promise<void> => {
     if (!tokens) return;
-    return syncPullCoordinatorRef.current.request(async () => {
+    return syncPullCoordinatorRef.current.request(async (signal) => {
       for (let pageNumber = 0; pageNumber < 20; pageNumber += 1) {
         const after = syncCursorRef.current;
         const page = await withAuthenticatedSession((accessToken) =>
-          fetchSyncChanges(apiBaseUrl, accessToken, after),
+          fetchSyncChanges(apiBaseUrl, accessToken, after, signal),
         );
         if (BigInt(page.currentCursor) < BigInt(after)) {
-          await refreshSynchronizedProjections([], true);
+          await refreshSynchronizedProjections([], true, signal);
+          signal.throwIfAborted();
           syncCursorRef.current = page.currentCursor;
           writeSyncCursor(page.currentCursor);
           return;
         }
         if (page.items.length === 0) return;
 
-        await refreshSynchronizedProjections(page.items);
+        await refreshSynchronizedProjections(page.items, false, signal);
+        signal.throwIfAborted();
         const appliedCursor = laterSyncCursor(after, page.nextCursor);
         syncCursorRef.current = appliedCursor;
         writeSyncCursor(appliedCursor);
@@ -2693,100 +2771,116 @@ export default function App({
     withAuthenticatedSession,
   ]);
 
-  async function discardSession() {
-    try {
-      await clearDeviceSession();
-    } finally {
-      activeSessionRef.current = undefined;
-      chatAuthorizationWindow.current?.close();
-      chatAuthorizationWindow.current = undefined;
-      setTokens(undefined);
-      setHomeChatOpen(false);
-      setDeliveryNotice(undefined);
-      setDeliveryWatchStarted(undefined);
-      clearWorkFeedback();
-      assignment.close();
-      setRecoveryEntry(0);
-      knownDeliveryFailures.current = undefined;
-      reportedInflowFailures.current.clear();
-      setHomeChatDraft({ text: "" });
-      setChatHistoryView(undefined);
-      setChatHistoryJobs({});
-      homeChatEntryGenerationRef.current += 1;
-      setConversations([]);
-      setHomeSnapshot(undefined);
-      setHomeError(undefined);
-      homeRequestGateRef.current.invalidate();
-      projectDirectoryRequestGateRef.current.invalidate();
-      setProjectDirectoryLoading(false);
-      setProjectDirectoryScope(undefined);
-      projectInflowRequestGateRef.current.invalidate();
-      chatAccountsRequestGateRef.current.invalidate();
-      setGoogleChatAccounts([]);
-      setGoogleChatAccountsAvailable(undefined);
-      setGoogleChatAccountsLoadFailed(false);
-      setGoogleChatAuthorizationExpiresAt(undefined);
-      setGoogleChatAuthorizationError(undefined);
-      decisionInboxRequestGateRef.current.invalidate();
-      setDecisionRecommendations([]);
-      setDecisionInflowItems([]);
-      setDecisionItsmCandidates([]);
-      setDecisionsError(undefined);
-      setPlanningSnapshot(undefined);
-      setPlanningError(undefined);
-      setPlanningProjectReferences([]);
-      setWorkspaces([]);
-      setWorkspacesReady(false);
-      setProjects([]);
-      setWeeklyReport(undefined);
-      setWeeklyReportHistory([]);
-      setGoals([]);
-      setProjectTasks([]);
-      setSelectedWorkspaceId(undefined);
-      setSelectedProjectId(undefined);
-      setHighlightedProjectTaskId(undefined);
-      setHighlightedProjectInflowId(undefined);
-      setHighlightedScheduleId(undefined);
-      setHighlightedPlanningTaskId(undefined);
-      setPlanningEditTarget(undefined);
-      setProjectsError(undefined);
-      setWeeklyReportError(undefined);
-      setGoalsError(undefined);
-      setConversationMessages([]);
-      setCurrentConversationId(undefined);
-      setAssistantDraft(undefined);
-      setConversationJobs({});
-      setAgentAuthentication(undefined);
-      setAgentModelSettings(undefined);
-      setAgentModelsError(undefined);
-      setCalendarConnection(undefined);
-      setCalendarError(undefined);
-      setCalendarAuthorizationExpiresAt(undefined);
-      setCalendarAction(undefined);
-      setGmailAccountsAvailable(true);
-      setGmailAccounts([]);
-      setGmailError(undefined);
-      setGmailAuthorizationPending(undefined);
-      setGmailActions([]);
-      setGmailInflowItems([]);
-      setGmailInflowProjects([]);
-      setGmailInflowCursors({});
-      setGmailInflowLoadingMore(false);
-      setGmailInflowLoadHealth(emptyGmailInflowLoadHealth);
-      setGmailInflowError(undefined);
-      setGmailInflowSavingId(undefined);
-      setReminderSyncStatus("idle");
-      setReminderSyncError(undefined);
-      setRemoteReminderStatus("idle");
-      pendingFirstConversation.current = undefined;
-      historyJobRequestsRef.current.clear();
-      conversationListRequestGateRef.current.invalidate();
-      conversationMessageRequestGateRef.current.invalidate();
-      gmailInflowRequestGateRef.current.invalidate();
-      projectItsmRequestGateRef.current.invalidate();
+  async function discardSession(expectedEpoch: number) {
+    if (!sessionCoordinator.isCurrent(expectedEpoch)) return;
+    const cleared = sessionCoordinator.clear().catch(() => false);
+    const clearedEpoch = sessionCoordinator.epoch;
+    syncPullCoordinatorRef.current.reset();
+    refreshRequestGateRef.current.invalidate();
+    planningRequestGateRef.current.invalidate();
+    projectTasksRequestGateRef.current.invalidate();
+    projectReportsRequestGateRef.current.invalidate();
+    projectWebhooksRequestGateRef.current.invalidate();
+    weeklyReportRequestGateRef.current.invalidate();
+    weeklyHistoryRequestGateRef.current.invalidate();
+    goalsRequestGateRef.current.invalidate();
+    workspacesRequestGateRef.current.invalidate();
+    calendarConnectionRequestGateRef.current.invalidate();
+    gmailAccountsRequestGateRef.current.invalidate();
+    workBriefRequestGateRef.current.invalidate();
+    chatAuthorizationWindow.current?.close();
+    chatAuthorizationWindow.current = undefined;
+    setTokens(undefined);
+    setHomeChatOpen(false);
+    setDeliveryNotice(undefined);
+    setDeliveryWatchStarted(undefined);
+    clearWorkFeedback();
+    assignment.close();
+    setRecoveryEntry(0);
+    knownDeliveryFailures.current = undefined;
+    reportedInflowFailures.current.clear();
+    setHomeChatDraft({ text: "" });
+    setChatHistoryView(undefined);
+    setChatHistoryJobs({});
+    homeChatEntryGenerationRef.current += 1;
+    setConversations([]);
+    setHomeSnapshot(undefined);
+    setHomeError(undefined);
+    homeRequestGateRef.current.invalidate();
+    projectDirectoryRequestGateRef.current.invalidate();
+    setProjectDirectoryLoading(false);
+    setProjectDirectoryScope(undefined);
+    projectInflowRequestGateRef.current.invalidate();
+    chatAccountsRequestGateRef.current.invalidate();
+    setGoogleChatAccounts([]);
+    setGoogleChatAccountsAvailable(undefined);
+    setGoogleChatAccountsLoadFailed(false);
+    setGoogleChatAuthorizationExpiresAt(undefined);
+    setGoogleChatAuthorizationError(undefined);
+    decisionInboxRequestGateRef.current.invalidate();
+    setDecisionRecommendations([]);
+    setDecisionInflowItems([]);
+    setDecisionItsmCandidates([]);
+    setDecisionsError(undefined);
+    setPlanningSnapshot(undefined);
+    setPlanningError(undefined);
+    setPlanningProjectReferences([]);
+    setWorkspaces([]);
+    setWorkspacesReady(false);
+    setProjects([]);
+    setWeeklyReport(undefined);
+    setWeeklyReportHistory([]);
+    setGoals([]);
+    setProjectTasks([]);
+    setSelectedWorkspaceId(undefined);
+    setSelectedProjectId(undefined);
+    setHighlightedProjectTaskId(undefined);
+    setHighlightedProjectInflowId(undefined);
+    setHighlightedScheduleId(undefined);
+    setHighlightedPlanningTaskId(undefined);
+    setPlanningEditTarget(undefined);
+    setProjectsError(undefined);
+    setWeeklyReportError(undefined);
+    setGoalsError(undefined);
+    setConversationMessages([]);
+    setCurrentConversationId(undefined);
+    setAssistantDraft(undefined);
+    setConversationJobs({});
+    setAgentAuthentication(undefined);
+    setAgentModelSettings(undefined);
+    setAgentModelsError(undefined);
+    setCalendarConnection(undefined);
+    setCalendarError(undefined);
+    setCalendarAuthorizationExpiresAt(undefined);
+    setCalendarAction(undefined);
+    setGmailAccountsAvailable(true);
+    setGmailAccounts([]);
+    setGmailError(undefined);
+    setGmailAuthorizationPending(undefined);
+    setGmailActions([]);
+    setGmailInflowItems([]);
+    setGmailInflowProjects([]);
+    setGmailInflowCursors({});
+    setGmailInflowLoadingMore(false);
+    setGmailInflowLoadHealth(emptyGmailInflowLoadHealth);
+    setGmailInflowError(undefined);
+    setGmailInflowSavingId(undefined);
+    setReminderSyncStatus("idle");
+    setReminderSyncError(undefined);
+    setRemoteReminderStatus("idle");
+    pendingFirstConversation.current = undefined;
+    historyJobRequestsRef.current.clear();
+    conversationListRequestGateRef.current.invalidate();
+    conversationMessageRequestGateRef.current.invalidate();
+    gmailInflowRequestGateRef.current.invalidate();
+    projectItsmRequestGateRef.current.invalidate();
+    await cleared;
+    if (sessionCoordinator.isCurrent(clearedEpoch))
       await bootstrapTrustedNetworkDevice();
-    }
   }
+  recoverSessionRef.current = (epoch) => {
+    void discardSession(epoch);
+  };
 
   useEffect(() => {
     let current = true;
@@ -2799,7 +2893,7 @@ export default function App({
       };
     }
 
-    void readDeviceSession()
+    void withinDeadline(() => readDeviceSession())
       .then(async (stored) => {
         if (!current) return;
         if (stored) {
@@ -2832,6 +2926,37 @@ export default function App({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(
+    () => () => {
+      for (const gate of [
+        homeRequestGateRef,
+        workBriefRequestGateRef,
+        projectDirectoryRequestGateRef,
+        planningRequestGateRef,
+        projectTasksRequestGateRef,
+        projectReportsRequestGateRef,
+        projectWebhooksRequestGateRef,
+        weeklyReportRequestGateRef,
+        weeklyHistoryRequestGateRef,
+        goalsRequestGateRef,
+        workspacesRequestGateRef,
+        calendarConnectionRequestGateRef,
+        gmailAccountsRequestGateRef,
+        refreshRequestGateRef,
+        bootstrapRequestGateRef,
+        conversationListRequestGateRef,
+        conversationMessageRequestGateRef,
+        projectInflowRequestGateRef,
+        projectItsmRequestGateRef,
+        chatAccountsRequestGateRef,
+        gmailInflowRequestGateRef,
+      ])
+        gate.current.invalidate();
+      syncPullCoordinatorRef.current.reset();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!tokens || mode !== "ready") return;
@@ -2866,9 +2991,16 @@ export default function App({
             return;
           }
         }
-        await new Promise((resolve) =>
-          window.setTimeout(resolve, reconnectDelay),
-        );
+        await new Promise<void>((resolve) => {
+          const done = () => {
+            window.clearTimeout(timer);
+            controller.signal.removeEventListener("abort", done);
+            resolve();
+          };
+          const timer = window.setTimeout(done, reconnectDelay);
+          controller.signal.addEventListener("abort", done, { once: true });
+          if (controller.signal.aborted) done();
+        });
         reconnectDelay = Math.min(reconnectDelay * 2, 15_000);
       }
     };
@@ -2890,6 +3022,10 @@ export default function App({
   }, [apiBaseUrl, mode, pullSyncChanges, tokens, withAuthenticatedSession]);
 
   useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({
         top: 0,
@@ -3375,6 +3511,18 @@ export default function App({
   useEffect(() => {
     projectItsmRequestGateRef.current.invalidate();
     projectInflowRequestGateRef.current.invalidate();
+    projectTasksRequestGateRef.current.retain(selectedProjectId);
+    projectReportsRequestGateRef.current.retain(
+      selectedProjectId
+        ? `${selectedWorkspaceId}/${selectedProjectId}`
+        : undefined,
+    );
+    projectWebhooksRequestGateRef.current.retain(selectedProjectId);
+    setProjectTasks([]);
+    setProjectReports([]);
+    setProjectWebhooks([]);
+    setWebhookDeliveries([]);
+    setReportsError(undefined);
     setProjectGoogleChatSources([]);
     setProjectInflowItems([]);
     setInflowError(undefined);
@@ -3383,7 +3531,7 @@ export default function App({
     setItsmError(undefined);
     setItsmLoading(false);
     setItsmSaving(false);
-  }, [selectedProjectId]);
+  }, [selectedProjectId, selectedWorkspaceId]);
 
   useEffect(() => {
     if (selectedProjectId && destination === "projects") {
@@ -4363,6 +4511,9 @@ export default function App({
   }
 
   function selectProject(projectId: string) {
+    projectTasksRequestGateRef.current.invalidate();
+    projectReportsRequestGateRef.current.invalidate();
+    projectWebhooksRequestGateRef.current.invalidate();
     setHighlightedProjectTaskId(undefined);
     setHighlightedProjectInflowId(undefined);
     setSelectedProjectId(projectId);
@@ -6365,7 +6516,10 @@ export default function App({
             (destination === "home" && homeLoading) ||
             (destination === "calendar" && planningLoading) ||
             (destination === "projects" &&
-              (projectsLoading || goalsLoading || inflowLoading)) ||
+              (projectsLoading ||
+                projectTasksLoading ||
+                goalsLoading ||
+                inflowLoading)) ||
             (destination === "decisions" && decisionsLoading)
           }
         >
@@ -6682,6 +6836,7 @@ export default function App({
                 }
                 loading={
                   projectsLoading ||
+                  projectTasksLoading ||
                   projectDirectoryLoading ||
                   goalsLoading ||
                   mode === "loading"

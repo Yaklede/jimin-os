@@ -1,4 +1,5 @@
 import { PlanningRequestError } from "./planning";
+import { requestJson } from "./request";
 
 import type { GmailWorkspaceScope } from "./gmail";
 
@@ -113,6 +114,7 @@ export async function fetchGmailInflow(
   access: string,
   workspaceId: string,
   cursor?: string,
+  signal?: AbortSignal,
 ): Promise<GmailInflowFetchResult> {
   if (!workspaceId.trim()) throw new PlanningRequestError("invalid");
   const url = new URL(
@@ -123,10 +125,10 @@ export async function fetchGmailInflow(
   url.searchParams.set("status", "attention");
   url.searchParams.set("limit", "100");
   if (cursor) url.searchParams.set("cursor", cursor);
-  const response = await fetch(url.toString(), {
+  const { response, body } = await requestJson(url.toString(), {
     headers: requestHeaders(access),
+    signal,
   });
-  const body = await readJson(response);
   if (!response.ok || !isGmailInflowResponse(body)) {
     throw errorFromStatus(response.status);
   }

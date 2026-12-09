@@ -1,4 +1,5 @@
 import { PlanningRequestError, clientPlatformForUserAgent } from "./planning";
+import { requestJson } from "./request";
 
 export type GmailWorkspaceScope = "personal" | "company";
 
@@ -49,14 +50,15 @@ export interface GmailAuthorizationBaseline {
 export async function fetchGmailAccounts(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<GmailAccountsResponse> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/gmail/accounts`,
     {
       headers: requestHeaders(access),
+      signal,
     },
   );
-  const body = await readJson(response);
   if (!response.ok || !isGmailAccountsResponse(body)) {
     throw errorFromStatus(response.status);
   }

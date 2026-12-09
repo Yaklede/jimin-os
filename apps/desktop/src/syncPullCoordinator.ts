@@ -1,42 +1,57 @@
-type SyncPullOperation = () => Promise<void>;
+import { withinDeadline } from "./api/request";
 
-/**
- * Coalesces overlapping sync pulses while preserving one trailing pull.
- *
- * Server-sent events, focus changes and the reconciliation timer can all fire
- * while a pull is already refreshing projections. Returning only the current
- * promise would drop that newer signal. This coordinator drains one additional
- * pull with the latest operation after the active pull settles.
- */
+type SyncPullOperation = (signal: AbortSignal) => Promise<void>;
+type Pull = {
+  requested: boolean;
+  operation: SyncPullOperation;
+  controller: AbortController;
+  promise: Promise<void>;
+};
+
+/** Coalesces pulses, bounds stalled pulls and invalidates ownership on reset. */
 export class SyncPullCoordinator {
-  private requested = false;
-  private inFlight: Promise<void> | undefined;
-  private latestOperation: SyncPullOperation | undefined;
+  private active: Pull | undefined;
+
+  constructor(private readonly timeoutMs = 45_000) {}
 
   request(operation: SyncPullOperation): Promise<void> {
-    this.requested = true;
-    this.latestOperation = operation;
-    if (this.inFlight) return this.inFlight;
-
-    const drain = this.drain();
-    this.inFlight = drain;
-    return drain;
+    if (this.active) {
+      this.active.requested = true;
+      this.active.operation = operation;
+      return this.active.promise;
+    }
+    const pull: Pull = {
+      requested: true,
+      operation,
+      controller: new AbortController(),
+      promise: Promise.resolve(),
+    };
+    this.active = pull;
+    pull.promise = this.drain(pull);
+    return pull.promise;
   }
 
-  private async drain(): Promise<void> {
+  reset(): void {
+    const previous = this.active;
+    this.active = undefined;
+    previous?.controller.abort();
+  }
+
+  private async drain(pull: Pull): Promise<void> {
     try {
-      while (this.requested) {
-        this.requested = false;
-        const operation = this.latestOperation;
-        if (!operation) return;
+      while (pull.requested && this.active === pull) {
+        pull.requested = false;
         try {
-          await operation();
+          await withinDeadline(pull.operation, {
+            signal: pull.controller.signal,
+            timeoutMs: this.timeoutMs,
+          });
         } catch (error) {
-          if (!this.requested) throw error;
+          if (!pull.requested || pull.controller.signal.aborted) throw error;
         }
       }
     } finally {
-      this.inFlight = undefined;
+      if (this.active === pull) this.active = undefined;
     }
   }
 }

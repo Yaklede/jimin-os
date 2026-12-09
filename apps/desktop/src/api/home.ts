@@ -12,6 +12,7 @@ import {
   fetchWorkspaces,
   type WeeklyReport,
 } from "./projects";
+import { requestJson, withinDeadline } from "./request";
 
 export interface Recommendation {
   id: string;
@@ -56,6 +57,7 @@ export interface Recommendation {
 }
 
 export interface HomeSnapshot {
+  unavailableSections?: string[];
   deliveryRecovery?: import("./deliveryRecovery").DeliveryRecovery[];
   schedule: ScheduleEntry[];
   tasks: Task[];
@@ -80,25 +82,46 @@ export async function fetchHomeSnapshot(
   access: string,
   from: Date,
   to: Date,
+  signal?: AbortSignal,
 ): Promise<HomeSnapshot> {
   const url = new URL(`${normalizeBaseUrl(baseUrl)}/v1/home`, browserOrigin());
   url.searchParams.set("from", from.toISOString());
   url.searchParams.set("to", to.toISOString());
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${access}`,
+  const { response, body } = await requestJson(
+    url.toString(),
+    {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${access}`,
+      },
     },
-  });
-  const body = await readJson(response);
+    { signal },
+  );
   if (!response.ok || !isHomeSnapshot(body)) {
     throw errorFromStatus(response.status);
   }
+  const unavailableSections = Array.isArray(body.unavailableSections)
+    ? body.unavailableSections.filter(
+        (section): section is string => typeof section === "string",
+      )
+    : [];
   const weeklyReports = Array.isArray(body.weeklyReports)
     ? body.weeklyReports
-    : await fetchWeeklyReportsFromCompatibleServer(baseUrl, access);
+    : await withinDeadline(
+        (fallbackSignal) =>
+          fetchWeeklyReportsFromCompatibleServer(
+            baseUrl,
+            access,
+            fallbackSignal,
+          ),
+        { signal, timeoutMs: 2_000 },
+      ).catch(() => {
+        unavailableSections.push("weeklyReports");
+        return [];
+      });
   return {
+    unavailableSections,
     deliveryRecovery: Array.isArray(body.deliveryRecovery)
       ? body.deliveryRecovery
       : [],
@@ -121,12 +144,19 @@ export async function fetchHomeSnapshot(
 async function fetchWeeklyReportsFromCompatibleServer(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<WeeklyReport[]> {
   try {
-    const workspaces = await fetchWorkspaces(baseUrl, access);
+    const workspaces = await fetchWorkspaces(baseUrl, access, signal);
     const reports = await Promise.all(
       workspaces.map((workspace) =>
-        fetchWeeklyReport(baseUrl, access, workspace.id).catch(() => undefined),
+        fetchWeeklyReport(
+          baseUrl,
+          access,
+          workspace.id,
+          undefined,
+          signal,
+        ).catch(() => undefined),
       ),
     );
     return reports.filter(
@@ -145,14 +175,6 @@ function browserOrigin(): string {
   return typeof window === "undefined"
     ? "https://jimin-os.local"
     : window.location.origin;
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 function errorFromStatus(status: number): PlanningRequestError {

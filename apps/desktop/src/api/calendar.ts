@@ -1,4 +1,5 @@
 import { PlanningRequestError, clientPlatformForUserAgent } from "./planning";
+import { requestJson } from "./request";
 
 export type GoogleCalendarConnectionStatus =
   | "not_connected"
@@ -29,12 +30,12 @@ export interface GoogleCalendarAuthorization {
 export async function fetchGoogleCalendarConnection(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<GoogleCalendarConnection> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/calendar/connections/google`,
-    { headers: requestHeaders(access) },
+    { headers: requestHeaders(access), signal },
   );
-  const body = await readJson(response);
   if (!response.ok || !isGoogleCalendarConnection(body)) {
     throw errorFromStatus(response.status);
   }

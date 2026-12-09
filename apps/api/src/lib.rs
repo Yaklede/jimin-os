@@ -691,6 +691,8 @@ pub struct WebhookDeliveryListResponse {
 #[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HomeSnapshotResponse {
+    /// Optional sections which could not be read; empty lists are not a verified zero.
+    unavailable_sections: Vec<String>,
     delivery_recovery: Vec<jimin_storage::delivery_recovery::DeliveryRecovery>,
     schedule: Vec<ScheduleEntryResponse>,
     tasks: Vec<TaskResponse>,
@@ -3167,40 +3169,74 @@ async fn get_home_snapshot(
         return invalid_request_response(request_id);
     };
     let user_id = principal.identity().user_id();
-    let (
-        schedule,
-        tasks,
-        due_tasks,
-        recommendations,
-        inflow_items,
-        unsettled_inflow_items,
-        webhooks,
-        workspaces,
-        delivery_recovery,
-    ) = match tokio::try_join!(
-        planning.schedule_entries_with_linkage_in_range(user_id, from, to),
-        planning.home_tasks_for_user(user_id, to),
-        planning.deadline_tasks_for_user(user_id, deadline_boundary),
-        planning.active_decisions_for_user(user_id, OffsetDateTime::now_utc(), 5),
-        planning.pending_project_inflow_for_user(user_id),
-        planning.unsettled_project_inflow_for_user(user_id),
-        planning.user_project_webhooks(user_id),
-        planning.workspaces_for_user(user_id),
-        planning.delivery_recovery_for_user(user_id),
-    ) {
-        Ok(values) => values,
-        Err(error) => return storage_error_response(&error, request_id),
+    let core = async {
+        tokio::try_join!(
+            planning.schedule_entries_with_linkage_in_range(user_id, from, to),
+            planning.home_tasks_for_user(user_id, to),
+            planning.deadline_tasks_for_user(user_id, deadline_boundary),
+            planning.pending_project_inflow_for_user(user_id),
+            planning.unsettled_project_inflow_for_user(user_id),
+            planning.user_project_webhooks(user_id),
+        )
     };
-    let mut weekly_reports = Vec::with_capacity(workspaces.len());
-    for workspace in workspaces {
-        match planning
-            .weekly_report_for_workspace(user_id, workspace.id, None)
-            .await
-        {
-            Ok(report) => weekly_reports.push(weekly_report_response(report)),
-            Err(error) => return storage_error_response(&error, request_id),
+    let (core, recommendations, workspaces, delivery_recovery) = tokio::join!(
+        tokio::time::timeout(Duration::from_secs(8), core),
+        optional_home_read(planning.active_decisions_for_user(
+            user_id,
+            OffsetDateTime::now_utc(),
+            5
+        )),
+        optional_home_read(planning.workspaces_for_user(user_id)),
+        optional_home_read(planning.delivery_recovery_for_user(user_id)),
+    );
+    let (schedule, tasks, due_tasks, inflow_items, unsettled_inflow_items, webhooks) = match core {
+        Ok(Ok(values)) => values,
+        Ok(Err(error)) => return storage_error_response(&error, request_id),
+        Err(_) => return unavailable_response(request_id),
+    };
+    let mut unavailable_sections = Vec::new();
+    let recommendations = recommendations
+        .and_then(|items| {
+            items
+                .into_iter()
+                .map(recommendation_response)
+                .collect::<Result<Vec<_>, _>>()
+                .ok()
+        })
+        .unwrap_or_else(|| {
+            unavailable_sections.push("recommendations".to_owned());
+            Vec::new()
+        });
+    let delivery_recovery = delivery_recovery.unwrap_or_else(|| {
+        unavailable_sections.push("deliveryRecovery".to_owned());
+        Vec::new()
+    });
+    let weekly_reports = if let Some(workspaces) = workspaces {
+        use futures_util::StreamExt as _;
+        let results =
+            futures_util::stream::iter(workspaces.into_iter().map(|workspace| async move {
+                optional_home_read(planning.weekly_report_for_workspace(
+                    user_id,
+                    workspace.id,
+                    None,
+                ))
+                .await
+            }))
+            .buffered(4)
+            .collect::<Vec<_>>()
+            .await;
+        if results.iter().any(Option::is_none) {
+            unavailable_sections.push("weeklyReports".to_owned());
         }
-    }
+        results
+            .into_iter()
+            .flatten()
+            .map(weekly_report_response)
+            .collect()
+    } else {
+        unavailable_sections.push("weeklyReports".to_owned());
+        Vec::new()
+    };
     let Ok(schedule) = schedule
         .into_iter()
         .map(linked_schedule_entry_response)
@@ -3218,13 +3254,6 @@ async fn get_home_snapshot(
     let Ok(due_tasks) = due_tasks
         .into_iter()
         .map(task_response)
-        .collect::<Result<Vec<_>, _>>()
-    else {
-        return unavailable_response(request_id);
-    };
-    let Ok(recommendations) = recommendations
-        .into_iter()
-        .map(recommendation_response)
         .collect::<Result<Vec<_>, _>>()
     else {
         return unavailable_response(request_id);
@@ -3255,6 +3284,7 @@ async fn get_home_snapshot(
         return unavailable_response(request_id);
     };
     Json(HomeSnapshotResponse {
+        unavailable_sections,
         delivery_recovery,
         schedule,
         tasks,
@@ -3267,6 +3297,13 @@ async fn get_home_snapshot(
         weekly_reports,
     })
     .into_response()
+}
+
+async fn optional_home_read<T, E>(read: impl Future<Output = Result<T, E>>) -> Option<T> {
+    tokio::time::timeout(Duration::from_secs(4), read)
+        .await
+        .ok()?
+        .ok()
 }
 
 #[utoipa::path(
@@ -11837,6 +11874,64 @@ mod tests {
             .expect("handler should respond");
 
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated JIMIN_TEST_DATABASE_URL"]
+    async fn home_optional_failure_preserves_owned_work_and_reports_partial_status() {
+        use http_body_util::BodyExt as _;
+        let url =
+            std::env::var("JIMIN_TEST_DATABASE_URL").expect("isolated test database required");
+        assert!(url.contains("@127.0.0.1:") && url.contains("/jimin_test_"));
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let db =
+            Database::connect_lazy(&SecretString::from(url), 8, Duration::from_secs(2)).unwrap();
+        db.migrate().await.unwrap();
+        let (state, token, profile) = signed_auth_state(true);
+        let other = Uuid::now_v7();
+        for owner in [profile.id, other] {
+            sqlx::query("INSERT INTO users(id,google_sub,email,normalized_email,status,last_login_at) VALUES($1,$2,$2,$2,'active',now())")
+                .bind(owner).bind(format!("{owner}@example.test")).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO tasks(id,user_id,title) VALUES($1,$2,$3)")
+                .bind(Uuid::now_v7())
+                .bind(owner)
+                .bind(if owner == profile.id {
+                    "owned task"
+                } else {
+                    "private other task"
+                })
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        sqlx::query("ALTER TABLE recommendations RENAME TO unavailable_recommendations")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let response = router(state.with_planning(db))
+            .oneshot(
+                Request::builder()
+                    .uri("/v1/home?from=2026-12-08T00%3A00%3A00Z&to=2026-12-09T00%3A00%3A00Z")
+                    .header("Authorization", format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        sqlx::query("ALTER TABLE unavailable_recommendations RENAME TO recommendations")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["tasks"].as_array().unwrap().len(), 1);
+        assert_eq!(body["tasks"][0]["title"], "owned task");
+        assert!(!body.to_string().contains("private other task"));
+        assert_eq!(
+            body["unavailableSections"],
+            serde_json::json!(["recommendations"])
+        );
     }
 
     #[tokio::test]

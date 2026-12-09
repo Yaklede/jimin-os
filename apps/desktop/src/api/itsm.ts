@@ -1,3 +1,5 @@
+import { requestJson } from "./request";
+
 export interface ProjectItsmConnection {
   id: string;
   projectId: string;
@@ -33,12 +35,12 @@ export async function fetchProjectItsmConnection(
   baseUrl: string,
   access: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<ProjectItsmConnectionSnapshot> {
-  const response = await fetch(
+  const { response, body: payload } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/projects/${encodeURIComponent(projectId)}/itsm-connection`,
-    { headers: headers(access) },
+    { headers: headers(access), signal },
   );
-  const payload = await readJson(response);
   if (!response.ok || !isSnapshot(payload)) {
     throw errorFromStatus(response.status);
   }

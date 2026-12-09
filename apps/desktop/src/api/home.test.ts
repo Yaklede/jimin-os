@@ -34,6 +34,7 @@ describe("home snapshot API", () => {
         new Date("2026-07-13T00:00:00+09:00"),
       ),
     ).resolves.toEqual({
+      unavailableSections: [],
       schedule: [],
       tasks: [],
       dueTasks: [],
