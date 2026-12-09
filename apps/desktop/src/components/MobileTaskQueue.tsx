@@ -326,7 +326,19 @@ export function MobileTaskQueue({
               key={value}
               className="focus-visible-control"
               aria-pressed={grouping === value}
-              onClick={() => setGrouping(value)}
+              onClick={(event) => {
+                setGrouping(value);
+                // Where the queue scrolls in its own panel (the desk), a new arrangement starts
+                // from its top, not from wherever the last one was left.
+                const panel =
+                  event.currentTarget.closest<HTMLElement>(".home-focus-panel");
+                if (
+                  panel &&
+                  panel.scrollTop > 0 &&
+                  getComputedStyle(panel).overflowY === "auto"
+                )
+                  panel.scrollTop = 0;
+              }}
             >
               {label}
             </button>
@@ -580,11 +592,18 @@ export function MobileTaskQueue({
                       >
                         <strong>{task.title}</strong>
                         <span>
-                          {workflowLabel(task)} ·{" "}
-                          {grouping !== "assignee" &&
-                            (task.assigneeName || "담당자 미정")}
-                          {grouping === "latest" && " · "}
-                          {grouping !== "date" && dueLabel(task.dueAt)}
+                          {/* Everything the group heading doesn't already say: under 담당자별 the
+                              owner, under 일자별 the day, so only the time is left to add. */}
+                          {[
+                            workflowLabel(task),
+                            grouping !== "assignee" &&
+                              (task.assigneeName || "담당자 미정"),
+                            grouping !== "date"
+                              ? dueLabel(task.dueAt)
+                              : task.dueAt && dueTimeLabel(task.dueAt),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                           {task.parentTaskId ? " · 하위 일감" : ""}
                           {task.dueAt &&
                             new Date(task.dueAt).getTime() < now.getTime() && (
@@ -613,11 +632,6 @@ export function MobileTaskQueue({
                         className="mobile-task-detail"
                         id={`mobile-task-${encodeURIComponent(label)}-${task.id}`}
                       >
-                        <p>
-                          {workflowLabel(task)} ·{" "}
-                          {task.assigneeName || "담당자 미정"} ·{" "}
-                          {dueLabel(task.dueAt)}
-                        </p>
                         {shared && <p>{text.sharedTaskHint}</p>}
                         {editorItem && followups && (
                           <DeadlineFollowupEditor
@@ -722,6 +736,14 @@ export function MobileTaskQueue({
       )}
     </section>
   );
+}
+
+function dueTimeLabel(dueAt: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(dueAt));
 }
 
 function dueLabel(dueAt: string | null) {
