@@ -1,3 +1,4 @@
+import { requestJson } from "./request";
 import { createUuidV7 } from "../uuid";
 import { type Recommendation } from "./home";
 import { PlanningRequestError } from "./planning";
@@ -13,7 +14,7 @@ export async function refreshWorkBrief(
   baseUrl: string,
   access: string,
 ): Promise<Recommendation[]> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/briefs/work/refresh`,
     {
       method: "POST",
@@ -23,7 +24,6 @@ export async function refreshWorkBrief(
       },
     },
   );
-  const body = await readJson(response);
   if (!response.ok || !isRecommendationListResponse(body)) {
     throw errorFromStatus(response.status);
   }
@@ -41,13 +41,12 @@ export async function fetchRecommendationHistory(
   );
   url.searchParams.set("scope", "all");
   url.searchParams.set("limit", String(limit));
-  const response = await fetch(url.toString(), {
+  const { response, body } = await requestJson(url.toString(), {
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${access}`,
     },
   });
-  const body = await readJson(response);
   if (!response.ok || !isRecommendationListResponse(body)) {
     throw errorFromStatus(response.status);
   }
@@ -61,7 +60,7 @@ export async function decideRecommendation(
   decision: RecommendationDecision,
   revisitAt?: string,
 ): Promise<Recommendation> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/recommendations/${recommendation.id}/decisions`,
     {
       method: "POST",
@@ -79,7 +78,6 @@ export async function decideRecommendation(
       }),
     },
   );
-  const body = await readJson(response);
   if (!response.ok || !isRecommendation(body)) {
     throw errorFromStatus(response.status);
   }
@@ -94,14 +92,6 @@ function browserOrigin(): string {
   return typeof window === "undefined"
     ? "https://jimin-os.local"
     : window.location.origin;
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 function errorFromStatus(status: number): PlanningRequestError {

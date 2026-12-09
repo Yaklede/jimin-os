@@ -1,4 +1,5 @@
 import { PlanningRequestError } from "./planning";
+import { requestJson as boundedJson } from "./request";
 
 export type ProjectWebhookEvent =
   | "project.updated"
@@ -52,11 +53,13 @@ export async function fetchProjectWebhooks(
   baseUrl: string,
   access: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<ProjectWebhook[]> {
   const webhooks = await requestList<ProjectWebhook>(
     baseUrl,
     access,
     `/v1/projects/${encodeURIComponent(projectId)}/webhooks`,
+    signal,
   );
   return webhooks.map(normalizeProjectWebhook);
 }
@@ -65,11 +68,13 @@ export async function fetchWebhookDeliveries(
   baseUrl: string,
   access: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<WebhookDelivery[]> {
   return requestList<WebhookDelivery>(
     baseUrl,
     access,
     `/v1/projects/${encodeURIComponent(projectId)}/webhook-deliveries`,
+    signal,
   );
 }
 
@@ -218,11 +223,15 @@ async function requestList<T>(
   baseUrl: string,
   access: string,
   path: string,
+  signal?: AbortSignal,
 ): Promise<T[]> {
-  const response = await fetch(`${normalizeBaseUrl(baseUrl)}${path}`, {
-    headers: headers(access),
-  });
-  const payload = await readJson(response);
+  const { response, body: payload } = await boundedJson(
+    `${normalizeBaseUrl(baseUrl)}${path}`,
+    {
+      headers: headers(access),
+      signal,
+    },
+  );
   if (!response.ok || !isListResponse<T>(payload)) {
     throw errorFromStatus(response.status);
   }

@@ -1,3 +1,5 @@
+import { requestJson } from "./request";
+
 export type GoogleChatAccountStatus =
   | "connecting"
   | "active"
@@ -243,11 +245,13 @@ export async function fetchProjectGoogleChatSources(
   baseUrl: string,
   access: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<ProjectGoogleChatSource[]> {
   const response = await request<{ items: ProjectGoogleChatSource[] }>(
     baseUrl,
     access,
     `/v1/projects/${encodeURIComponent(projectId)}/google-chat-sources`,
+    { signal },
   );
   return response.items;
 }
@@ -301,12 +305,14 @@ export async function fetchProjectInflow(
   access: string,
   projectId: string,
   status: ProjectInflowStatus | "all" = "all",
+  signal?: AbortSignal,
 ): Promise<ProjectInflowItem[]> {
   const path = `/v1/projects/${encodeURIComponent(projectId)}/inflow?status=${status}`;
   const response = await request<{ items: ProjectInflowItem[] }>(
     baseUrl,
     access,
     path,
+    { signal },
   );
   return response.items.map(normalizeProjectInflowItem);
 }
@@ -479,17 +485,19 @@ async function request<T>(
   init: RequestInit = {},
   emptyResponse = false,
 ): Promise<T> {
-  const response = await fetch(`${baseUrl.replace(/\/$/, "")}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${access}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
+  const { response, body: payload } = await requestJson(
+    `${baseUrl.replace(/\/$/, "")}${path}`,
+    {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${access}`,
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...init.headers,
+      },
     },
-  });
+  );
   if (response.ok && response.status === 204) return undefined as T;
-  const payload = await readJson(response);
   if (!response.ok) {
     const providerError = errorDetails(payload);
     throw new GoogleChatRequestError(

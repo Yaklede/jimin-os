@@ -1618,6 +1618,12 @@ export function HomeWorkspace({
 
       {connectionNotice}
 
+      {!error && Boolean(snapshot?.unavailableSections?.length) && (
+        <p className="inline-alert" role="status">
+          {copy.messages.homePartialLoadNotice}
+        </p>
+      )}
+
       {error && (
         <p className="inline-alert" role="alert">
           {error}

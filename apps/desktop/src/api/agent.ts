@@ -1,3 +1,4 @@
+import { requestJson } from "./request";
 export interface Conversation {
   id: string;
   title: string | null;
@@ -152,14 +153,15 @@ export class AgentRequestError extends Error {
 export async function fetchConversations(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<Conversation[]> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/conversations`,
     {
       headers: authHeaders(access),
+      signal,
     },
   );
-  const body = await readJson(response);
   if (!response.ok) throw errorFromStatus(response.status);
   if (!isListResponse<Conversation>(body)) {
     throw new AgentRequestError("unavailable");
@@ -170,12 +172,12 @@ export async function fetchConversations(
 export async function fetchAgentAuthentication(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<AgentAuthentication> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/agent/authentication`,
-    { headers: authHeaders(access) },
+    { headers: authHeaders(access), signal },
   );
-  const body = await readJson(response);
   if (!response.ok || !isAgentAuthentication(body)) {
     throw errorFromStatus(response.status);
   }
@@ -186,14 +188,13 @@ export async function requestAgentAuthentication(
   baseUrl: string,
   access: string,
 ): Promise<AgentAuthentication> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/agent/authentication`,
     {
       method: "POST",
       headers: { ...authHeaders(access), "Content-Type": "application/json" },
     },
   );
-  const body = await readJson(response);
   if (!response.ok || !isAgentAuthentication(body)) {
     throw errorFromStatus(response.status);
   }
@@ -204,10 +205,12 @@ export async function fetchAgentModelSettings(
   baseUrl: string,
   access: string,
 ): Promise<AgentModelSettings> {
-  const response = await fetch(`${normalizeBaseUrl(baseUrl)}/v1/agent/models`, {
-    headers: authHeaders(access),
-  });
-  const body = await readJson(response);
+  const { response, body } = await requestJson(
+    `${normalizeBaseUrl(baseUrl)}/v1/agent/models`,
+    {
+      headers: authHeaders(access),
+    },
+  );
   if (!response.ok || !isAgentModelSettings(body)) {
     throw errorFromStatus(response.status);
   }
@@ -220,12 +223,14 @@ export async function updateAgentModelSettings(
   modelId: string | null,
   reasoningEffort: string | null,
 ): Promise<AgentModelSettings> {
-  const response = await fetch(`${normalizeBaseUrl(baseUrl)}/v1/agent/models`, {
-    method: "PUT",
-    headers: { ...authHeaders(access), "Content-Type": "application/json" },
-    body: JSON.stringify({ modelId, reasoningEffort }),
-  });
-  const body = await readJson(response);
+  const { response, body } = await requestJson(
+    `${normalizeBaseUrl(baseUrl)}/v1/agent/models`,
+    {
+      method: "PUT",
+      headers: { ...authHeaders(access), "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId, reasoningEffort }),
+    },
+  );
   if (!response.ok || !isAgentModelSettings(body)) {
     throw errorFromStatus(response.status);
   }
@@ -267,12 +272,12 @@ export async function fetchConversationMessages(
   baseUrl: string,
   access: string,
   conversationId: string,
+  signal?: AbortSignal,
 ): Promise<ConversationMessage[]> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/conversations/${conversationId}/messages`,
-    { headers: authHeaders(access) },
+    { headers: authHeaders(access), signal },
   );
-  const body = await readJson(response);
   if (!response.ok) throw errorFromStatus(response.status);
   if (!isListResponse<ConversationMessage>(body)) {
     throw new AgentRequestError("unavailable");

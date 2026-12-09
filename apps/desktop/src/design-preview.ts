@@ -47,6 +47,27 @@ function issuePreviewTokens(): SessionTokens {
   return { accessToken: createUuidV7(), refreshToken: createUuidV7() };
 }
 
+function previewSyncStream(signal: AbortSignal | null | undefined): Response {
+  let removeAbortListener = () => undefined as void;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const close = () => {
+        removeAbortListener();
+        controller.close();
+      };
+      removeAbortListener = () => signal?.removeEventListener("abort", close);
+      if (signal?.aborted) close();
+      else signal?.addEventListener("abort", close, { once: true });
+    },
+    cancel() {
+      removeAbortListener();
+    },
+  });
+  return new Response(body, {
+    headers: { "Content-Type": "text/event-stream" },
+  });
+}
+
 // Fixtures for local preview or an explicit design-preview build only.
 export function installDesignPreview(
   snapshot?: Parameters<typeof createProjectParity>[0],
@@ -1802,6 +1823,7 @@ export function installDesignPreview(
         selectedModelId: null,
         selectedReasoningEffort: null,
       });
+    if (path === "/v1/sync/stream") return previewSyncStream(init?.signal);
     if (path === "/v1/sync/changes")
       return json({
         items: [],

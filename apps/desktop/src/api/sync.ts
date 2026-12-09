@@ -1,4 +1,5 @@
 import { PlanningRequestError } from "./planning";
+import { requestJson } from "./request";
 
 export interface SyncChange {
   sequence: string;
@@ -20,17 +21,21 @@ export async function fetchSyncChanges(
   baseUrl: string,
   access: string,
   after: string,
+  signal?: AbortSignal,
 ): Promise<SyncChangePage> {
-  const url = new URL(`${normalizeBaseUrl(baseUrl)}/v1/sync/changes`);
+  const url = new URL(
+    `${normalizeBaseUrl(baseUrl)}/v1/sync/changes`,
+    browserOrigin(),
+  );
   url.searchParams.set("after", after);
   url.searchParams.set("limit", "200");
-  const response = await fetch(url, {
+  const { response, body } = await requestJson(url, {
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${access}`,
     },
+    signal,
   });
-  const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) throw errorFromStatus(response.status);
   if (!isSyncChangePage(body)) throw new PlanningRequestError("unavailable");
   return body;
@@ -43,7 +48,10 @@ export async function streamSyncCursor(
   signal: AbortSignal,
   onCursor: (cursor: string) => void,
 ): Promise<void> {
-  const url = new URL(`${normalizeBaseUrl(baseUrl)}/v1/sync/stream`);
+  const url = new URL(
+    `${normalizeBaseUrl(baseUrl)}/v1/sync/stream`,
+    browserOrigin(),
+  );
   url.searchParams.set("after", after);
   const response = await fetch(url, {
     headers: {
@@ -135,4 +143,10 @@ function errorFromStatus(status: number): PlanningRequestError {
 
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, "");
+}
+
+function browserOrigin(): string {
+  return typeof window === "undefined"
+    ? "https://jimin-os.local"
+    : window.location.origin;
 }

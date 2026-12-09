@@ -78,3 +78,9 @@ PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${evidence_database_u
   cargo test --locked -p jimin-storage --test assistant_work_evidence -- --ignored --test-threads=1
 PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${evidence_database_url}" \
   cargo test --locked -p jimin-agent chat_reports_full_history -- --ignored --test-threads=1
+
+database_name="jimin_test_home_reliability"
+docker exec "${container_name}" createdb -U "${database_user}" "${database_name}"
+home_database_url="${test_database_url%/*}/${database_name}"
+PGPASSWORD="${database_password}" JIMIN_TEST_DATABASE_URL="${home_database_url}" \
+  cargo test --locked -p jimin-api home_optional_failure_preserves_owned_work_and_reports_partial_status -- --ignored --test-threads=1

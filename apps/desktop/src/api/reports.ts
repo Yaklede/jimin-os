@@ -1,4 +1,5 @@
 import { PlanningRequestError } from "./planning";
+import { requestJson } from "./request";
 
 export type ReportStatus = "draft" | "finalized" | "archived" | "failed";
 
@@ -46,6 +47,7 @@ export async function fetchProjectReports(
   access: string,
   workspaceId: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<Report[]> {
   const url = new URL(
     `${normalizeBaseUrl(baseUrl)}/v1/reports`,
@@ -54,10 +56,10 @@ export async function fetchProjectReports(
   url.searchParams.set("workspaceId", workspaceId);
   url.searchParams.set("projectId", projectId);
   url.searchParams.set("limit", "12");
-  const response = await fetch(url, {
+  const { response, body } = await requestJson(url, {
     headers: { Accept: "application/json", Authorization: `Bearer ${access}` },
+    signal,
   });
-  const body = await readJson(response);
   if (!response.ok || !isListResponse<Report>(body)) {
     throw errorFromStatus(response.status);
   }

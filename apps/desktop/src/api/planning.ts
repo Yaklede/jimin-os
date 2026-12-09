@@ -1,3 +1,4 @@
+import { requestJson } from "./request";
 import { createUuidV7, isUuidV7 } from "../uuid";
 
 export const PLANNING_TIME_ZONE = "Asia/Seoul";
@@ -139,7 +140,7 @@ export async function bootstrapTrustedNetworkSession(
   if (!isUuidV7(installationId) || !deviceName.trim()) {
     throw new PlanningRequestError("invalid");
   }
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/access/session`,
     {
       method: "POST",
@@ -156,7 +157,6 @@ export async function bootstrapTrustedNetworkSession(
       }),
     },
   );
-  const body = await readJson(response);
   if (!response.ok) {
     throw errorFromStatus(response.status);
   }
@@ -177,15 +177,17 @@ export async function refreshDeviceSession(
   baseUrl: string,
   refresh: string,
 ): Promise<IssuedDeviceSession> {
-  const response = await fetch(`${normalizeBaseUrl(baseUrl)}/v1/auth/refresh`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const { response, body } = await requestJson(
+    `${normalizeBaseUrl(baseUrl)}/v1/auth/refresh`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ ["refreshToken"]: refresh }),
     },
-    body: JSON.stringify({ ["refreshToken"]: refresh }),
-  });
-  const body = await readJson(response);
+  );
   if (!response.ok) {
     throw errorFromStatus(response.status);
   }
@@ -210,6 +212,7 @@ export async function fetchPlanning(
   access: string,
   from: Date,
   to: Date,
+  signal?: AbortSignal,
 ): Promise<PlanningSnapshot> {
   const headers = {
     Accept: "application/json",
@@ -224,17 +227,15 @@ export async function fetchPlanning(
   scheduleUrl.searchParams.set("to", to.toISOString());
   const completedTaskUrl = new URL(`${base}/v1/tasks`, window.location.origin);
   completedTaskUrl.searchParams.set("status", "completed");
-  const [scheduleResponse, taskResponse, completedTaskResponse] =
-    await Promise.all([
-      fetch(scheduleUrl.toString(), { headers }),
-      fetch(`${base}/v1/tasks`, { headers }),
-      fetch(completedTaskUrl.toString(), { headers }),
-    ]);
-  const [scheduleBody, taskBody, completedTaskBody] = await Promise.all([
-    readJson(scheduleResponse),
-    readJson(taskResponse),
-    readJson(completedTaskResponse),
+  const [schedule, tasks, completedTasks] = await Promise.all([
+    requestJson(scheduleUrl.toString(), { headers, signal }),
+    requestJson(`${base}/v1/tasks`, { headers, signal }),
+    requestJson(completedTaskUrl.toString(), { headers, signal }),
   ]);
+  const { response: scheduleResponse, body: scheduleBody } = schedule;
+  const { response: taskResponse, body: taskBody } = tasks;
+  const { response: completedTaskResponse, body: completedTaskBody } =
+    completedTasks;
   if (!scheduleResponse.ok) throw errorFromStatus(scheduleResponse.status);
   if (!taskResponse.ok) throw errorFromStatus(taskResponse.status);
   if (!completedTaskResponse.ok) {
@@ -259,7 +260,7 @@ export async function fetchOpenTasks(
   baseUrl: string,
   access: string,
 ): Promise<Task[]> {
-  const response = await fetch(
+  const { response, body } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/tasks?status=open`,
     {
       headers: {
@@ -268,7 +269,6 @@ export async function fetchOpenTasks(
       },
     },
   );
-  const body = await readJson(response);
   if (!response.ok) throw errorFromStatus(response.status);
   if (!isListResponse<Task>(body) || body.nextCursor != null) {
     // Never present a truncated response as the complete list.

@@ -1,4 +1,5 @@
 import { PlanningRequestError } from "./planning";
+import { requestJson } from "./request";
 
 export interface Goal {
   id: string;
@@ -46,11 +47,18 @@ type ListResponse<T> = { items: T[]; nextCursor: string | null };
 export async function fetchGoals(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<Goal[]> {
-  const response = await fetch(`${normalizeBaseUrl(baseUrl)}/v1/goals`, {
-    headers: { Accept: "application/json", Authorization: `Bearer ${access}` },
-  });
-  const body = await readJson(response);
+  const { response, body } = await requestJson(
+    `${normalizeBaseUrl(baseUrl)}/v1/goals`,
+    {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${access}`,
+      },
+      signal,
+    },
+  );
   if (!response.ok || !isListResponse<Goal>(body)) {
     throw errorFromStatus(response.status);
   }

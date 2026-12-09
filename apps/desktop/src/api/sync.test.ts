@@ -5,6 +5,22 @@ import { fetchSyncChanges, parseCursorFrame } from "./sync";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("cross-device sync API", () => {
+  it("supports the same-origin development proxy without disabling synchronization", async () => {
+    vi.stubGlobal("window", { location: { origin: "http://127.0.0.1:1459" } });
+    const read = vi.fn().mockResolvedValue(
+      Response.json({
+        items: [],
+        nextCursor: "0",
+        currentCursor: "0",
+        hasMore: false,
+      }),
+    );
+    vi.stubGlobal("fetch", read);
+    await fetchSyncChanges("/server", "synthetic", "0");
+    expect(String(read.mock.calls[0][0])).toBe(
+      "http://127.0.0.1:1459/server/v1/sync/changes?after=0&limit=200",
+    );
+  });
   it("loads an ordered invalidation page after the acknowledged cursor", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

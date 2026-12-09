@@ -1150,6 +1150,8 @@ export const copy = {
     serverOffline: "VPN 연결과 개인 서버 상태를 확인한 뒤 다시 시도해 주세요.",
     homeLoadNotice:
       "오늘 정보를 불러오지 못했어요. 새로고침한 뒤 다시 확인해 주세요.",
+    homePartialLoadNotice:
+      "일부 정보를 불러오지 못했어요. 표시된 업무는 계속 처리할 수 있어요. 잠시 후 새로고침해 주세요.",
     recommendationDecisionNotice:
       "제안을 정리하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.",
     projectsLoadNotice:

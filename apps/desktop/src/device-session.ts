@@ -5,6 +5,9 @@ import { createUuidV7, isUuidV7 } from "./uuid";
 
 const previewSessionKey = "jimin-os-dev-session";
 const previewInstallationKey = "jimin-os-dev-installation";
+// Non-secret write intent only. An interrupted rotation must never reload the
+// previous, already-consumed refresh value from the native secure store.
+const recoveryIntentKey = "jimin-os-session-recovery-intent";
 const useNativeSecureStore = shouldUseNativeSecureStore(
   isTauri(),
   import.meta.env.VITE_LOCAL_PHONE_TEST,
@@ -34,6 +37,7 @@ export async function readDeviceSession(): Promise<
   StoredDeviceSession | undefined
 > {
   if (previewDevice) return previewDevice.session;
+  if (readRecoveryIntent()) return undefined;
   const raw = useNativeSecureStore
     ? await invoke<string | undefined>("read_device_session")
     : (sessionStorage.getItem(previewSessionKey) ?? undefined);
@@ -47,31 +51,55 @@ export async function readDeviceSession(): Promise<
   return undefined;
 }
 
+export function prepareDeviceSessionWrite(): string {
+  const intent = createUuidV7();
+  if (!previewDevice) localStorage.setItem(recoveryIntentKey, intent);
+  return intent;
+}
+
+function readRecoveryIntent(): string | null {
+  return typeof localStorage === "undefined"
+    ? null
+    : localStorage.getItem(recoveryIntentKey);
+}
+
+function finishDeviceSessionWrite(intent: string) {
+  if (readRecoveryIntent() === intent)
+    localStorage.removeItem(recoveryIntentKey);
+}
+
 export async function saveDeviceSession(
   session: StoredDeviceSession,
+  intent?: string,
 ): Promise<void> {
   if (previewDevice) {
     previewDevice.session = session;
     return;
   }
+  const writeIntent = intent ?? prepareDeviceSessionWrite();
   const value = JSON.stringify(session);
   if (useNativeSecureStore) {
     await invoke("save_device_session", { value });
+    finishDeviceSessionWrite(writeIntent);
     return;
   }
   sessionStorage.setItem(previewSessionKey, value);
+  finishDeviceSessionWrite(writeIntent);
 }
 
-export async function clearDeviceSession(): Promise<void> {
+export async function clearDeviceSession(writeIntent?: string): Promise<void> {
   if (previewDevice) {
     delete previewDevice.session;
     return;
   }
+  const intent = writeIntent ?? prepareDeviceSessionWrite();
   if (useNativeSecureStore) {
     await invoke("clear_device_session");
+    finishDeviceSessionWrite(intent);
     return;
   }
   sessionStorage.removeItem(previewSessionKey);
+  finishDeviceSessionWrite(intent);
 }
 
 export async function readOrCreateInstallationId(): Promise<string> {

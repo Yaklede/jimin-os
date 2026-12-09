@@ -1,3 +1,4 @@
+import { requestJson } from "./request";
 import { PlanningRequestError, type Task } from "./planning";
 
 export interface Workspace {
@@ -138,21 +139,23 @@ export async function fetchReportEvidence(
 export async function fetchWorkspaces(
   baseUrl: string,
   access: string,
+  signal?: AbortSignal,
 ): Promise<Workspace[]> {
-  return requestList<Workspace>(baseUrl, access, "/v1/workspaces");
+  return requestList<Workspace>(baseUrl, access, "/v1/workspaces", signal);
 }
 
 export async function fetchProjects(
   baseUrl: string,
   access: string,
   workspaceId: string,
+  signal?: AbortSignal,
 ): Promise<Project[]> {
   const url = new URL(
     `${normalizeBaseUrl(baseUrl)}/v1/projects`,
     browserOrigin(),
   );
   url.searchParams.set("workspaceId", workspaceId);
-  return requestListFromUrl<Project>(url, access);
+  return requestListFromUrl<Project>(url, access, signal);
 }
 
 export async function fetchWeeklyReport(
@@ -160,6 +163,7 @@ export async function fetchWeeklyReport(
   access: string,
   workspaceId: string,
   projectId?: string,
+  signal?: AbortSignal,
 ): Promise<WeeklyReport> {
   const url = new URL(
     `${normalizeBaseUrl(baseUrl)}/v1/reports/weekly`,
@@ -167,10 +171,10 @@ export async function fetchWeeklyReport(
   );
   url.searchParams.set("workspaceId", workspaceId);
   if (projectId) url.searchParams.set("projectId", projectId);
-  const response = await fetch(url, {
+  const { response, body } = await requestJson(url, {
     headers: { Authorization: `Bearer ${access}` },
+    signal,
   });
-  const body = await readJson(response);
   if (!response.ok || !isRecord(body)) throw errorFromStatus(response.status);
   return body as unknown as WeeklyReport;
 }
@@ -180,6 +184,7 @@ export async function fetchWeeklyReportHistory(
   access: string,
   workspaceId: string,
   limit = 8,
+  signal?: AbortSignal,
 ): Promise<WeeklyReportSnapshot[]> {
   const url = new URL(
     `${normalizeBaseUrl(baseUrl)}/v1/reports/weekly/history`,
@@ -187,10 +192,10 @@ export async function fetchWeeklyReportHistory(
   );
   url.searchParams.set("workspaceId", workspaceId);
   url.searchParams.set("limit", `${limit}`);
-  const response = await fetch(url, {
+  const { response, body } = await requestJson(url, {
     headers: { Authorization: `Bearer ${access}` },
+    signal,
   });
-  const body = await readJson(response);
   if (!response.ok || !isRecord(body) || !Array.isArray(body.items)) {
     throw errorFromStatus(response.status);
   }
@@ -201,11 +206,12 @@ export async function fetchProjectTasks(
   baseUrl: string,
   access: string,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<Task[]> {
   const url = new URL(`${normalizeBaseUrl(baseUrl)}/v1/tasks`, browserOrigin());
   url.searchParams.set("projectId", projectId);
   url.searchParams.set("status", "open");
-  return requestListFromUrl<Task>(url, access);
+  return requestListFromUrl<Task>(url, access, signal);
 }
 
 export const PROJECT_COMPLETED_PAGE_SIZE = 30;
@@ -242,11 +248,10 @@ export async function fetchProjectCompletedTasks(
   for (const [key, value] of Object.entries(query))
     if (value !== undefined && value !== "")
       url.searchParams.set(key, String(value));
-  const response = await fetch(url, {
+  const { response, body } = await requestJson(url, {
     headers: { Authorization: `Bearer ${access}` },
     signal,
   });
-  const body = await readJson(response);
   if (
     !response.ok ||
     !isRecord(body) ||
@@ -336,7 +341,7 @@ export async function deleteProject(
   access: string,
   project: Project,
 ): Promise<void> {
-  const response = await fetch(
+  const { response } = await requestJson(
     `${normalizeBaseUrl(baseUrl)}/v1/projects/${encodeURIComponent(project.id)}`,
     {
       method: "DELETE",
@@ -355,16 +360,21 @@ async function requestList<T>(
   baseUrl: string,
   access: string,
   path: string,
+  signal?: AbortSignal,
 ): Promise<T[]> {
   const url = new URL(`${normalizeBaseUrl(baseUrl)}${path}`, browserOrigin());
-  return requestListFromUrl<T>(url, access);
+  return requestListFromUrl<T>(url, access, signal);
 }
 
-async function requestListFromUrl<T>(url: URL, access: string): Promise<T[]> {
-  const response = await fetch(url.toString(), {
+async function requestListFromUrl<T>(
+  url: URL,
+  access: string,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const { response, body } = await requestJson(url.toString(), {
     headers: { Accept: "application/json", Authorization: `Bearer ${access}` },
+    signal,
   });
-  const body = await readJson(response);
   if (!response.ok || !isListResponse<T>(body)) {
     throw errorFromStatus(response.status);
   }
