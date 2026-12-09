@@ -1103,8 +1103,19 @@ function HomeInflowGroup({
           className="focus-visible-control"
           aria-pressed={view === mode}
           data-active={view === mode}
-          onClick={() => {
+          data-view-mode={mode}
+          onClick={(event) => {
             if (view === mode) return;
+            // Beside the list the switch heads the list pane, so it moves when the view changes:
+            // keep focus on the button just pressed.
+            const section = event.currentTarget.closest(".home-inflow");
+            requestAnimationFrame(() =>
+              section
+                ?.querySelector<HTMLElement>(
+                  `.home-inflow__view-controls [data-view-mode="${mode}"]`,
+                )
+                ?.focus({ preventScroll: true }),
+            );
             setView(mode);
             setSelectedConversationId(undefined);
             setMobileDetailOpen(false);

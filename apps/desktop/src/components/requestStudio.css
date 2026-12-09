@@ -208,6 +208,13 @@
   flex: 1;
   min-width: 0;
   min-height: 44px;
+  /* The same field as the assignment editor's selects beside it. */
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--field-surface);
+  color: var(--text-strong);
+  font: inherit;
 }
 .request-question .text-button,
 .request-execution__recovery button {

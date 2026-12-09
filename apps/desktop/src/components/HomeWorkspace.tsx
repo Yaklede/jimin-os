@@ -528,17 +528,14 @@ export function HomeWorkspace({
     phoneReturnId.current = returnId;
     setBriefReviewRequest({ itemId });
   }
-  const deskReturnId = useRef<string | undefined>(undefined);
   function openDeskItem(item: ProjectInflowItem) {
     clearLinkedTask();
-    deskReturnId.current = item.id;
     setDeskCanvas(true);
     setWorkView("requests");
     setBriefReviewRequest({ itemId: item.id });
   }
   function openDeskTab(tab: "new" | "completion") {
     clearLinkedTask();
-    deskReturnId.current = undefined;
     setDeskCanvas(true);
     setWorkView("requests");
     setBriefReviewRequest(undefined);
@@ -551,13 +548,21 @@ export function HomeWorkspace({
     // Nothing to close on the desk any more: leaving a view goes back to the request list.
     setWorkView("requests");
     setBriefReviewRequest(undefined);
-    const card =
-      deskReturnId.current &&
-      document
-        .getElementById(`assistant-card-${deskReturnId.current}`)
-        ?.closest<HTMLElement>(".assistant-card");
-    (card || document.getElementById("home-assistant-command"))?.focus({
-      preventScroll: true,
+    focusRequestList();
+  }
+  // Back on the request list, focus lands where the work is: the open request's row, else its tab.
+  function focusRequestList() {
+    requestAnimationFrame(() => {
+      const list = document.getElementById("home-focus-requests");
+      (
+        list?.querySelector<HTMLElement>(
+          '.home-inflow-review__queue-item[aria-pressed="true"]',
+        ) ??
+        list?.querySelector<HTMLElement>(
+          '[role="tab"][aria-selected="true"]',
+        ) ??
+        document.getElementById("home-assistant-command")
+      )?.focus({ preventScroll: true });
     });
   }
   const initialLoading = loading && snapshot === undefined;
@@ -2016,7 +2021,7 @@ export function HomeWorkspace({
                 return;
               if (
                 (event.target as HTMLElement).closest(
-                  "input, textarea, select, [contenteditable=true], details[open]",
+                  "input, textarea, select, [contenteditable=true], details[open], dialog",
                 )
               )
                 return;
@@ -2034,7 +2039,10 @@ export function HomeWorkspace({
                   <button
                     type="button"
                     className="assistant-desk__back focus-visible-control"
-                    onClick={() => setWorkView("requests")}
+                    onClick={() => {
+                      setWorkView("requests");
+                      focusRequestList();
+                    }}
                   >
                     <ArrowLeft aria-hidden="true" />
                     {modeText.requests}

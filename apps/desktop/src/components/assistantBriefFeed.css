@@ -529,8 +529,8 @@
     #home-focus-requests,
     .inflow-review-queues,
     .home-inflow-tab-panel,
-    .home-inflow:has([data-decision-split]),
-    .home-inflow-review:has(> [data-decision-split])
+    .home-inflow,
+    .home-inflow-review
   ):not([hidden]) {
   display: flex;
   flex: 1 1 0;
@@ -543,7 +543,7 @@
 }
 /* Requests: one flat work surface. The queue tabs and the desk's other destinations share a real
    toolbar row; the list's own controls head the list; list and open request sit edge to edge. */
-.assistant-desk__canvas[data-view="requests"]:has([data-decision-split]) {
+.assistant-desk__canvas[data-view="requests"]:has(.inflow-review-queues) {
   --desk-inset: 24px;
   gap: 0;
   padding: 0;
@@ -681,10 +681,63 @@
 .assistant-desk__canvas [data-decision-split] .home-inflow-review__scroll-hint {
   display: none;
 }
+/* 받은 날짜: the switch keeps the list toolbar's place and size, and the calendar scrolls under it. */
+.home-page
+  .assistant-desk__canvas[data-view="requests"]
+  .home-inflow
+  > .home-inflow__view-controls {
+  flex: none;
+  gap: 4px;
+  min-height: 60px;
+  margin: 0;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border);
+}
+.assistant-desk__canvas[data-view="requests"]
+  .home-inflow-review:not(:has(> [data-decision-split])) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The calendar brings its own 24px inset. */
+  padding: 0;
+}
+/* A picked date's requests follow the calendar on the same surface, below a rule, not in a box. */
+:root
+  .assistant-desk__canvas[data-view="requests"]
+  .home-inflow-review__selection:not([data-decision-split])
+  > .home-inflow-review__queue {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+/* 오늘 할 일: the view's title already names the list, and the rows sit on the surface between rules. */
+.assistant-desk__canvas[data-view="today"] .mobile-task-queue__heading > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root .assistant-desk__canvas[data-view="today"] .mobile-task-group > ul {
+  border-inline: 0;
+  border-radius: 0;
+}
+/* The other views (오늘 할 일 and the rest) open on a header row the same height, inset and rule as
+   the request tabs, so moving between them never shifts the surface. */
+.assistant-desk__canvas[data-view]:not([data-view="requests"]) {
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+.assistant-desk__canvas:not([data-view="requests"])
+  > .assistant-desk__canvas-head {
+  margin: 0 -24px;
+  padding: 8px 12px 8px 16px;
+  border-block-end: 1px solid var(--border);
+}
 /* The themes tint the list as a second layer; on the desk the list is the surface itself. */
 :root
-  .assistant-desk__canvas
-  [data-decision-split]
+  .assistant-desk__canvas[data-view="requests"]
   .home-inflow-review__queue
   ol {
   background: transparent;
@@ -770,8 +823,8 @@
   overscroll-behavior: contain;
 }
 /* The tab already names the list: its title stays for screen readers only. */
-.assistant-desk__canvas
-  .home-inflow:has([data-decision-split])
+.assistant-desk__canvas[data-view="requests"]
+  .home-inflow
   > .home-inflow__heading {
   position: absolute;
   width: 1px;
