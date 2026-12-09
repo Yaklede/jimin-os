@@ -709,3 +709,18 @@
     min-width: 0;
   }
 }
+/* With every value backed by a quote, the plan shows no basis line at all. */
+.assignment-decision__basis:empty {
+  display: none;
+}
+/* Choosing the ITSM ticket while editing the plan sits in the form's own flow, not in a box. */
+.home-page--focused
+  [data-decision-sheet]
+  div.inflow-assignment-preview:not(:has([data-plan-disclosure])) {
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}

@@ -40,6 +40,7 @@ export const requestStudioCopy = {
   editedBasis: "직접 수정한 값이 포함되어 있어요.",
   ticketOff: "ITSM 반영 안 함",
   ticketLinked: (id: string) => `ITSM #${id}에도 반영`,
+  ticketChoose: "함께 반영할 ITSM 티켓 선택",
   source: "요청 원문",
   quote: "원문",
   assignee: "담당자",

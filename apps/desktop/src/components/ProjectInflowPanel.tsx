@@ -1969,8 +1969,8 @@ export function InflowItemRow({
                         </div>
                       ))}
                     </dl>
+                    {/* The quoted basis is listed under 분석에 참고한 원문과 링크; here only what needs a look. */}
                     <div className="assignment-decision__basis">
-                      <strong>{studio.basis}</strong>
                       {decision &&
                         decision.missing.includes("basis") &&
                         cited.length > 0 && (
@@ -1984,22 +1984,6 @@ export function InflowItemRow({
                         )}
                       {evidenceRows.some((row) => row.edited) && (
                         <span>{studio.editedBasis}</span>
-                      )}
-                      {cited.map(
-                        ({ label, evidence }) =>
-                          evidence && (
-                            <span
-                              className="assignment-decision__quote"
-                              key={label}
-                            >
-                              <b>{label}</b>
-                              <span>
-                                {evidence.itsmIssueId &&
-                                  `ITSM #${evidence.itsmIssueId} · `}
-                                “{evidence.quote.trim()}”
-                              </span>
-                            </span>
-                          ),
                       )}
                       {!cited.length &&
                         !evidenceRows.some((row) => row.edited) && (
@@ -2178,18 +2162,15 @@ export function InflowItemRow({
                   {itsmCandidates.length > 0 && (
                     <div className="inflow-assignment-preview">
                       <DecisionTicketOptions
-                        compact={
-                          showSourcesAfterPlan &&
-                          !planEditing &&
-                          itsmCandidates.length === 1 &&
-                          !itsmSelectionRequired
-                        }
+                        compact={Boolean(showSourcesAfterPlan && !planEditing)}
                         label={
                           skipItsmSync
                             ? studio.ticketOff
-                            : studio.ticketLinked(
-                                itsmIssueUrl.split("/issues/").pop() ?? "",
-                              )
+                            : itsmIssueUrl
+                              ? studio.ticketLinked(
+                                  itsmIssueUrl.split("/issues/").pop() ?? "",
+                                )
+                              : studio.ticketChoose
                         }
                       >
                         <label className="project-inflow-item__no-deadline">
@@ -2457,7 +2438,8 @@ export function InflowItemRow({
           {dismissError}
         </p>
       )}
-      {item.status !== "dismissed" && (
+      {/* The prompt works on the task the request becomes, so it waits until the request is assigned. */}
+      {item.status === "promoted" && (
         <TicketPromptDraft
           key={conversationId}
           source={inflowTicketPromptSource(item)}
